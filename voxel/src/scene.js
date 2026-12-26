@@ -9,13 +9,14 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { GradeShader, applyGrade } from "./picture-grade.js";
+import { GradeShader, applyGrade, FARM_GRADE } from "./picture-grade.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { normaliseVillageGraphics, villagePostProfile, scaleVillageGrade, villageShadowMapSize } from "./village-graphics.js";
 import { FXAAShader } from "three/examples/jsm/shaders/FXAAShader.js";
 import { renderSizing, validRenderQuality } from "./render-quality.js";
 import { createPacer } from "./frame-pacing.js";
 import { createResolutionGovernor } from "./dynamic-resolution.js";
+import { createFarmAtmosphere } from "./farm-atmosphere.js";
 import { Voxels, seeded, vary } from "./voxels.js";
 import { createSandy, sandyTextures } from "./sandy.js";
 import { specialSpriteReady, specialSpriteTexture } from "./special-sprites.js";
@@ -213,6 +214,9 @@ export function createScene(canvas, state, hooks) {
     m.userData.kind = "visitor"; m.userData.sprite = sprite;
     return m;
   };
+  // The lanterns' pools and halos, once everything that lights the farm stands (farm-atmosphere.js), and a last grade.
+  const farmAtmosphere = createFarmAtmosphere({ scene, lamps, still: () => !!hooks.villageReducedMotion?.() });
+  scene.userData.grade = FARM_GRADE;
   const ownerTowardCamera = new THREE.Vector3();
   // Only owners receive travel data. Visitors, pets and home interaction poses
   // keep their own animation paths, while autonomous owners share play's gait.
@@ -1030,7 +1034,7 @@ export function createScene(canvas, state, hooks) {
       if (v.bought !== null && !entry.bag) { entry.bag = state.customerCare.bags && v.quantity > 1 ? customerBag() : carried[v.bought].clone(); entry.bag.position.set(entry.sprite ? 0.36 : 0.45, entry.sprite ? 0.45 : 0.6, entry.sprite ? 0.3 : 0.2); entry.m.add(entry.bag); }
     }
     syncChats();
-    lightLamps(dt);
+    lightLamps(dt); if (!view.place) farmAtmosphere.tick(time);
     // The farm's shadows redraw every third frame: a sprite's shadow trailing by two frames can't be seen, and the pass costs as much as the view.
     // At 30 frames a second or fewer, every other frame keeps them as fresh as every third at 60.
     if (!view.place && shadowFrame++ % (pacer.cap && pacer.cap <= 30 ? 2 : 3) === 0) moon.shadow.needsUpdate = true;
@@ -1068,7 +1072,7 @@ export function createScene(canvas, state, hooks) {
       if (f.t > f.life) { f.el.remove(); fx.splice(i, 1); }
     }
 
-    dress(); if (bloomOn) composer.render(); else renderer.render(activeScene(), active());
+    dress(view.place ? {} : scene.userData); if (bloomOn) composer.render(); else renderer.render(activeScene(), active());
     if (view.place === "carving") carvingView.afterRender(canvas);
     else if (view.place === "hayride") hayrideView.afterRender(canvas);
     countShown(false); adaptDetail(now, started);

@@ -1,5 +1,5 @@
 import { Voxels, seeded, vary } from "./voxels.js";
-import { COL, MAP, yardGround, fenceRun, lanternPost, tree } from "./world.js";
+import { COL, MAP, yardGround, fenceRun, lanternPost, tree, bush } from "./world.js";
 import { MEADOW, pathDistance } from "./content/festival-meadow.js";
 import { farmExpansionTier, fieldDepth, farmPathEnd, DROP, patchShape } from "./content/farm-layout.js";
 import { pumpkinBlock } from "./pumpkins.js";
@@ -38,6 +38,7 @@ export function buildFarmAnnex(state) {
     v.block(x + r() * .3, .04, z, .38, .24 + r() * .32, .38, vary(COL.leaves[(r() * COL.leaves.length) | 0], .12, r));
   }
   for (const [x, z, size, kind] of [[-8.4, depth + .5, .9, 2], [3.8, depth + 1.4, .85, 0], [37.8, depth + 1.2, .9, 1]]) tree(v, r, x, z, size, kind);
+  for (const [x, dz, s, k] of [[-6.4, .8, 1, 0], [.6, 1.4, .9, 2], [11.4, 1.6, 1, 1], [19, 2.2, .9, 3], [25, 1.6, 1.05, 0], [30, 1.2, .8, 2]]) bush(v, r, x, depth + dz, s, k);
   for (const [x, z, colour] of [[8.6, front - .65, 0xf0821e], [10.2, front - .7, 0xd9d2ff], [28.7, front - .8, 0x9d55e6]]) pumpkinBlock(v, x, 0, z, .55, colour, r);
   for (const x of [5.4, 6.4]) {
     v.block(x, 0, front - 1.3, .85, .55, .65, COL.woodLight);

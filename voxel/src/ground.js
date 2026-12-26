@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { applyGrassDetail } from "./grass-detail.js";
+import { takeGroundLight } from "./ground-light.js";
 
 // The yard's ground as one dense height field: a column per cell, 1/10 unit
 // across, drawn as its top and whichever sides stand above a neighbour. That
@@ -41,21 +42,40 @@ function stoneAt(x, z, size, seed) {
 // region and its palette (from world.js, which knows the layout).
 function cobble(x, z, palette, size, seed, grout) {
   const s = stoneAt(x, z, size, seed);
-  if (s.gap < 0.045) return [0.005, grout];
-  const k = hash(s.id, seed, 3), base = palette[Math.floor(k * palette.length)], lift = 0.035 + Math.round(hash(s.id, seed, 4) * 3) * 0.012;
+  // Worn and damp in broad patches, so the yard varies across paces rather than from stone to stone.
+  const wear = noise(x * .33 + 40, z * .33) * .6 + noise(x * .11, z * .11 + 70) * .4, tone = (c) => wear > .5 ? tint(c, (wear - .5) * .16) : shade(c, (.5 - wear) * .42);
+  if (s.gap < 0.045) return [0.005, tone(mix(grout, palette[0], .38))];
+  const k = hash(s.id, seed, 3), base = mix(palette[Math.floor(k * palette.length)], palette[0], .4), lift = 0.035 + Math.round(hash(s.id, seed, 4) * 3) * 0.012;
   // A rounded shoulder: the stone's rim a step lower and darker, its crown lit.
-  const rim = s.gap < 0.08, colour = mix(base, k < 0.5 ? 0x000000 : 0xffffff, hash(s.id, seed, 5) * 0.12);
-  return [lift, rim ? shade(colour, 0.16) : colour];
+  const rim = s.gap < 0.08, colour = tone(mix(base, k < 0.5 ? 0x000000 : 0xffffff, hash(s.id, seed, 5) * 0.08));
+  return [lift, rim ? shade(colour, 0.13) : s.edge < .07 ? tint(colour, .06) : colour];
 }
 
-const GRASS = [0x2e3020, 0x36321f, 0x2a2a1e, 0x3a3222, 0x433a24];
-const LEAVES = [0x8a2f1e, 0xc2552a, 0xe08a2e, 0x6a2a3a, 0xa8402a, 0x5a2a4a];
-function grass(x, z) {
+// Fallen leaves, painted: one little maple star or oval to a patch of ground, where `density` (0 to 1) says they
+// drift. Each keeps wholly inside its patch, so a cell need only ask about its own.
+const LEAF = [[".#.#.", "#####", ".###.", "#####", "..#.."], ["..#..", ".###.", "#####", ".###.", "..#.."], [".##..", "####.", "#####", ".####", "...#."], ["..#..", ".###.", ".###.", "..#..", "....."]];
+const LEAF_TONES = [0xa8481c, 0xb8601e, 0xc8842a, 0x8a3420, 0x9a5a24, 0x74402a, 0xb87024];
+const wander = (x, z) => (noise(x * .55, z * .55) - .5) * 1.7 + (noise(x * 1.7 + 9, z * 1.7) - .5) * .7;
+export function leafAt(x, z, density) {
+  if (density <= 0) return null;
+  const i = Math.floor(x / G + 1e-6), j = Math.floor(z / G + 1e-6), P = 8, ci = Math.floor(i / P), cj = Math.floor(j / P);
+  if (hash(ci, cj, 61) > density) return null;
+  const ox = Math.floor(hash(ci, cj, 62) * (P - 4)), oz = Math.floor(hash(ci, cj, 63) * (P - 4)), u = i - ci * P - ox, v = j - cj * P - oz;
+  if (u < 0 || v < 0 || u > 4 || v > 4) return null;
+  const kind = LEAF[Math.floor(hash(ci, cj, 64) * LEAF.length)], flip = hash(ci, cj, 65) < .5;
+  if (kind[v][flip ? 4 - u : u] !== "#") return null;
+  const c = LEAF_TONES[Math.floor(hash(ci, cj, 66) * LEAF_TONES.length)];
+  return u === 2 ? shade(c, .2) : v < 2 ? tint(c, .06) : c;                                 // a darker rib, a lit edge
+}
+
+const GRASS = [0x34401f, 0x3d4a24, 0x2c381d, 0x465228, 0x505c2c];
+function grass(x, z, drift = .3, flat = false) {
   const n = noise(x * 0.9, z * 0.9), i = Math.round(x / G), j = Math.round(z / G), h = hash(i, j, 21);
-  // Fallen leaves in drifts, a cell or two each, lying on top of the grass.
-  const leaf = hash(Math.floor(i / 2), Math.floor(j / 2), 22);
-  if (leaf < 0.07 + n * 0.08) return [0.05 + h * 0.02, LEAVES[Math.floor(hash(Math.floor(i / 2), Math.floor(j / 2), 23) * LEAVES.length)], 0];
+  // Fallen leaves in drifts, lying on top of the grass.
+  const leaf = leafAt(x, z, drift * (.55 + n * .9));
+  if (leaf !== null) return [flat ? 0 : .05, leaf, 0];
   const c = mix(GRASS[Math.floor(n * 4.99)], GRASS[Math.floor(h * 4.99)], 0.35);
+  if (flat) return [0, h < .06 ? tint(c, .12) : shade(c, h * .14), 1];
   // Tufts stand up here and there; the rest is a little uneven.
   const block = hash(Math.floor(i / 3), Math.floor(j / 3), 24);
   return h < 0.06 ? [0.08, tint(c, 0.1), 1] : [0.015 + (block < 0.4 ? 0.015 : 0), shade(c, h * 0.12), 1];
@@ -69,12 +89,12 @@ function soil(x, z) {
   const zz = z + Math.sin(x * 1.3 + z) * 0.06 + (noise(x * 0.5, z * 0.5) - 0.5) * 0.18;
   const i = Math.round(x / G), j = Math.round(z / G), p = (Math.cos((zz / 0.5) * Math.PI * 2) + 1) / 2, h = hash(i, j, 31);
   const damp = noise(x * 0.7, z * 0.7), crumb = hash(Math.floor(i / 2), Math.floor(j / 2), 34);
-  if (hash(Math.floor(i / 2), Math.floor(j / 2), 32) < 0.02) return [0.06 + p * 0.06, mix(SOIL.pebble, 0x5a5060, h)];
-  if (p > 0.6 && hash(Math.floor(i / 3), j, 33) < 0.012) return [0.05 + p * 0.07, SOIL.straw];
+  if (hash(Math.floor(i / 2), Math.floor(j / 2), 32) < 0.008) return [0.06 + p * 0.06, mix(SOIL.pebble, 0x5a5060, h)];
+  if (p > 0.6 && hash(Math.floor(i / 3), j, 33) < 0.005) return [0.05 + p * 0.07, SOIL.straw];
   const clod = crumb < 0.2 + p * 0.15;
   const height = 0.01 + Math.round(p * 4) * 0.018 + (clod ? 0.02 + Math.round(crumb * 3) * 0.02 : 0);
-  const c = clod ? mix(SOIL.clod, SOIL.ridge, crumb * 3) : mix(SOIL.furrow, SOIL.ridge, p * 0.85 + h * 0.15);
-  return [height, shade(c, damp * 0.25 + h * 0.08)];
+  const c = clod ? mix(mix(SOIL.clod, SOIL.ridge, .45), SOIL.ridge, crumb * 3) : mix(SOIL.furrow, SOIL.ridge, p * 0.85 + h * 0.1);
+  return [height, shade(c, damp * 0.34 + h * 0.05)];
 }
 
 // A raised bed for each plot: a low mound of loose earth, darker where it's
@@ -97,11 +117,14 @@ function bed(x, z, plot) {
 // they stand under. Vertex colours only shade the sides. `farmView`: the
 // sides the management camera never sees (east, west, north) go in a child
 // mesh, `far`, hidden until the play camera turns about (scene.js shows it).
+// A cell of null is left out, for ground that stops where another begins.
 export function buildGround(bounds, cell, { farmView = false } = {}) {
   const { x0, x1, z0, z1 } = bounds, nx = Math.round((x1 - x0) / G), nz = Math.round((z1 - z0) / G);
   const hgt = new Float32Array(nx * nz), texels = new Uint8Array(nx * nz * 4);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const [h, c, grassCoverage = 0] = cell(x0 + (i + 0.5) * G, z0 + (j + 0.5) * G), k = j * nx + i;
+    const it = cell(x0 + (i + 0.5) * G, z0 + (j + 0.5) * G), k = j * nx + i;
+    if (!it) { hgt[k] = NaN; continue; }
+    const [h, c, grassCoverage = 0] = it;
     hgt[k] = Math.round(h * 200) / 200;
     texels[k * 4] = (c >> 16) & 255; texels[k * 4 + 1] = (c >> 8) & 255; texels[k * 4 + 2] = c & 255; texels[k * 4 + 3] = Math.round(Math.max(0,Math.min(1,grassCoverage))*255);
   }
@@ -119,7 +142,7 @@ export function buildGround(bounds, cell, { farmView = false } = {}) {
   // Tops: greedy rectangles of equal height.
   const done = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i; if (done[k]) continue;
+    const k = j * nx + i; if (done[k] || Number.isNaN(hgt[k])) continue;
     const h = hgt[k]; let w = 1, d = 1;
     while (i + w < nx && !done[k + w] && hgt[k + w] === h) w++;
     grow: while (j + d < nz) { for (let q = 0; q < w; q++) { const m = (j + d) * nx + i + q; if (done[m] || hgt[m] !== h) break grow; } d++; }
@@ -135,7 +158,7 @@ export function buildGround(bounds, cell, { farmView = false } = {}) {
     for (const [dj, zEdge, normal, shade] of [[1, z0 + (j + 1) * G, [0, 0, 1], 0.9], [-1, z0 + j * G, [0, 0, -1], 0.78]]) {
       for (let i = 0; i < nx;) {
         const h = hgt[j * nx + i], o = at(i, j + dj);
-        if (o >= h) { i++; continue; }
+        if (!(o < h)) { i++; continue; }
         let e = i + 1;
         while (e < nx && hgt[j * nx + e] === h && at(e, j + dj) === o) e++;
         const xa = x0 + i * G, xb = x0 + e * G, ua = U(xa), ub = U(xb);
@@ -151,7 +174,7 @@ export function buildGround(bounds, cell, { farmView = false } = {}) {
     for (const [di, xEdge, normal] of [[1, x0 + (i + 1) * G, [1, 0, 0]], [-1, x0 + i * G, [-1, 0, 0]]]) {
       for (let j = 0; j < nz;) {
         const h = hgt[j * nx + i], o = at(i + di, j);
-        if (o >= h) { j++; continue; }
+        if (!(o < h)) { j++; continue; }
         let e = j + 1;
         while (e < nz && hgt[e * nx + i] === h && at(i + di, e) === o) e++;
         const za = z0 + j * G, zb = z0 + e * G, va = V(za), vb = V(zb);
@@ -164,6 +187,7 @@ export function buildGround(bounds, cell, { farmView = false } = {}) {
   const map = new THREE.DataTexture(texels, nx, nz);
   map.colorSpace = THREE.SRGBColorSpace; map.magFilter = THREE.NearestFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true; map.needsUpdate = true;
   const material = applyGrassDetail(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.95, metalness: 0 }));
+  if (farmView) takeGroundLight(material);
   const build = (b) => {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3));
@@ -178,4 +202,4 @@ export function buildGround(bounds, cell, { farmView = false } = {}) {
   return mesh;
 }
 
-export const grounds = { cobble, grass, soil, bed };
+export const grounds = { cobble, grass, soil, bed, wander };

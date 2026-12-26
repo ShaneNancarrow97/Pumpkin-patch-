@@ -16,7 +16,7 @@ import { villageGateway } from "./content/village-gateway.js";
 // How far the wilds reach past the farm's edge, and where they fade: fully
 // into the night by FADE[1] units out, so their far edge never shows.
 export const WILDS = Object.freeze({ reach: 46, fade: [8, 32], chunk: 26, haze: 0x150f24 });
-const FLOOR = [0x2a2a1e, 0x2e3020, 0x26281c, 0x32301f], LITTER = [0x5a2a1e, 0x6a3a1e, 0x4a2a2a, 0x3e2a36], MOSS = [0x323624, 0x2c3322, 0x353828];
+const FLOOR = [0x44541f, 0x405022, 0x4a5a24, 0x3c4b1e], LITTER = [0x584022, 0x5e4a24, 0x4c3c26, 0x47422a], MOSS = [0x46562a, 0x3e4e26, 0x4c5a30];
 const DIRT = [0x4a3b30, 0x54432f, 0x443628], PINE = [0x1c2e2a, 0x22382f, 0x2a4236, 0x203430], BARK = 0x2e1f1a, DEAD = 0x5a5258;
 // The farm camera looks north and down at PITCH, so anything standing h tall
 // covers the ground up to h * REACH_BACK units north of it on screen.
@@ -125,7 +125,7 @@ export function createWilds(scene, state) {
       // a flat floor remains here, avoiding a black cut-out in the wilds.
       while (h > 0 && blocksVillageExitView(view, { x, y: h / 2, z, w: 1, h, d: 1 })) h -= .5;
       hgt[k] = h; dist[k] = d;
-      col[k] = road < .9 ? DIRT[(r() * 3) | 0] : r() < .13 ? LITTER[(r() * 4) | 0] : h >= 4 && r() < .5 ? MOSS[(r() * 3) | 0] : FLOOR[(r() * 4) | 0];
+      col[k] = road < .9 ? DIRT[(r() * 3) | 0] : r() < .08 ? LITTER[(r() * 4) | 0] : h >= 4 && r() < .5 ? MOSS[(r() * 3) | 0] : FLOOR[(r() * 4) | 0];
     }
     // The ground, in squares so the renderer skips those out of view: tops in
     // runs of equal height and colour, and the south faces, the only sides the
