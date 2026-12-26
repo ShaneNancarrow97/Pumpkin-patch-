@@ -6,8 +6,11 @@
 // become three's x and -z; a model's local +z is its front. The look is an
 // autumn evening: limestone, brick and black iron, lush clipped greens, crimson
 // and gold trees, and every lamp and window already lit.
+import { gableRoof, hipRoof, spireRoof, hood, strut } from "./village-roofs.js";
 import { Voxels, seeded, vary } from "./voxels.js";
 import { cursedFungus } from "./village-blight.js";
+import { rampOf } from "./village-foliage.js";
+import { mothTreeEnds } from "./content/village-plants.js";
 
 export const C = Object.freeze({
   stone: [0xc2baae, 0xd0c8bc, 0xb1a99d, 0xdcd5ca], stoneDark: [0x8f887f, 0x9c958b, 0x7f786f], cobble: [0x8d8995, 0x9b97a2, 0x7f7b87, 0xa8a4ad],
@@ -33,11 +36,30 @@ export function frame(v, rx, rz, facing = "south", base = 0) {
   return {
     block(x, y, z, w, h, d, colour, glow = false) { v.block(X0 + x * c + z * s, y + base, Z0 - x * s + z * c, swap ? d : w, h, swap ? w : d, colour, glow); return this; },
     at(x, z) { return { x: X0 + x * c + z * s, z: Z0 - x * s + z * c }; },
+    slab: v.slab && function (x, y, z, w, h, d, colour, o = {}) { v.slab(X0 + x * c + z * s, y + base, Z0 - x * s + z * c, w, h, d, colour, { ...o, yaw: (o.yaw ?? 0) + a }); return this; },
     mark(kind, x, y, z) { v.mark?.(kind, X0 + x * c + z * s, y + base, Z0 - x * s + z * c); return this; },
+    grow: v.grow && function (kind, x, z, o = {}) { v.grow(kind, X0 + x * c + z * s, Z0 - x * s + z * c, { ...o, y: (o.y ?? 0) + base, turn: (o.turn ?? 0) + a }); return this; },
   };
 }
+// A writer whose z runs north sees everything mirrored: a slab turned one way there is turned the other way here.
+export const northward = (o = {}) => ({ ...o, yaw: Math.PI - (o.yaw ?? 0), roll: -(o.roll ?? 0) });
 // Writes in realm coordinates directly (x east, z north), for things laid out on the map.
-export const realm = (v) => ({ block(x, y, z, w, h, d, colour, glow = false) { v.block(x, y, -z, w, h, d, colour, glow); return this; }, mark(kind, x, y, z) { v.mark?.(kind, x, y, -z); return this; } });
+export const realm = (v) => ({ block(x, y, z, w, h, d, colour, glow = false) { v.block(x, y, -z, w, h, d, colour, glow); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y, -z, w, h, d, c, northward(o)); return this; }, mark(kind, x, y, z) { v.mark?.(kind, x, y, -z); return this; }, grow: v.grow && function (kind, x, z, o) { v.grow(kind, x, -z, o); return this; } });
+// The same writer, a step up (a planter's earth, a sill).
+export const raised = (f, up) => ({ block(x, y, z, w, h, d, c, g) { f.block(x, y + up, z, w, h, d, c, g); return this; }, slab: f.slab && function (x, y, z, ...rest) { f.slab(x, y + up, z, ...rest); return this; }, mark(kind, x, y, z) { f.mark?.(kind, x, y + up, z); return this; }, grow: f.grow && function (kind, x, z, o = {}) { f.grow(kind, x, z, { ...o, y: (o.y ?? 0) + up }); return this; } });
+
+// The Quarry's own stone: pale beside the village's, yet dark enough for a lamp to warm it without bleaching it.
+export const QUARRY = Object.freeze([0xb8ad9f, 0xaba092, 0xc3b8a8, 0x9e9488]);
+
+// ---- Things that grow --------------------------------------------------------
+// A writer that can plant takes grown plants (village-foliage.js); one that cannot (a model on a shelf, a hall's
+// potted palm) keeps the boxes further down. Each plant draws the same few numbers whatever it is, so changing how
+// one grows never moves its neighbours.
+const grown = (f, kind, x, z, r, { ramp = "green", size = 1, y = 0, turn, shape } = {}) => { const any = (r() * 64) | 0, spin = r() * 6.2832; f.grow(kind, x, z, { ramp: rampOf(ramp), size, y, shape: shape ?? any, turn: turn ?? spin, light: .32 + r() * .36, warm: r() }); };
+// Leaves on a wall. `turn`: which way the wall looks, 0 being the writer's front (wallTurn for one laid out on the map,
+// where z runs north). "creeper" climbs from its foot, "climber" is one in flower, "trail" hangs from y down.
+export const wallTurn = (nx, nz) => Math.atan2(nx, -nz);
+export function onWall(f, kind, x, z, r, { turn = 0, y = 0, size = 1, ramp = "hedge" } = {}) { if (f.grow) grown(f, kind, x, z, r, { ramp, size, y, turn }); return !!f.grow; }
 
 // ---- Small things -----------------------------------------------------------
 export function lantern(f, x, y, z, size = 1, lit = true) {
@@ -91,18 +113,26 @@ export function lampPost(f, x, z, h = 3.2, r = seeded(1), heads = 2) {
 }
 // A flower: a stalk, and either a spire of florets or an open bloom of four petals round a gold eye.
 export function flower(f, x, z, shade_, r, scale = 1) {
+  if (f.grow) { const k = r(); grown(f, k < .36 ? "star" : k < .6 ? "cup" : k < .8 ? "peony" : "spire", x, z, r, { ramp: shade_, size: scale * (.6 + r() * .3) }); return; }
   const k = scale, tall = r() < .3;
   f.block(x, 0, z, .05 * k, (tall ? .5 : .3) * k, .05 * k, 0x3f7a35);
   if (tall) for (let i = 0; i < 3; i++) f.block(x + (i % 2 ? .02 : -.02) * k, (.28 + i * .1) * k, z, (.15 - i * .03) * k, .1 * k, (.15 - i * .03) * k, i ? shade(shade_, 1 + i * .08) : shade(shade_, .9));
   else { f.block(x, .28 * k, z, .24 * k, .05 * k, .1 * k, shade_); f.block(x, .28 * k, z, .1 * k, .05 * k, .24 * k, shade_); f.block(x, .31 * k, z, .08 * k, .06 * k, .08 * k, 0xf6dc8a); }
 }
 export function bush(f, x, z, size, r, palette = C.green) {
+  if (f.grow) { const k = r(); grown(f, k < .26 ? "blooming" : "bush", x, z, r, { ramp: pick(palette, r), size: size * (.56 + r() * .2) }); return; }
   for (let i = 0; i < 6; i++) { const s = size * (.45 + r() * .4), y = s * .25; f.block(x + (r() - .5) * size * .8, y, z + (r() - .5) * size * .8, s, s * .8, s, vary(shade(pick(palette, r), .8 + y * .5), .06, r)); }
 }
-export function grassTuft(f, x, z, r) { for (let i = 0; i < 3; i++) f.block(x + (r() - .5) * .3, 0, z + (r() - .5) * .3, .06, .2 + r() * .25, .06, vary(pick(C.grass, r), .15, r)); }
+export function grassTuft(f, x, z, r) { if (f.grow) { grown(f, "tuft", x, z, r, { ramp: r() < .3 ? "straw" : "green", size: .5 + r() * .3 }); return; } for (let i = 0; i < 3; i++) f.block(x + (r() - .5) * .3, 0, z + (r() - .5) * .3, .06, .2 + r() * .25, .06, vary(pick(C.grass, r), .15, r)); }
 
 // A clipped hedge: dark sides, a sunlit top, and leafy knobs so it isn't a plain box.
 export function hedge(f, x, z, w, d, h = .7, r = seeded(5)) {
+  // Runs of clipped box, end to end and as many abreast as the hedge is thick.
+  if (f.grow) {
+    const along = w >= d, long = Math.max(w, d), thick = Math.min(w, d), size = h / .94, n = Math.max(1, Math.round(long / (1.42 * size))), m = Math.max(1, Math.round(thick / (.6 * size)));
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const s = ((i + .5) / n - .5) * (long - Math.min(long, 1.5 * size) + long / n) * (n > 1 ? 1 : 0), t = ((j + .5) / m - .5) * thick; grown(f, "row", x + (along ? s : t), z + (along ? t : s), r, { ramp: "hedge", size: size * (.97 + r() * .06), turn: (along ? 0 : Math.PI / 2) + (r() < .5 ? Math.PI : 0) }); }
+    return;
+  }
   f.block(x, 0, z, w, h - .12, d, vary(pick(C.hedge, r), .05, r));
   f.block(x, h - .14, z, w + .05, .16, d + .05, vary(pick(C.hedgeTop, r), .05, r));
   const n = Math.round((w + d) * 1.2);
@@ -112,6 +142,7 @@ export function hedge(f, x, z, w, d, h = .7, r = seeded(5)) {
 export function topiary(f, x, z, size = 1, r = seeded(7), cone = false) {
   const k = size;
   f.block(x, 0, z, .62 * k, .12 * k, .62 * k, C.stone[2]); f.block(x, .12 * k, z, .5 * k, .42 * k, .5 * k, C.stone[1]); f.block(x, .54 * k, z, .62 * k, .1 * k, .62 * k, C.stone[3]);
+  if (f.grow) { grown(f, cone ? "cone" : "ball", x, z, r, { ramp: "hedge", size: k * (cone ? .92 : 1.04), y: .6 * k }); return; }
   f.block(x, .64 * k, z, .1 * k, .3 * k, .1 * k, C.timber);
   if (cone) { for (let i = 0; i < 6; i++) { const w = (.9 - i * .14) * k; f.block(x, (.8 + i * .24) * k, z, w, .26 * k, w, vary(shade(pick(C.hedge, r), .9 + i * .06), .05, r)); } return; }
   for (const [w, y] of [[.6, .8], [.9, .95], [1, 1.15], [.9, 1.38], [.56, 1.58]]) f.block(x, y * k, z, w * k, .24 * k, w * k, vary(shade(pick(C.hedge, r), .85 + y * .2), .05, r));
@@ -165,14 +196,16 @@ export function roundPlanter(f, x, z, R = 1, r = seeded(15), palette = C.flowers
   const n = Math.max(10, Math.round(R * 14));
   for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; f.block(x + Math.cos(a) * R, 0, z + Math.sin(a) * R, .44, .5, .44, vary(pick(C.stone, r), .05, r)); f.block(x + Math.cos(a) * R, .5, z + Math.sin(a) * R, .5, .08, .5, C.stone[3]); }
   f.block(x, 0, z, R * 1.6, .46, R * 1.6, 0x4a3426);
-  for (let i = 0; i < R * R * 14; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * (R - .3); flower({ block: (bx, by, bz, w, h, dd, c, g) => f.block(bx, by + .46, bz, w, h, dd, c, g) }, x + Math.cos(a) * d, z + Math.sin(a) * d, pick(palette, r), r, 1.05); }
-  if (heart === "topiary") topiary({ block: (bx, by, bz, w, h, dd, c, g) => f.block(bx, by + .46, bz, w, h, dd, c, g) }, x, z, R * .7, r);
+  const up = raised(f, .46); for (let i = 0; i < R * R * 14; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()) * (R - .3); flower(up, x + Math.cos(a) * d, z + Math.sin(a) * d, pick(palette, r), r, 1.05); }
+  if (heart === "topiary") topiary(up, x, z, R * .7, r);
 }
 
 // ---- Trees ------------------------------------------------------------------
 // A broadleaf with a full, lumpy crown: overlapping blobs of leaf cells, shaded
 // darker underneath and brighter on top and on the sunny (west) side.
 export function canopyTree(f, x, z, size = 1, r = seeded(17), palette = C.green, opts = {}) {
+  // Gold and orange crowns are birches as often as not.
+  if (f.grow) { const ramp = rampOf(Array.isArray(palette) ? pick(palette, r) : palette), slim = r(), kind = opts.kind ?? (slim < .42 && (ramp === "gold" || ramp === "ember") ? "birch" : "tree"); grown(f, kind, x, z, r, { ramp: ramp === "ember" ? "amber" : ramp, size: size * (kind === "birch" ? .82 : .86) }); return; }
   const k = size, h = (opts.trunk ?? 2.2) * k, cell = (opts.cell ?? .44) * k, R = 1.45 * k;
   f.block(x, 0, z, .62 * k, .22 * k, .62 * k, 0x4a3426);
   f.block(x, 0, z, .44 * k, h * .55, .44 * k, vary(0x5a4030, .06, r)); f.block(x, h * .5, z, .36 * k, h * .6, .36 * k, vary(0x5a4030, .06, r));
@@ -198,21 +231,33 @@ export function canopyTree(f, x, z, size = 1, r = seeded(17), palette = C.green,
 // The old autumn tree used across the realm: a crown in reds, oranges and gold.
 export function autumnTree(f, x, z, size = 1, r = seeded(7), palette = C.leaves) { canopyTree(f, x, z, size, r, palette); }
 export function pine(f, x, z, size = 1, r = seeded(9)) {
+  if (f.grow) { grown(f, "pine", x, z, r, { ramp: "pine", size: size * .8 }); return; }
   const k = size; f.block(x, 0, z, .32 * k, 1.2 * k, .32 * k, 0x4a3426);
   for (let i = 0; i < 7; i++) { const w = (2.5 - i * .33) * k, y = (.8 + i * .62) * k, c = shade(pick(C.pine, r), .8 + i * .06); f.block(x, y, z, w, .5 * k, w * .62, c); f.block(x, y, z, w * .62, .5 * k, w, c); f.block(x, y + .22 * k, z, w * .78, .3 * k, w * .78, shade(c, 1.12)); }
   f.block(x, 5.1 * k, z, .26 * k, .45 * k, .26 * k, C.pine[1]);
 }
 // The Copse's moonroot tree: a twisting trunk and a crown in plum, violet and teal.
 export function twistedTree(f, x, z, size = 1, r = seeded(11)) {
+  if (f.grow) { grown(f, "moonroot", x, z, r, { ramp: r() < .6 ? "violet" : "teal", size: size * .95 }); return; }
   let px = x, pz = z, y = 0; const k = size;
   for (let i = 0; i < 6; i++) { const nx = px + (r() - .5) * .45 * k, nz = pz + (r() - .5) * .45 * k; f.block(nx, y, nz, .42 * k, .6 * k, .42 * k, vary(0x4e3a44, .08, r)); px = nx; pz = nz; y += .52 * k; }
   canopyTree({ block: (bx, by, bz, w, hh, d, c, g) => f.block(bx, by, bz, w, hh, d, c, g) }, px, pz, k * .85, r, r() < .6 ? C.violet : [0x2f7a72, 0x3a8e84, 0x276660, 0x4aa396], { trunk: y / (k * .85) - .6, litter: false, cell: .5 });
 }
 export function deadTree(f, x, z, size = 1, r = seeded(13)) {
+  if (f.grow) { grown(f, "dead", x, z, r, { size: size * .92 }); return; }
   const k = size; f.block(x, 0, z, .34 * k, 3 * k, .34 * k, 0x4a4450);
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + r(), y = (1.2 + r() * 1.6) * k, l = (.6 + r() * .6) * k; f.block(x + Math.cos(a) * l / 2, y, z + Math.sin(a) * l / 2, Math.abs(Math.cos(a)) > .7 ? l : .12 * k, .12 * k, Math.abs(Math.cos(a)) > .7 ? .12 * k : l, 0x4a4450); }
 }
+// What only grows, with no boxes to fall back on: reeds at the water's edge, ferns in the shade, leaves blown down
+// under a tree, and the kitchen garden's rows. A writer that cannot plant leaves the ground bare.
+export function reeds(f, x, z, r, size = 1) { if (f.grow) grown(f, "reeds", x, z, r, { ramp: r() < .3 ? "straw" : "green", size: size * (.75 + r() * .4) }); }
+export function fern(f, x, z, r, ramp = "green", size = 1) { if (f.grow) grown(f, "fern", x, z, r, { ramp, size: size * (.7 + r() * .5) }); }
+export function fallenLeaves(f, x, z, r, ramp, n = 5, spread = 2.4) { if (f.grow) for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * spread; grown(f, "litter", x + Math.cos(a) * d, z + Math.sin(a) * d, r, { ramp, size: .8 + r() * .5 }); } }
+export function vegetable(f, x, z, r, kind = "cabbage") { if (f.grow) grown(f, kind, x, z, r, { ramp: r() < .7 ? "green" : "hedge", size: .9 + r() * .4 }); }
+export function fruitTree(f, x, z, r, size = 1) { if (f.grow) grown(f, "apple", x, z, r, { ramp: r() < .5 ? "green" : "hedge", size: size * 1.04 }); }
+
 export function glowShroom(f, x, z, r, colour = 0x7fe8d0) {
+  if (f.grow) { grown(f, "glowcap", x, z, r, { ramp: ((colour >> 8) & 255) > (colour >> 16) ? "moonleaf" : "wisp", size: .8 + r() * .7 }); return; }
   const s = .8 + r() * .7; f.block(x, 0, z, .09 * s, .26 * s, .09 * s, 0xe8e0d0); f.block(x, .26 * s, z, .3 * s, .1 * s, .3 * s, colour, true); f.block(x, .36 * s, z, .16 * s, .06 * s, .16 * s, colour, true);
 }
 
@@ -223,7 +268,8 @@ export function stoneWall(f, x0, z0, x1, z1, h = 1.1, r = seeded(17)) {
     const t = (i + .5) / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
     for (let k = 0; k < 3; k++) { const o = (k % 2) * .18; f.block(x + (along ? o : 0), k * h / 3, z + (along ? 0 : o), along ? .7 : .52, h / 3 - .02, along ? .52 : .7, vary(pick(C.stone, r), .07, r)); }
     f.block(x, h, z, along ? .74 : .62, .1, along ? .62 : .74, C.stone[3]);
-    if (r() < .3) f.block(x + (r() - .5) * .5, h + .1, z + (r() - .5) * .3, .3, .12, .3, vary(C.hedgeTop[0], .1, r));
+    const mossy = r() < .3, u = r(), q = r(), tone = r();
+    if (mossy) { const side = q < .5 ? 1 : -1; if (!onWall(f, "trail", x + (along ? (u - .5) * .4 : side * .3), z + (along ? side * .3 : (u - .5) * .4), r, { y: h + .14, size: .34 + tone * .3, turn: along ? (side > 0 ? 0 : Math.PI) : side * Math.PI / 2 })) f.block(x + (u - .5) * .5, h + .1, z + (q - .5) * .3, .3, .12, .3, vary(C.hedgeTop[0], .1, r)); }
   }
 }
 export function picketFence(f, x0, z0, x1, z1, r = seeded(19)) {
@@ -281,8 +327,8 @@ export function well(f, x, z, r = seeded(31)) {
   for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; for (let k = 0; k < 2; k++) f.block(x + Math.cos(a) * R, k * .38, z + Math.sin(a) * R, .5, .38, .5, vary(pick(C.stone, r), .06, r)); f.block(x + Math.cos(a) * R, .76, z + Math.sin(a) * R, .56, .08, .56, C.stone[3]); }
   f.block(x, 0, z, 1.7, .5, 1.7, 0x2a3640);
   for (const s of [-1, 1]) { f.block(x + s * 1.1, .4, z, .2, 2.1, .2, C.timber); f.block(x + s * 1.1, .4, z, .3, .3, .3, C.timber); }
-  for (let i = 0; i < 7; i++) { const t = i / 6, y = 2.45 + Math.sin(t * Math.PI) * .55; f.block(x - 1.4 + t * 2.8, y, z, .44, .14, 2.1, vary(pick(C.terracotta, r), .05, r)); }
-  f.block(x, 3.02, z, .16, .14, 2.2, C.beam); f.block(x, 2.15, z, 2.2, .1, .1, C.timber); f.block(x + 1.25, 2.15, z, .08, .3, .08, C.iron); f.block(x + 1.25, 2.0, z + .2, .08, .08, .3, C.iron);
+  gableRoof(f, r, { x, z, y: 2.44, run: 1.16, rise: .9, long: 3.0, wall: 1.18, deep: .82, far: .3, course: .27, lift: .1, slates: C.terracotta, trim: C.woodLight, gable: C.wood, tails: false, finials: C.gold });
+  f.block(x, 2.15, z, 2.2, .1, .1, C.timber); f.block(x + 1.25, 2.15, z, .08, .3, .08, C.iron); f.block(x + 1.25, 2.0, z + .2, .08, .08, .3, C.iron);
   f.block(x, 1.45, z, .32, .36, .32, C.wood); f.block(x, 1.81, z, .04, .34, .04, 0x9a8a7a); f.block(x, 1.45, z, .36, .04, .36, C.iron);
   for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + .3; flower(f, x + Math.cos(a) * 1.65, z + Math.sin(a) * 1.65, pick(C.flowers, r), r, 1); }
   lantern(f, x - 1.1, 2.5, z + .2, .7);
@@ -290,7 +336,7 @@ export function well(f, x, z, r = seeded(31)) {
 export function noticeboard(f, x, z, r = seeded(33)) {
   for (const s of [-1, 1]) { f.block(x + s * .95, 0, z, .18, 2.5, .18, C.timber); f.block(x + s * .95, 0, z, .3, .2, .3, C.stone[2]); }
   f.block(x, .95, z, 2.1, 1.35, .12, C.wood); f.block(x, .95, z + .02, 2.2, .1, .14, C.beam); f.block(x, 2.25, z + .02, 2.2, .1, .14, C.beam);
-  for (let i = 0; i < 5; i++) f.block(x - 1.2 + i * .6, 2.45, z, .62, .14, .8, vary(pick(C.slatePlum, r), .05, r)); f.block(x, 2.6, z, 2.6, .12, .3, C.slatePlum[0]);
+  gableRoof(f, r, { x, z, y: 2.42, run: .56, rise: .42, long: 2.9, wall: 1.1, deep: .3, far: .26, course: .2, lift: .08, slates: C.slatePlum, trim: C.woodLight, tails: false, finials: null, drops: false });
   for (const [dx, dy, w, h, c] of [[-.6, 1.5, .5, .5, C.cream], [.02, 1.62, .46, .52, 0xe6d6f2], [.6, 1.3, .44, .54, C.cream], [-.18, 1.08, .56, .34, 0xf2d79a], [.55, 1.92, .3, .22, 0xf6c0c8]]) { f.block(x + dx, dy, z + .08, w, h, .03, c); f.block(x + dx, dy + h - .08, z + .1, .06, .06, .03, 0xd23a3a); }
   lantern(f, x + 1.1, 2.0, z + .28, .7);
 }
@@ -359,6 +405,13 @@ function cottageWindow(f, x, y, z, { side = 0, face = 1, wide = 1.05, tall = 1.2
     block(s * wide * .3, -.48, .2, .07, .22, .08, C.iron);
     block(s * wide * .3, -.29, .46, .045, .045, .018, C.brass);
   }
+  if (f.grow) {
+    const turn = side ? side * Math.PI / 2 : face > 0 ? 0 : Math.PI, plant = (kind, u, dy, out, o) => grown(f, kind, side ? x + side * out : x + u, side ? z + u : z + face * out, r, { y: y + dy, ...o });
+    const colours = pick([[0xd6407a, 0xf6f0f5], [0x9a6ae0, 0xf6f0f5], [0xf5d04a, 0xf08a3a], [0xe0403a, 0xf5d04a]], r);
+    for (let i = 0; i < 6; i++) plant(i % 3 === 1 ? "peony" : "star", -wide * .42 + i * wide * .168, -.12, .28 + (i % 2) * .07, { ramp: colours[i % 2], size: .42 + r() * .14 });
+    for (const s of [-1, 1]) plant("trail", s * wide * .3, -.1, .44, { ramp: "hedge", size: .22 + r() * .06, turn });
+    return;
+  }
   for (let i = 0; i < 5; i++) {
     const u = -wide * .38 + i * wide * .19, height = .1 + (i % 2) * .07, colour = pick(C.flowers, r);
     block(u, -.1, .28 + (i % 2) * .06, .035, height, .035, C.hedge[1]);
@@ -417,70 +470,50 @@ export function cottage(f, opts = {}) {
   f.block(door + .32, 1.3, .17, .08, .08, .05, C.gold); f.block(door, 2.02, .16, .62, .2, .03, win, lit); f.block(door, 2.62, .14, 1.4, .1, .24, C.stone[3]);
   f.block(door, 0, .6, 1.7, .22, .7, C.stone[1]); f.block(door, 0, 1.0, 1.3, .1, .3, C.stone[0]);
   lantern(f, door + .95, 1.95, .26, .75, !shabby);
-  // A little tiled porch on two brackets over the door.
-  for (const sx of [-1, 1]) { f.block(door + sx * .78, 2.3, .4, .1, .1, .7, C.beam); f.block(door + sx * .78, 2.05, .2, .1, .3, .1, C.beam); }
-  for (let i = 0; i < 4; i++) f.block(door, 2.62 + i * .14, .5 - i * .2, 2, .12, .5, vary(pick(roof, r), .05, r));
+  // A little gabled porch on two curved brackets over the door.
+  for (const sx of [-1, 1]) { f.block(door + sx * .84, 2.62, .5, .12, .12, 1.0, C.beam); f.block(door + sx * .84, 2.02, .12, .12, .6, .12, C.beam); for (let k = 0; k < 4; k++) f.block(door + sx * .84, 2.12 + k * .13, .2 + k * .09, .1, .16, .12, C.timber); }
+  gableRoof(f, r, { along: "z", x: door, z: .5, y: 2.74, run: 1.16, rise: .92, long: 1.2, wall: .46, deep: .8, far: .27, course: .24, lift: .07, slates: roof, trim: shabby ? 0xa89c88 : C.cream, ridge: shade(roof[0], .72), gable: C.woodLight, tails: false, finials: null, moss: shabby ? .2 : .04 });
+  if (!shabby) mothRelief(f, door, 2.9, 1.04, .34);
   for (let i = 0; i < 6; i++) f.block(hw + .6, i < 3 ? 0 : .32, -d * .5 - .9 + (i % 3) * .62, .5, .3, .58, vary(0x6a4a34, .1, r)); for (let i = 0; i < 6; i++) f.block(hw + .45, .05 + (i % 3) * .3, -d * .5 + .5 + (i / 3 | 0) * .45, .36, .28, .36, vary(0x8a6040, .1, r));
   f.block(-hw - .45, 0, -1, .55, .75, .55, 0x6a4a34); for (const y of [.15, .55]) f.block(-hw - .45, y, -1, .6, .06, .6, C.iron);
   if (shabby) {
     for (const y of [.8, 1.6]) f.block(door, y, .24, 1.3, .16, .05, vary(C.woodLight, .1, r));
-    for (const sx of [-1, 1]) for (let i = 0; i < 10; i++) { const y = .5 + i * (h - .3) / 10, spread = Math.sin(i / 9 * Math.PI) * .3; f.block(sx * (hw - .1 - spread / 2), y, .12, .3 + spread, (h - .3) / 10 + .02, .08, vary(C.hedge[i % 2], .1, r)); }
+    if (f.grow) { for (const [x, size, kind] of [[-hw + .8, 1.25, "creeper"], [-hw + 2.1, .8, "creeper"], [hw - .8, 1.12, "creeper"]]) onWall(f, kind, x, .1, r, { y: .1, size }); for (const [sx, zz, size] of [[-1, -1.2, 1.2], [-1, -d + 1.4, 1], [1, -d * .5, 1.15]]) onWall(f, "creeper", sx * (hw + .08), zz, r, { y: .1, size, turn: sx * Math.PI / 2 }); }
+    else for (const sx of [-1, 1]) for (let i = 0; i < 10; i++) { const y = .5 + i * (h - .3) / 10, spread = Math.sin(i / 9 * Math.PI) * .3; f.block(sx * (hw - .1 - spread / 2), y, .12, .3 + spread, (h - .3) / 10 + .02, .08, vary(C.hedge[i % 2], .1, r)); }
     for (const sx of [-1, 1]) bush(f, sx * (hw - .4), .9, .8, r, C.hedge);
   }
   if (sign) { const sx = door + (door > 0 ? -1.6 : 1.6); f.block(sx, 2.6, .5, .08, .08, .9, C.iron); f.block(sx, 1.95, .9, .1, .64, .84, sign); f.block(sx, 2.07, .9, .12, .4, .6, C.gold); }
-  const steps = 12, eave = .55;
-  // The eave's dark underside and pale lip close the join to the plaster.
-  // They stay under the existing tiles, clear of the paths around the home.
-  if (ridge === "z") for (const sx of [-1, 1]) {
-    f.block(sx * (hw + .42), top - .08, -d / 2, .14, .12, d + eave * 2, C.beam);
-    f.block(sx * (hw + .48), top + .005, -d / 2, .12, .065, d + eave * 2, C.cream);
-  } else for (const zz of [.42, -d - .42]) {
-    f.block(0, top - .08, zz, w + eave * 2, .12, .14, C.beam);
-    f.block(0, top + .005, zz + (zz > 0 ? .06 : -.06), w + eave * 2, .065, .12, C.cream);
-  }
-  // A course of tiles: the long side split into tiles with hairline gaps, each its own shade.
-  const tileRow = (cx, y, cz, wx, hh, dz, alongX) => {
-    const len = alongX ? wx : dz, n = Math.max(1, Math.round(len / .5)), seg = len / n;
-    for (let i = 0; i < n; i++) { const t = -len / 2 + seg * (i + .5), c = vary(pick(roof, r), .08, r); if (alongX) f.block(cx + t, y, cz, seg - .05, hh, dz, c); else f.block(cx, y, cz + t, wx, hh, seg - .05, c); }
-  };
-  for (const x of front) { for (let i = 0; i < 3; i++) f.block(x, wy + 1.38 + i * .08, .28 - i * .08, 1.5 - i * .3, .08, .4, vary(pick(roof, r), .06, r)); for (const sx of [-1, 1]) f.block(x + sx * .66, wy + 1.24, .3, .08, .16, .3, C.beam); }
+  const eave = .55, look = { slates: roof, trim: shabby ? 0xa89c88 : C.cream, ridge: shade(roof[0], .72), gable: plaster, worn: shabby ? 1 : 0, finials: shabby ? C.iron : C.gold };
+  for (const x of front) { hood(f, r, { x, y: wy + 1.3, z: .06, w: 1.62, depth: .42, rise: .26, slates: roof }); for (const sx of [-1, 1]) f.block(x + sx * .66, wy + 1.2, .24, .08, .16, .3, C.beam); }
   if (ridge === "z") {
-    // Gable to the front: tile courses step in along x.
-    const rise = w * .5;
-    for (let i = 0; i < steps; i++) {
-      const t = i / steps, y = top + t * rise, x0 = (1 - t) * (hw + eave), x1 = (1 - (i + 1) / steps) * (hw + eave);
-      for (const side of [-1, 1]) { const c = vary(pick(roof, r), .05, r); f.block(side * (x0 + x1) / 2, y - .02, -d / 2, x0 - x1 + .06, rise / steps, d + eave * 2, shade(c, .55)); tileRow(side * (x0 + x1) / 2, y + .02, -d / 2, x0 - x1 + .1, rise / steps + .03, d + eave * 2, false); }
-      for (const zz of [eave + .04, -d - eave - .04]) for (const side of [-1, 1]) f.block(side * (x0 - .04), y, zz, .16, rise / steps + .06, .08, C.cream);
-    }
-    f.block(0, top + rise, -d / 2, .4, .22, d + eave * 2 + .1, shade(roof[0], .8));
-    for (const zz of [eave + .08, -d - eave - .08]) { f.block(0, top + rise + .1, zz, .14, .6, .14, C.beam); f.block(0, top + rise + .7, zz, .22, .14, .22, C.gold); for (let i = 1; i < steps; i += 2) { const t = i / steps; for (const side of [-1, 1]) f.block(side * (1 - t) * (hw + eave), top + t * rise - .22, zz, .08, .22, .06, C.cream); } }
-    for (const zz of [0, -d]) { const o = zz > -1 ? 1 : -1; for (let i = 0; i < steps; i++) { const t = i / steps, half = (1 - t) * hw; if (half < .1) break; f.block(0, top + t * rise, zz, half * 2, rise / steps + .02, .1, plaster); } f.block(0, top + .2 + rise * .3, zz + o * .06, .74, .74, .05, C.cream); f.block(0, top + .26 + rise * .3, zz + o * .09, .56, .6, .04, win, lit); f.block(0, top + .55 + rise * .3, zz + o * .11, .56, .05, .03, C.cream); }
+    // Its gable to the front, with a lit window in it.
+    const rise = w * .54; gableRoof(f, r, { ...look, along: "z", y: top, z: -d / 2, run: hw + eave, rise, long: d + eave * 2, wall: d / 2, deep: hw });
+    for (const [zz, o] of [[0, 1], [-d, -1]]) { const y = top + rise * .16; f.block(0, y, zz + o * .08, .98, 1.02, .08, C.cream); f.block(0, y + .1, zz + o * .11, .78, .82, .06, win, lit); f.block(0, y + .1, zz + o * .14, .05, .82, .04, C.cream); f.block(0, y + .48, zz + o * .14, .78, .05, .04, C.cream); f.block(0, y - .06, zz + o * .16, 1.16, .08, .2, C.cream);
+      for (const s of [-1, 1]) { f.block(s * hw * .52, top, zz + o * .07, .14, rise * .38, .08, C.beam); f.block(s * hw * .26, top, zz + o * .07, .12, rise * .1, .08, C.beam); } f.block(0, top + rise * .52, zz + o * .07, hw * .62, .12, .08, C.beam); f.block(0, top + rise * .52, zz + o * .07, .12, rise * .3, .08, C.beam); }
     if (chimney) chimneyStack(f, hw * .5, top + rise * .35, -d * .65, r);
   } else {
-    // Eaves to the front: tile courses step back along z, gables on the sides, a dormer in front.
-    const rise = d * .55, hd = d / 2;
-    for (let i = 0; i < steps; i++) {
-      const t = i / steps, y = top + t * rise, z0 = (1 - t) * (hd + eave), z1 = (1 - (i + 1) / steps) * (hd + eave);
-      for (const side of [-1, 1]) { const c = vary(pick(roof, r), .05, r); f.block(0, y - .02, -hd + side * (z0 + z1) / 2, w + eave * 2, rise / steps, z0 - z1 + .06, shade(c, .55)); tileRow(0, y + .02, -hd + side * (z0 + z1) / 2, w + eave * 2, rise / steps + .03, z0 - z1 + .1, true); }
-      for (const xx of [hw + eave + .04, -hw - eave - .04]) for (const side of [-1, 1]) f.block(xx, y, -hd + side * (z0 - .04), .08, rise / steps + .06, .16, C.cream);
-    }
-    f.block(0, top + rise, -hd, w + eave * 2 + .1, .22, .4, shade(roof[0], .8));
-    for (const xx of [-hw, hw]) { const o = xx > 0 ? 1 : -1; for (let i = 0; i < steps; i++) { const t = i / steps, half = (1 - t) * hd; if (half < .1) break; f.block(xx, top + t * rise, -hd, .1, rise / steps + .02, half * 2, plaster); } f.block(xx + o * .06, top + .15 + rise * .25, -hd, .05, .7, .7, C.cream); f.block(xx + o * .09, top + .21 + rise * .25, -hd, .04, .56, .52, win, lit); }
+    // Its eaves to the front, gables at the sides and a dormer looking out over the door.
+    const rise = d * .6, hd = d / 2; gableRoof(f, r, { ...look, y: top, z: -hd, run: hd + eave, rise, long: w + eave * 2, wall: hw, deep: hd });
+    for (const o of [-1, 1]) { const x = o * (hw + .08), y = top + rise * .18; f.block(x, y, -hd, .08, .94, .94, C.cream); f.block(x + o * .03, y + .1, -hd, .06, .74, .74, win, lit); f.block(x + o * .06, y + .1, -hd, .04, .74, .05, C.cream); f.block(x + o * .06, y + .44, -hd, .04, .05, .74, C.cream); f.block(x + o * .08, y - .06, -hd, .2, .08, 1.1, C.cream);
+      for (const s of [-1, 1]) f.block(x - o * .01, top, -hd + s * hd * .5, .08, rise * .4, .14, C.beam); f.block(x - o * .01, top + rise * .52, -hd, .08, .12, hd * .62, C.beam); f.block(x - o * .01, top + rise * .52, -hd, .08, rise * .3, .12, C.beam); }
     if (dormer) {
-      const dx = door > 0 ? -hw * .45 : hw * .45, base = top + .05, dz = -.9;
-      f.block(dx, base, dz, 1.5, 1.25, 1.4, plaster); f.block(dx, base + .2, dz + .71, .84, .78, .05, win, lit); f.block(dx, base + .2, dz + .74, .06, .78, .04, C.cream); f.block(dx, base + .58, dz + .74, .84, .06, .04, C.cream); f.block(dx, base + .12, dz + .76, 1.04, .08, .14, C.cream);
-      for (let i = 0; i < 5; i++) for (const side of [-1, 1]) f.block(dx + side * (.84 - i * .17), base + 1.22 + i * .15, dz - .05, .34, .15, 1.6, vary(pick(roof, r), .05, r));
-      f.block(dx, base + 1.97, dz - .05, .2, .12, 1.65, shade(roof[0], .8));
+      const dx = door > 0 ? -hw * .45 : hw * .45, base = top + .16, dz = -.62;
+      f.block(dx, base, dz, 1.44, 1.2, 1.5, plaster); for (const s of [-1, 1]) f.block(dx + s * .68, base, dz + .74, .12, 1.2, .1, C.beam); f.block(dx, base + .24, dz + .75, .94, .88, .06, C.cream); f.block(dx, base + .3, dz + .78, .78, .74, .05, win, lit); f.block(dx, base + .3, dz + .81, .05, .74, .04, C.cream); f.block(dx, base + .64, dz + .81, .78, .05, .04, C.cream); f.block(dx, base + .16, dz + .86, 1.1, .08, .2, C.cream);
+      gableRoof(f, r, { ...look, along: "z", x: dx, z: dz - .3, y: base + 1.16, run: 1.0, rise: .98, long: 2.5, wall: 1.04, deep: .72, far: .27, course: .25, lift: .08, tails: false, finials: null, worn: 0 }); f.block(dx, base + 1.3, dz + .8, .3, .3, .05, C.cream); f.block(dx, base + 1.35, dz + .83, .2, .2, .04, win, lit);
     }
     if (chimney) chimneyStack(f, -hw * .55 * (door > 0 ? -1 : 1), top + rise * .45, -hd - .6, r);
   }
 
-  if (rose) for (let i = 0; i < 9; i++) { f.block(-hw - .1 + (i % 2) * .12, .5 + i * (h - .4) / 9, .14, .26, .3, .1, vary(C.hedge[1], .1, r)); if (i % 2) f.block(-hw - .05, .6 + i * (h - .4) / 9, .2, .1, .1, .06, 0xe85a8a); }
+  if (rose && f.grow) { onWall(f, "climber", -hw + .52, .1, r, { y: .05, size: h / 2.9, ramp: "green" }); onWall(f, "climber", -hw - .08, -.86, r, { y: .05, size: h / 3.2, ramp: "green", turn: -Math.PI / 2 }); }
+  else if (rose) for (let i = 0; i < 9; i++) { f.block(-hw - .1 + (i % 2) * .12, .5 + i * (h - .4) / 9, .14, .26, .3, .1, vary(C.hedge[1], .1, r)); if (i % 2) f.block(-hw - .05, .6 + i * (h - .4) / 9, .2, .1, .1, .06, 0xe85a8a); }
 }
-function chimneyStack(f, x, y, z, r) {
-  for (let k = 0; k < 8; k++) { f.block(x, y + k * .3, z, .8, .28, .8, vary(pick(C.brick, r), .06, r)); f.block(x, y + k * .3 + .28, z, .78, .02, .78, C.mortar); }
-  f.block(x, y + 2.4, z, .96, .14, .96, C.stone[3]); for (const s of [-1, 1]) f.block(x + s * .18, y + 2.54, z, .22, .3, .22, 0xa0583a);
-  f.mark?.("smoke", x, y + 2.84, z);
+function chimneyStack(f, x, y, z, r, { tall = 2.5, wide = .84, bricks = C.brick } = {}) {
+  // Courses of brick, two to a side and turned at every other course, corbelled out under a stone cap and two pots.
+  const n = Math.round(tall / .19), h = tall / n; f.block(x, y, z, wide - .1, tall, wide - .1, C.mortar);
+  for (let k = 0; k < n; k++) { const out = k === n - 2 ? .08 : k === n - 1 ? .16 : 0, w = wide + out, long = k % 2 ? .62 : .38; for (const s of [-1, 1]) for (const [a, b] of [[-w / 2, -w / 2 + w * long], [-w / 2 + w * long, w / 2]]) { const m = (a + b) / 2 * s, q = b - a - .022; f.block(x + m, y + k * h, z + s * (w / 2 - .07), q, h - .022, .14, vary(pick(bricks, r), .09, r)); f.block(x + s * (w / 2 - .07), y + k * h, z - m, .14, h - .022, q, vary(pick(bricks, r), .09, r)); } }
+  f.block(x, y + tall, z, wide + .26, .1, wide + .26, C.stone[3]); f.block(x, y + tall + .1, z, wide, .08, wide, C.stone[1]);
+  for (const s of [-1, 1]) { f.block(x + s * .2, y + tall + .18, z, .24, .3, .24, 0xa0583a); f.block(x + s * .2, y + tall + .42, z, .3, .07, .3, 0xb0644a); f.block(x + s * .2, y + tall + .49, z, .16, .02, .16, 0x241a1c); }
+  f.mark?.("smoke", x, y + tall + .5, z);
 }
 // A narrow three-storey townhouse with a shopfront, for the backdrop beyond the Green.
 export function townhouse(f, opts = {}) {
@@ -536,37 +569,61 @@ export function workshop(f, built, r = seeded(43)) {
   for (const s2 of [-1, 1]) f.block(-2.6 + s2 * .6, 0, 2.2, .12, .8, .12, C.timber); f.block(-2.6, .8, 2.2, 1.6, .1, .36, C.wood); f.block(-2.6, .9, 2.2, 2.4, .1, .28, C.woodLight);
   f.block(1.8, 0, 1.6, .12, 1.4, .12, C.timber); f.block(1.8, 1.1, 1.66, .9, .6, .05, C.cream); f.block(1.8, 1.2, 1.7, .6, .1, .02, 0x8a3a2a);
 }
+// A round house of glass: panes between iron ribs on a kerb of dressed stone, a leaded dome, and a cupola with a moth
+// for a weathervane. Restored, a lamp burns among its palms, so the panes run from amber low down, with leaves dark
+// against them, to the lilac of the sky at the crown. Before that they are dark, cracked or gone.
+function glasshouse(f, cx, cz, R, r, built) {
+  const N = 16, wide = Math.tan(Math.PI / N) * R * 2, foot = .92, wall = 2.52, eave = foot + wall, rise = 2.3, iron = built ? 0x2c3a3a : 0x3a3036, gilt = built ? C.brass : 0x5a4a3c;
+  const amber = [0x9c6a3a, 0x8c5c38, 0xac7844, 0x7c5240], leaves = [0x33502e, 0x42633a, 0x274234], dusk = [0x5a4c86, 0x665a98, 0x4c4274], dead = [0x3a3a52, 0x2c2c40, 0x343048];
+  const glass = (warm, green) => { const k = r(); return k < green ? pick(leaves, r) : k < green + (1 - green) * warm ? pick(amber, r) : pick(dusk, r); };
+  if (!f.slab) { for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2; f.block(cx + Math.sin(a) * R, .44, cz + Math.cos(a) * R, .6, 3, .6, built ? pick(dusk, r) : pick(dead, r)); } for (let k = 0; k < 6; k++) f.block(cx, eave + k * .36, cz, (R - k * .45) * 1.6, .38, (R - k * .45) * 1.6, pick(dusk, r)); return; }
+  for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; f.slab(cx + Math.sin(a) * R, .68, cz + Math.cos(a) * R, .64, .48, .36, vary(pick(C.stone, r), .06, r), { yaw: a, whole: true }); }
+  const side = (a, o, y, across, w, h, d, c, on) => f.slab(cx + Math.sin(a) * o + Math.cos(a) * across, y, cz + Math.cos(a) * o - Math.sin(a) * across, w, h, d, c, { yaw: a, whole: true, glow: on });
+  for (let i = 0; i < N; i++) {
+    const a = i / N * Math.PI * 2, corner = a + Math.PI / N, rib = i % 4 === 1 ? gilt : iron, at = R / Math.cos(Math.PI / N);
+    side(a, R, foot + .03, 0, wide + .04, .1, .16, iron); side(a, R, eave, 0, wide + .06, .14, .2, gilt); side(a, R + .01, foot + wall * .66, 0, wide, .05, .09, iron);
+    f.slab(cx + Math.sin(corner) * at, foot + wall / 2, cz + Math.cos(corner) * at, .1, wall, .14, rib, { yaw: corner, whole: true });
+    const door = built && i === 0; if (door) continue;
+    for (let row = 0; row < 3; row++) for (const s of [-1, 1]) { if (!built && r() < .22) continue; const h = wall / 3; side(a, R - .03, foot + h * (row + .5), s * wide / 4, wide / 2 - .06, h - .06, .04, built ? glass([.95, .8, .5][row], [.62, .34, .1][row]) : vary(pick(dead, r), .1, r), built); }
+    side(a, R, foot + wall / 2, 0, .045, wall, .08, iron);
+  }
+  // The dome, row on row of narrowing panes between ribs that bend with it.
+  const K = 5, arc = (k) => k / K * Math.PI * .43, out = (k) => R * Math.cos(arc(k)), up = (k) => eave + .06 + rise * Math.sin(arc(k)) / Math.sin(Math.PI * .43);
+  for (let k = 0; k < K; k++) { const o0 = out(k), o1 = out(k + 1), y0 = up(k), y1 = up(k + 1), o = (o0 + o1) / 2, y = (y0 + y1) / 2, long = Math.hypot(o0 - o1, y1 - y0), pitch = Math.atan2(y1 - y0, o0 - o1);
+    for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, corner = a + Math.PI / N, w = o * Math.tan(Math.PI / N) * 2, at = o / Math.cos(Math.PI / N), put = (q, m, l, h, d, c, on) => f.slab(cx + Math.sin(q) * m, y + .02, cz + Math.cos(q) * m, l, h, d, c, { yaw: q, pitch, whole: true, glow: on });
+      if (built || r() > .26) put(a, o, w - .05, .04, long - .05, built ? glass([.55, .3, .16, .08, .04][k], k ? 0 : .12) : vary(pick(dead, r), .1, r), built); put(corner, at, .09, .1, long + .04, i % 4 === 1 ? gilt : iron); f.slab(cx + Math.sin(a) * o1, y1 + .02, cz + Math.cos(a) * o1, o1 * Math.tan(Math.PI / N) * 2, .06, .06, iron, { yaw: a, whole: true }); } }
+  const crown = up(K), q = out(K); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; side(a, q, crown + .28, 0, q * .828, .5, .05, built ? pick(amber, r) : pick(dead, r), built); f.slab(cx + Math.sin(a + .39) * q * 1.08, crown + .28, cz + Math.cos(a + .39) * q * 1.08, .07, .56, .07, gilt, { yaw: a + .39, whole: true }); }
+  spireRoof(f, r, { x: cx, z: cz, y: crown + .56, R: q + .16, rise: .86, kick: .3, slates: built ? C.teal ?? C.slatePlum : [0x4a4a4a, 0x55504c], ridge: gilt, far: .2, course: .17, lift: .05 });
+  const tip = crown + 1.36; f.block(cx, tip, cz, .06, .72, .06, gilt); f.block(cx, tip + .1, cz, .16, .14, .16, gilt); if (!built) return;
+  for (const s of [-1, 1]) { f.slab(cx + s * .2, tip + .68, cz, .36, .035, .26, C.gold, { roll: s * .42, whole: true }); f.slab(cx + s * .15, tip + .6, cz + .16, .22, .035, .18, shade(C.gold, .86), { roll: s * .36, whole: true }); }
+  // Its doors, under a pointed iron arch, and the lamp within that lights the lawn.
+  f.block(cx, .44, cz + R + .04, 1.42, 2.52, .12, iron); for (const s of [-1, 1]) { f.block(cx + s * .33, .52, cz + R + .1, .58, .62, .06, 0x3d4a7a); for (const y of [1.2, 1.78, 2.34]) f.block(cx + s * .33, y, cz + R + .1, .52, .52, .05, pick(amber, r), true); f.block(cx + s * .09, 1.44, cz + R + .16, .05, .22, .05, C.gold); }
+  for (const s of [-1, 1]) f.slab(cx + s * .4, 3.2, cz + R + .08, .98, .1, .2, C.brass, { roll: -s * .62, whole: true }); mothRelief(f, cx, 2.98, cz + R + .16, .34);
+  f.block(cx, 1.5, cz, .8, .8, .8, C.glow, true); f.block(cx, .3, cz + R + .5, 1.7, .16, .6, C.stone[3]);
+}
+// A lean-to of glass for pots and seedlings: a kerb, iron ribs, panes lit from within and a pitched glass roof. (0, 0) is
+// the middle of its front.
+export function pottingHouse(f, r, { w = 6, d = 2.1, low = 1.94, high = 2.72 } = {}) {
+  const iron = 0x2c3a3a, amber = [0x8c5c34, 0x7a4e30, 0x9a6a3c], leaves = [0x33502e, 0x42633a, 0x274234], dusk = [0x4a4478, 0x56508a], n = Math.round(w), bay = w / n, glass = (warm, green) => { const k = r(); return pick(k < green ? leaves : k < green + (1 - green) * warm ? amber : dusk, r); };
+  if (!f.slab) { f.block(0, 0, -d / 2, w, low, d, 0x4a6a4a); f.block(0, low, -d / 2, w, .4, d, iron); return; }
+  for (let i = 0; i < n * 2; i++) f.block(-w / 2 + (i + .5) * bay / 2, 0, 0, bay / 2 - .02, .5, .26, vary(pick(C.stone, r), .06, r)); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) f.block(s * w / 2, 0, -(i + .5) * d / 4, .26, .5, d / 4 - .02, vary(pick(C.stone, r), .06, r));
+  const rows = [[.5, .98], [.98, 1.46], [1.46, low]], slope = Math.atan2(high - low, d), long = Math.hypot(high - low, d);
+  for (let i = 0; i < n; i++) { const x = -w / 2 + (i + .5) * bay; rows.forEach(([a, b], k) => { for (const s of [-1, 1]) f.slab(x + s * bay / 4, (a + b) / 2, 0, bay / 2 - .05, b - a - .05, .04, glass([.95, .8, .5][k], [.66, .42, .16][k]), { whole: true, glow: true }); });
+    for (let k = 0; k < 3; k++) { const t = (k + .5) / 3; f.slab(x, low + (high - low) * t + .04, -d * t, bay - .06, .04, long / 3 - .05, glass([.6, .4, .2][k], .14), { pitch: slope, whole: true, glow: true }); } }
+  for (let i = 0; i <= n; i++) { const x = -w / 2 + i * bay; f.block(x, .5, 0, .09, low - .5, .12, iron); f.slab(x, (low + high) / 2 + .06, -d / 2, .08, .1, long + .2, iron, { pitch: slope, whole: true }); }
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { const z = -(k + .5) * d / 3, top = low + (high - low) * (k + .5) / 3; f.slab(s * w / 2, (.5 + top) / 2, z, .04, top - .54, d / 3 - .06, glass(.85, .4), { whole: true, glow: true }); f.block(s * w / 2, .5, -k * d / 3, .11, top - .5, .09, iron); }
+  f.block(0, low - .04, .02, w + .16, .1, .18, C.brass); f.block(0, .94, 0, w, .05, .08, iron); f.block(0, high + .02, -d, w + .2, .1, .14, iron); f.block(0, 1, -d / 2, 1, .5, .5, C.glow, true);
+}
 export function conservatory(f, built, r = seeded(47)) {
   cottage(f, { w: 7, d: 7, h: 3.3, roof: C.slatePlum, plaster: C.plasterLilac, r, chimney: 1, door: -1.4, doorColour: 0x3d4a7a, shutter: 0x6a4a8a, sign: 0x3d4a7a, shabby: !built });
-  // The restored glasshouse catches lilac moonlight; only small warm panes
-  // glow. An entirely emissive dome blooms into a white roof-sized halo.
   const cx = 6.2, cz = -3.5, R = 3;
   f.block(cx, 0, cz, 6.8, .44, 6.8, C.stone[1]);
-  for (let i = 0; i < 20; i++) {
-    const a = i / 20 * Math.PI * 2, x = cx + Math.cos(a) * R, z = cz + Math.sin(a) * R;
-    f.block(x, .44, z, .12, 3, .12, C.iron);
-    if (built || i % 4) f.block(cx + Math.cos(a + .16) * R, .5, cz + Math.sin(a + .16) * R, .5, 2.9, .5, built ? (i % 2 ? 0xb59d99 : 0x9d8aa4) : (i % 3 ? 0x3a3a52 : 0x2c2c40));
-    if (built && i % 3 === 0) f.block(cx + Math.cos(a + .16) * (R + .3), .9, cz + Math.sin(a + .16) * (R + .3), .2, .85, .2, C.window, true);
-  }
-  for (let k = 0; k < 7; k++) { const rr = R * Math.cos(k / 7 * Math.PI / 2), y = 3.44 + Math.sin(k / 7 * Math.PI / 2) * 2.3; for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; if (built || (i + k) % 5) f.block(cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr, .5, .3, .5, built ? (k % 2 ? 0x9283a9 : 0x756c94) : (k % 2 ? 0x3a3a52 : 0x30304a)); if (i % 2 === 0) f.block(cx + Math.cos(a) * rr * 1.03, y, cz + Math.sin(a) * rr * 1.03, .1, .32, .1, C.iron); } }
-  f.block(cx, 5.8, cz, .3, .6, .3, C.gold); for (const s of [-1, 1]) f.block(cx + s * .36, 6.2, cz, .52, .38, .08, C.brass);
+  glasshouse(f, cx, cz, R, r, built);
   if (built) {
     for (let i = 0; i < 8; i++) bush(f, cx - 3.6 + (i % 4) * 2.4, cz + (i < 4 ? 3.7 : -3.7), .8, r, C.green);
-    for (let i = 0; i < 5; i++) f.block(cx - 1.5 + i * .7, .44, cz + 1, .5, 1.6 + (i % 2) * .5, .3, pick([0x7a3d4a, 0x3d4a6a, 0x5a4a2a, 0x6a4a7a], r));
-    // Brass ribs pick out the restored glasshouse against the lilac skyline.
-    // The fine collar sits on its original plinth; no new garden obstacle.
-    for (let i = 0; i < 28; i++) {
-      const a = i / 28 * Math.PI * 2;
-      f.block(cx + Math.cos(a) * 3.08, .43, cz + Math.sin(a) * 3.08, .24, .09, .24, C.brass);
-      if (i % 2 === 0) f.block(cx + Math.cos(a) * 3.05, 3.38, cz + Math.sin(a) * 3.05, .25, .09, .25, C.brass);
-    }
-    for (let k = 0; k < 7; k++) {
-      const a = k / 7 * Math.PI / 2, rr = R * Math.cos(a), y = 3.44 + Math.sin(a) * 2.3;
-      for (let i = 0; i < 4; i++) { const angle = i / 4 * Math.PI * 2; f.block(cx + Math.cos(angle) * rr * 1.03, y + .07, cz + Math.sin(angle) * rr * 1.03, .085, .32, .085, C.brass); }
-    }
-    mothRelief(f, cx, 2.42, cz + 3.14, .75);
-  }
-  else { for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, y = .5 + r() * 4.5, rr = R * Math.cos(Math.max(0, y - 3.44) / 2.3 * Math.PI / 2) + .15; f.block(cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr, .3, .3, .3, vary(C.hedge[r() < .5 ? 0 : 1], .14, r)); } for (let i = 0; i < 12; i++) bush(f, cx - 3.4 + r() * 6.8, cz - 3.6 + r() * 7.2, .8, r, C.hedge); for (let i = 0; i < 14; i++) f.block(cx + (r() - .5) * 5, .45, cz + 3 + r() * 1.2, .2, .04, .16, 0x5a5a7a); }
+      }
+  else { if (f.grow) { for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + r() * .3; onWall(f, "creeper", cx + Math.cos(a) * (R + .3), cz + Math.sin(a) * (R + .3), r, { y: .4, size: .95 + r() * .5, turn: Math.PI / 2 - a }); } for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + .5; onWall(f, "trail", cx + Math.cos(a) * 2.1, cz + Math.sin(a) * 2.1, r, { y: 5.35, size: .9 + r() * .3, turn: Math.PI / 2 - a }); } }
+    else for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, y = .5 + r() * 4.5, rr = R * Math.cos(Math.max(0, y - 3.44) / 2.3 * Math.PI / 2) + .15; f.block(cx + Math.cos(a) * rr, y, cz + Math.sin(a) * rr, .3, .3, .3, vary(C.hedge[r() < .5 ? 0 : 1], .14, r)); } for (let i = 0; i < 12; i++) bush(f, cx - 3.4 + r() * 6.8, cz - 3.6 + r() * 7.2, .8, r, C.hedge); for (let i = 0; i < 14; i++) f.block(cx + (r() - .5) * 5, .45, cz + 3 + r() * 1.2, .2, .04, .16, 0x5a5a7a); }
 }
 
 // ---- Gathering spots: full, then spent until they grow back --------------------
@@ -661,7 +718,9 @@ export function buildVillageDecor(id) {
 const PUMPKIN = { orange: [0xe8771f, 0xf08a2a, 0xd9661a], white: [0xece4d4, 0xf4ecdc, 0xddd3c2], green: [0x5f7a3a, 0x6f8a44, 0x4f6a30], gold: [0xd9962a, 0xe6a83a, 0xc9861f] };
 // A ribbed pumpkin, round in the middle and drawn in at its foot and shoulder: a core with a lobe each way,
 // a darker foot, a lit shoulder and a bent stem. Seven boxes, so a patch of them stays cheap.
+const GOURDS = { orange: "ember", gold: "gold", white: "cream", green: "hedge" };
 export function pumpkin(f, x, z, size = .6, r = seeded(61), kind = "orange", y = 0) {
+  if (f.grow) { grown(f, "gourd", x, z, r, { ramp: GOURDS[kind] ?? "pumpkin", size: size * 1.02, y }); return; }
   const k = size, cols = PUMPKIN[kind] ?? PUMPKIN.orange, c = pick(cols, r);
   f.block(x, y, z, .62 * k, .18 * k, .62 * k, shade(c, .84)); f.block(x, y + .08 * k, z, .9 * k, .56 * k, .9 * k, c);
   f.block(x, y + .14 * k, z, 1.04 * k, .44 * k, .7 * k, shade(c, .93)); f.block(x, y + .14 * k, z, .7 * k, .44 * k, 1.04 * k, shade(c, .93));
@@ -671,6 +730,7 @@ export function pumpkin(f, x, z, size = .6, r = seeded(61), kind = "orange", y =
 }
 // A jack-o'-lantern, its face carved on its front (local +z) and lit from inside.
 export function jackOLantern(f, x, z, size = .7, r = seeded(63), face = 0, y = 0) {
+  if (f.grow) { grown(f, "jack", x, z, r, { ramp: "pumpkin", size: size * 1.06, y, shape: face, turn: (r() - .5) * .5 }); return; }
   pumpkin(f, x, z, size, r, "orange", y);
   const k = size, zz = z + .53 * k, g = 0xffa83a, G = (dx, dy, w, h) => f.block(x + dx * k, y + dy * k, zz, w * k, h * k, .03, g, true);
   if (face % 3 === 0) { for (const s of [-1, 1]) { G(s * .2, .42, .16, .1); G(s * .2, .5, .08, .07); } G(0, .34, .07, .07); G(0, .18, .44, .08); for (const s of [-1, 1]) G(s * .26, .23, .08, .08); }
@@ -686,6 +746,7 @@ export function hayBale(f, x, z, r = seeded(65), along = true, y = 0) {
 }
 // A sheaf of dried corn stalks tied round the middle.
 export function cornSheaf(f, x, z, h = 1.8, r = seeded(67)) {
+  if (f.grow) { grown(f, "sheaf", x, z, r, { ramp: ["crimson", "plum", "gold"][(r() * 3) | 0], size: h / 1.75 }); return; }
   for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, d = .12 + r() * .1, lean = .1; f.block(x + Math.cos(a) * d, 0, z + Math.sin(a) * d, .07, h * (.8 + r() * .3), .07, vary(0xc9a868, .08, r)); f.block(x + Math.cos(a) * (d + lean * 2), h * (.55 + r() * .3), z + Math.sin(a) * (d + lean * 2), .05, .4, .05, vary(0xb89858, .08, r)); }
   f.block(x, h * .4, z, .42, .1, .42, 0x8a5a2a); f.block(x, h * .72, z, .5, .06, .5, 0xd9b870);
 }
@@ -930,6 +991,7 @@ export function gravestone(f, x, z, r = seeded(71), kind = 0) {
 }
 // A twisted bare tree: crooked limbs reaching out, black against the moon.
 export function spookyTree(f, x, z, size = 1, r = seeded(73)) {
+  if (f.grow) { grown(f, "dead", x, z, r, { size: size * 1.08 }); return; }
   const k = size, bark = 0x2e2630;
   f.block(x, 0, z, .7 * k, .3 * k, .7 * k, bark);
   let px = x, pz = z, y = 0;
@@ -961,7 +1023,15 @@ export function mothTree(f, x, z, r = seeded(81)) {
   for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; f.block(x + Math.cos(a) * R, 0, z + Math.sin(a) * R, .52, .56, .52, vary(pick(C.stone, r), .06, r)); f.block(x + Math.cos(a) * R, .56, z + Math.sin(a) * R, .6, .1, .6, vary(C.stone[3], .03, r)); if (i % 5 === 0) f.block(x + Math.cos(a) * (R + .05), .2, z + Math.sin(a) * (R + .05), .2, .2, .2, vary(C.hedge[1], .1, r)); }
   for (let i = 0; i < 40; i++) { const a = (i + .5) / 40 * Math.PI * 2; f.block(x + Math.cos(a) * (R + .55), 0, z + Math.sin(a) * (R + .55), .46, .2, .46, C.stone[2]); }
   f.block(x, 0, z, R * 1.75, .5, R * 1.75, 0x3a2a1e);
-  for (let i = 0; i < 46; i++) { const a = r() * Math.PI * 2, d = 1.3 + r() * 1.15; flower({ block: (bx, by, bz, w, h, dd, c, g) => f.block(bx, by + .5, bz, w, h, dd, c, g) }, x + Math.cos(a) * d, z + Math.sin(a) * d, pick([0xf08a3a, 0x9a6ae0, 0xf5d04a, 0xf6f0f5, 0xd6407a], r), r, 1.1); }
+  for (let i = 0; i < 46; i++) { const a = r() * Math.PI * 2, d = 1.3 + r() * 1.15; flower(raised(f, .5), x + Math.cos(a) * d, z + Math.sin(a) * d, pick([0xf08a3a, 0x9a6ae0, 0xf5d04a, 0xf6f0f5, 0xd6407a], r), r, 1.1); }
+  // Grown whole where it can be (village-plants.js), its lanterns hung from its own boughs.
+  if (f.grow) {
+    f.grow("moth", x, z, { ramp: "crimson", light: .5, warm: .5 }); const spots = mothTreeEnds();
+    f.block(x, .84, z - .98, .3, .42, .24, C.glow, true); f.block(x, 1.26, z - .98, .36, .06, .3, C.brass);
+    for (let i = 0; i < 18; i++) { const [ex, ey, ez] = spots[(i * 5 + 1) % spots.length], len = .5 + r() * .9, lx = x + ex + (r() - .5) * .5, lz = z - ez + (r() - .5) * .5; f.block(lx, ey - len, lz, .03, len + .5, .03, 0x2a2228); lantern(f, lx, ey - len - .62, lz, .9); }
+    for (let i = 0; i < 52; i++) { const a = i / 52 * Math.PI * 2; f.block(x + Math.cos(a) * 1.36, 3.18 + Math.sin(a) * 1.36, z - 1.3, .12, .12, .14, i % 4 ? C.brass : C.cream); if (i % 2) f.block(x + Math.cos(a) * 1.24, 3.2 + Math.sin(a) * 1.24, z - 1.27, .07, .07, .06, C.gold); }
+    mothRelief(f, x, 2.38, z - 1.4, 1.8); wishes(f, x, z); fallenLeaves(f, x, z, r, "crimson", 16, 6.4); fallenLeaves(f, x, z, r, "amber", 14, 6.8); return;
+  }
   const bark = (ang, y) => { const groove = Math.sin(ang * 7 + y * 1.3) > .55, knot = Math.sin(ang * 3 + y * 2.1) > .97; return shade(knot ? 0x3a2618 : groove ? 0x47301f : pick([0x5c4030, 0x664834, 0x543a2a], r), .92 + Math.min(.25, y * .03)); };
   // Roots: they leave the trunk's foot, arch over the rim and dive into the ground beyond.
   for (let i = 0; i < 8; i++) {
@@ -1011,9 +1081,11 @@ export function mothTree(f, x, z, r = seeded(81)) {
     const a = i / 44 * Math.PI * 2;
     f.block(x + Math.cos(a) * 1.36, 3.18 + Math.sin(a) * 1.36, z - 1.28, .13, .13, .13, i % 4 ? C.brass : C.cream);
   }
-  mothRelief(f, x, 2.38, z - 1.38, 1.8);
-  // Narrow wish ribbons and warm votives hang in the clear below the crown.
-  // Their tiny glass cores use the existing emissive batch, never new lights.
+  mothRelief(f, x, 2.38, z - 1.38, 1.8); wishes(f, x, z);
+}
+// Narrow wish ribbons and warm votives hang in the clear below the crown.
+// Their tiny glass cores use the existing emissive batch, never new lights.
+function wishes(f, x, z) {
   for (let i = 0; i < 8; i++) {
     const a = i / 8 * Math.PI * 2 + .18, lx = x + Math.cos(a) * 2.35, lz = z + Math.sin(a) * 2.35, y = 2.35 + (i % 3) * .32;
     f.block(lx, y + .5, lz, .025, 2.45 - (i % 3) * .32, .025, C.brass);
@@ -1026,7 +1098,7 @@ export function mothTree(f, x, z, r = seeded(81)) {
 // Opal's quarry studio: pale dressed stone, two tall arched windows of stained glass,
 // a crenellated parapet, a carving yard with statues, and a bell on a timber jib.
 export function studio(f, r = seeded(91)) {
-  const pale = [0xd8d0c0, 0xcbc2b2, 0xe2dacb], w = 7.4, d = 7, h = 5.2, hw = w / 2;
+  const pale = QUARRY, w = 7.4, d = 7, h = 5.2, hw = w / 2;
   for (let y = 0; y < h; y += .5) for (let x = -hw; x < hw - .01; x += .9) { f.block(x + .45 + (y * 2 % 2) * .2 - .1, y, -.02, .9, .5, .2, vary(pick(pale, r), .05, r)); f.block(x + .45, y, -d + .02, .9, .5, .2, vary(pick(pale, r), .05, r)); }
   f.block(0, 0, -d / 2, w - .1, h, d - .1, pale[0]);
   for (const side of [-1, 1]) for (let y = 0; y < h; y += .5) f.block(side * hw, y, -d / 2, .22, .5, d, vary(pick(pale, r), .05, r));
@@ -1044,7 +1116,63 @@ export function studio(f, r = seeded(91)) {
   for (const [x, z, k] of [[-2.2, 2.4, 1], [2.4, 2.6, .8], [-3.4, 1.4, .7]]) { f.block(x, 0, z, .8 * k, .5 * k, .8 * k, C.stone[2]); f.block(x, .5 * k, z, .4 * k, 1.1 * k, .34 * k, C.stone[3]); f.block(x, 1.6 * k, z, .3 * k, .32 * k, .3 * k, C.stone[3]); for (const s of [-1, 1]) f.block(x + s * .32 * k, 1.1 * k, z - .05, .3 * k, .8 * k, .08, C.stone[1]); }
   for (let i = 0; i < 2; i++) { const t = frame({ block: (x, y, z, w2, h2, d2, c, g) => f.block(x, y, z, w2, h2, d2, c, g) }, 0, 0); t.block(-1.2 + i * 2.6, 0, 3.6, 1.6, .8, .7, C.wood); t.block(-1.2 + i * 2.6, .8, 3.6, 1.7, .08, .8, C.woodLight); t.block(-1.4 + i * 2.6, .88, 3.6, .4, .5, .3, C.stone[3]); }
   f.block(-hw - .6, 0, -2, 1.2, 2.4, .1, 0x3d5a8a); f.block(-hw - .6, 2.4, -2, 1.4, .1, .12, C.gold); f.block(-hw - .6, 1.2, -1.94, .5, .5, .03, C.cream);
-  for (let i = 0; i < 10; i++) f.block(-hw + r() * w, r() * h, .14, .14, .3 + r() * .6, .1, vary(C.hedge[1], .1, r));
+  if (f.grow) { for (const [x, size] of [[-hw + .9, 1.3], [-hw + 2.3, .85], [hw - .8, 1.15]]) onWall(f, "creeper", x, .1, r, { size }); onWall(f, "climber", hw + .08, -1.6, r, { size: 1.2, turn: Math.PI / 2 }); }
+  else for (let i = 0; i < 10; i++) f.block(-hw + r() * w, r() * h, .14, .14, .3 + r() * .6, .1, vary(C.hedge[1], .1, r));
+}
+// The Lantern Spire: an eight-sided tower of quarried stone, wide at its foot and drawn in as it climbs, string courses
+// between its storeys, slit windows under hoods, a gallery on corbels, and a glazed lamp under a swept cap with a moth
+// for its vane.
+export function lanternSpire(f, r = seeded(71)) {
+  const tall = 17.6, rows = 32, h = tall / rows, N = 8, step = Math.PI * 2 / N, radius = (t) => 1.46 + .92 * (1 - t) ** 1.7, reach = Math.tan(Math.PI / N) * 2;
+  if (!f.slab) { for (let k = 0; k < 16; k++) { const w = 4.2 - k * .1; f.block(0, k * 1.1, 0, w, 1.1, w, vary(pick(QUARRY, r), .04, r)); } f.block(0, 17.6, 0, 2.2, 2.7, 2.2, 0xffc060, true); return; }
+  const wall = (a, out, y, across, w, high, deep, c, o) => f.slab(Math.sin(a) * out + Math.cos(a) * across, y, Math.cos(a) * out - Math.sin(a) * across, w, high, deep, c, { yaw: a, whole: true, ...o });
+  for (let k = 0; k < rows; k++) {
+    const t = (k + .5) / rows, R = radius(t), w = R * reach, string = k % 8 === 7 || k === 0, y = (k + .5) * h; f.block(0, k * h, 0, R * 1.5, h + .01, R * 1.5, 0x3a3440);
+    for (let i = 0; i < N; i++) { const a = i * step;
+      if (string) { wall(a, R + (k ? .07 : .2), y, 0, w + (k ? .06 : .2), h * (k ? .62 : 1.02), .34, vary(k ? 0x8f8579 : QUARRY[3], .04, r)); continue; }
+      const cut = (k + i) % 2 ? .37 : .63; for (const [from, to] of [[0, cut], [cut, 1]]) wall(a, R - .06 + r() * .05, y, ((from + to) / 2 - .5) * w, w * (to - from) - .015, h - .015, .3, vary(pick(QUARRY, r), .06, r)); }
+  }
+  // Windows climb it by a turn a storey, each with a sill, a hood and a lamp behind.
+  for (let s = 0; s < 4; s++) for (const o of [0, 4]) { const a = ((s * 2 + o) % N) * step, y = 2.6 + s * 4.4, R = radius(y / tall) + .1; wall(a, R, y, 0, .56, 1.24, .06, 0x2c2630); wall(a, R + .035, y - .02, 0, .36, 1.02, .05, C.window, { glow: true }); wall(a, R + .06, y - .02, 0, .045, 1.02, .05, C.iron); wall(a, R + .06, y + .14, 0, .36, .045, .05, C.iron); wall(a, R + .07, y - .68, 0, .74, .12, .26, 0x8f8579);
+    for (const e of [-1, 1]) wall(a, R + .08, y + .78, e * .19, .48, .12, .26, 0x8f8579, { roll: -e * .62 }); }
+  // Stepped buttresses on its four corners.
+  for (const a of [1, 3, 5, 7].map((i) => i * step)) for (let k = 0; k < 3; k++) { const high = [2.5, 1.7, 1.2][k], from = [0, 2.5, 4.2][k], out = radius((from + high / 2) / tall) + [.42, .3, .18][k]; wall(a, out, from + high / 2, 0, .72 - k * .1, high, .8, vary(pick(QUARRY, r), .05, r)); wall(a, out + .12, from + high + .06, 0, .8 - k * .1, .12, .86, 0x8f8579, { pitch: .5 }); }
+  // The door at its foot, up two steps, between lanterns.
+  f.block(0, 0, 2.62, 1.9, .16, 1.3, QUARRY[3]); f.block(0, .16, 2.5, 1.6, .16, 1, QUARRY[1]); f.block(0, .32, 2.44, 1.24, 2.1, .3, 0x8f8579); f.block(0, .32, 2.58, .94, 1.86, .12, 0x4a2f48); f.block(.28, 1.16, 2.66, .08, .16, .06, C.gold); for (const y of [.62, 1.7]) f.block(-.16, y, 2.65, .6, .07, .04, C.iron);
+  for (const e of [-1, 1]) { f.slab(e * .34, 2.62, 2.5, .84, .16, .5, 0x8f8579, { roll: -e * .56, whole: true }); lantern(f, e * .98, 1.5, 2.44, .62); }
+  // The gallery: corbels, a flagged deck, an iron railing.
+  const G = 1.98; for (let i = 0; i < 16; i++) { const a = i * step / 2; f.slab(Math.sin(a) * 1.72, 17.36, Math.cos(a) * 1.72, .22, .5, .62, vary(QUARRY[1], .05, r), { yaw: a, whole: true, pitch: -.42 }); }
+  for (let i = 0; i < N; i++) { const a = i * step, c = a + step / 2, at = G / Math.cos(step / 2); wall(a, G / 2, 17.74, 0, G * reach, .2, G + .04, vary(QUARRY[3], .04, r)); wall(a, G - .06, 18.6, 0, G * reach, .07, .07, C.iron); wall(a, G - .06, 18.02, 0, G * reach, .045, .045, C.iron); for (const u of [-.32, -.11, .11, .32]) wall(a, G - .06, 18.2, u * G * reach, .04, .76, .04, C.iron); f.slab(Math.sin(c) * (at - .08), 18.28, Math.cos(c) * (at - .08), .1, .98, .1, C.iron, { yaw: c, whole: true }); f.slab(Math.sin(c) * (at - .08), 18.82, Math.cos(c) * (at - .08), .15, .12, .15, C.gold, { yaw: c, whole: true }); }
+  // The lamp: leaded panes round a bright heart.
+  f.block(0, 18.3, 0, .82, 1.4, .82, 0xffd07a, true); for (let i = 0; i < N; i++) { const a = i * step, c = a + step / 2, R = 1.12, at = R / Math.cos(step / 2); wall(a, R, 19.06, 0, R * reach - .1, 2.1, .04, i % 2 ? 0xffb348 : 0xffc466, { glow: true }); wall(a, R + .03, 19.06, 0, R * reach, .06, .06, C.iron); wall(a, R, 17.94, 0, R * reach + .06, .18, .2, C.brass); wall(a, R, 20.16, 0, R * reach + .08, .16, .24, C.brass); f.slab(Math.sin(c) * at, 19.06, Math.cos(c) * at, .11, 2.2, .13, C.iron, { yaw: c, whole: true }); }
+  spireRoof(f, r, { y: 20.22, R: 1.66, rise: 2.6, kick: .28, lift: .1, slates: C.slatePlum, ridge: C.brass, far: .3, course: .28, moss: 0 });
+  f.block(0, 22.6, 0, .1, 1.3, .1, C.brass); f.block(0, 22.85, 0, .24, .2, .24, C.brass); for (const s of [-1, 1]) { f.slab(s * .3, 23.62, 0, .5, .05, .34, C.brass, { roll: s * .35, whole: true }); f.slab(s * .24, 23.5, .22, .32, .05, .24, shade(C.brass, .85), { roll: s * .3, whole: true }); }
+}
+// The Quarry's derrick: a mast on crossed sleepers held by raking struts, a jib out over the drop, a winch, and a cut
+// block hanging in its chains. The jib reaches along the writer's left.
+export function derrick(f, r = seeded(73)) {
+  const wood = () => vary(C.timber, .07, r), pole = (a, b, w, c = wood()) => strut(f, a, b, w, c);
+  for (const [x, z, w, d] of [[0, 0, 3.8, .36], [0, 0, .36, 3.8]]) f.block(x, 0, z, w, .28, d, wood()); f.block(0, .28, 0, 1, .34, 1, QUARRY[3]);
+  for (let k = 0; k < 6; k++) f.block(0, .5 + k * 1.62, 0, .4, 1.62, .4, wood()); for (const y of [1.6, 4.7, 7.9, 9.9]) f.block(0, y, 0, .47, .13, .47, C.iron);
+  for (const [x, z] of [[1.7, 0], [-1.7, 0], [0, 1.7], [0, -1.7]]) { pole([x, .2, z], [x * .1, 5.2, z * .1], .2); f.block(x, .26, z, .3, .12, .3, C.iron); }
+  const tip = [-5.9, 10.6, 0], heel = [-.2, 6.1, 0]; pole(heel, tip, .3); pole([-.1, 10.1, 0], [-3.4, 8.9, 0], .13, C.iron); pole([0, 10.1, 0], tip, .05, 0x7a6a54); pole([0, 10.1, 0], [3.4, .3, 0], .05, 0x7a6a54);
+  for (const t of [.3, .55, .8]) { const x = heel[0] + (tip[0] - heel[0]) * t, y = heel[1] + (tip[1] - heel[1]) * t; f.block(x, y - .2, 0, .14, .4, .4, C.iron); }
+  // The winch, its crank and the rope up over the wheels.
+  for (const s of [-1, 1]) f.block(.75, .28, s * .5, .3, 1.2, .16, wood()); f.block(.75, .92, 0, .42, .42, .84, 0x8a765a); f.block(.75, 1.02, 0, .16, .2, 1.4, C.iron); f.block(.75, .8, .78, .1, .62, .1, C.iron); pole([.75, 1.34, 0], [-.1, 9.9, 0], .045, 0x8a765a);
+  const x = tip[0] + .1; pole([x, 10.4, 0], [x, 7.5, 0], .045, 0x8a765a); f.block(x, 7.2, 0, .24, .34, .16, C.iron); for (const s of [-1, 1]) for (const e of [-1, 1]) pole([x, 7.24, 0], [x + s * .5, 6.46, e * .36], .04, C.iron);
+  f.block(x, 5.66, 0, 1.24, .8, .9, vary(QUARRY[2], .03, r)); for (const s of [-1, 1]) f.block(x + s * .36, 5.63, 0, .07, .86, .96, C.iron); lantern(f, -.02, 6.7, .36, .7);
+}
+// A dressed block on its skids, a stack of them, or one half cut: what stands about in the Quarry's yard.
+export function cutStone(f, x, z, r, { high = 1, w = 1.3, h = .74, d = 1, moss = .3 } = {}) {
+  for (const s of [-1, 1]) f.block(x + s * w * .3, 0, z, .16, .12, d + .2, vary(C.timber, .08, r)); let y = .12;
+  for (let k = 0; k < high; k++) { const s = 1 - k * .1; f.block(x + (r() - .5) * .16, y, z + (r() - .5) * .16, w * s, h, d * s, vary(pick(QUARRY, r), .05, r)); f.block(x, y + h - .02, z, .16, .04, .06, 0x5c544c); y += h + .01; }
+  if (r() < moss) onWall(f, "trail", x + (r() - .5) * w * .5, z + d * .5 + .04, r, { y: y + .02, size: .5 + r() * .35 });
+}
+// Moonstones breaking out of the rock: leaning shards with a cold light in them.
+export function moonstones(f, x, z, r, size = 1, y = 0) {
+  if (!f.slab) return; const n = 5 + ((r() * 3) | 0); f.block(x, y + .04, z, .2 * size, .26 * size, .2 * size, 0x9ff0ff, true);
+  for (let i = 0; i < n; i++) { const a = i / n * 6.28 + r(), d = (.08 + r() * .3) * size, tall = (.5 + r() * .85) * size, w = (.13 + r() * .1) * size, lean = .16 + r() * .42, c = pick([0x4f8fc0, 0x6a7fd0, 0x7a6ad0, 0x5fb0c8], r), o = { yaw: a, pitch: lean, whole: true, glow: true };
+    f.slab(x + Math.sin(a) * (d + Math.sin(lean) * tall / 2), y + Math.cos(lean) * tall / 2, z + Math.cos(a) * (d + Math.sin(lean) * tall / 2), w, tall, w, c, o); f.slab(x + Math.sin(a) * (d + Math.sin(lean) * tall), y + Math.cos(lean) * tall, z + Math.cos(a) * (d + Math.sin(lean) * tall), w * .6, tall * .2, w * .6, 0xc8ecff, o); }
 }
 // Cinder's restaurant: a two-storey timber inn, stone below and jettied plaster above,
 // a steep dark roof with dormers and two chimneys, a red awning, a sign and tables outside.
@@ -1060,11 +1188,12 @@ export function tavern(f, r = seeded(93)) {
   f.block(-hw + 1.6, 0, .12, 1.4, 2.3, .1, C.stone[3]); f.block(-hw + 1.6, 0, .17, 1.15, 2.1, .08, 0x7a2a28); f.block(-hw + 1.9, 1.1, .22, .08, .08, .04, C.gold);
   for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) f.block(-hw + .7 + i * .38, 2.45 - k * .12, .5 + k * .34, .38, .1, .36, i % 2 ? C.cream : 0xa8172c);
   f.block(-hw + 1.6, 3.0, .9, .08, .08, 1.2, C.iron); f.block(-hw + 1.6, 2.3, 1.45, .1, .62, .7, 0x3a2a24); f.block(-hw + 1.6, 2.42, 1.45, .12, .38, .44, C.gold);
-  const top = g + u, rise = 3.6, steps = 12;
-  for (let i = 0; i < steps; i++) { const t = i / steps, y = top + t * rise, z0 = (1 - t) * (d / 2 + .9), z1 = (1 - (i + 1) / steps) * (d / 2 + .9); for (const side of [-1, 1]) { const c = vary(pick(slate, r), .05, r); f.block(0, y, -d / 2 + .3 + side * (z0 + z1) / 2, w + 1.2, rise / steps + .04, z0 - z1 + .1, c); f.block(0, y - .04, -d / 2 + .3 + side * (z0 - (z0 - z1) * .2), w + 1.22, .05, (z0 - z1) * .4, shade(c, .7)); } }
-  for (const side of [-1, 1]) for (let i = 0; i < steps; i++) { const t = i / steps, half = (1 - t) * (d / 2 + .2); if (half < .1) break; f.block(side * (hw + .3), top + t * rise, -d / 2 + .3, .1, rise / steps + .02, half * 2, C.plasterWarm); }
-  for (const dx of [-2.4, 0, 2.4]) { const b = top + .3; f.block(dx, b, .1, 1.3, 1.2, 1.3, C.plasterWarm); f.block(dx, b + .2, .76, .7, .7, .05, win, true); for (let i = 0; i < 5; i++) for (const s of [-1, 1]) f.block(dx + s * (.75 - i * .15), b + 1.15 + i * .14, .1, .3, .14, 1.5, vary(pick(slate, r), .05, r)); }
-  for (const cx of [-hw + 1, hw - 1.2]) { for (let k = 0; k < 9; k++) { f.block(cx, top + 1 + k * .32, -d * .6, .9, .3, .9, vary(pick(C.brick, r), .06, r)); } f.block(cx, top + 3.9, -d * .6, 1.05, .14, 1.05, C.stone[3]); for (const s of [-1, 1]) f.block(cx + s * .2, top + 4.04, -d * .6, .24, .32, .24, 0xa0583a); f.mark?.("smoke", cx, top + 4.36, -d * .6); }
+  const top = g + u, rise = 4, roofs = { slates: [0x423f5a, 0x4c496b, 0x393650], trim: 0x7a3f2c, ridge: 0x8a3f2c, gable: C.plasterWarm };
+  gableRoof(f, r, { ...roofs, y: top, z: -d / 2 + .3, run: d / 2 + .95, rise, long: w + 2.1, wall: hw + .3, deep: d / 2 + .1, band: [5, 6], accent: [0x8a4634, 0x4c496b] });
+  for (const s of [-1, 1]) { const x = s * (hw + .38), y = top + rise * .16; f.block(x, y, -d / 2 + .3, .08, 1.0, 1.0, C.beam); f.block(x + s * .03, y + .1, -d / 2 + .3, .06, .8, .8, win, true); f.block(x + s * .06, y + .1, -d / 2 + .3, .04, .8, .05, C.beam); f.block(x, top + rise * .54, -d / 2 + .3, .1, .14, d * .42, C.beam); for (const e of [-1, 1]) f.block(x, top, -d / 2 + .3 + e * d * .24, .1, rise * .46, .15, C.beam); }
+  for (const dx of [-2.9, 0, 2.9]) { const b = top + .3; f.block(dx, b, -.15, 1.3, 1.2, 1.5, C.plasterWarm); for (const s of [-1, 1]) f.block(dx + s * .6, b, .6, .12, 1.2, .1, C.beam); f.block(dx, b + .22, .6, .86, .86, .06, C.cream); f.block(dx, b + .28, .63, .7, .74, .05, win, true); f.block(dx, b + .28, .66, .05, .74, .03, C.cream); f.block(dx, b + .6, .66, .7, .05, .03, C.cream);
+    gableRoof(f, r, { ...roofs, along: "z", x: dx, z: -.42, y: b + 1.14, run: .94, rise: .94, long: 2.4, wall: 1.02, deep: .65, far: .27, course: .25, lift: .07, tails: false, finials: null }); }
+  for (const cx of [-hw + 1, hw - 1.2]) chimneyStack(f, cx, top + 1.1, -d * .62, r, { tall: 3.4, wide: .96 });
   for (const s of [-1, 1]) lantern(f, s * (hw - .3), 2.0, .4, .8);
   for (let i = 0; i < 4; i++) { const x = -2.6 + (i % 2) * 3.4, z = 2.2 + (i >> 1) * 1.9; f.block(x, 0, z, .14, .7, .14, C.timber); f.block(x, .7, z, 1.1, .08, 1.1, 0xf0e6d8); f.block(x, .78, z, .12, .2, .12, 0xf6f0e0); f.block(x, .98, z, .06, .08, .06, 0xffb347, true); for (const s of [-1, 1]) { f.block(x + s * .8, 0, z, .4, .42, .4, C.wood); f.block(x + s * .97, .42, z, .06, .5, .4, C.wood); } }
   f.block(hw + .4, 0, -1.2, 1.4, 1.6, 2.4, 0x6a4a34); f.block(hw + .4, 1.6, -1.2, 1.7, .14, 2.7, pick(slate, r));
@@ -1186,7 +1315,7 @@ export function manor(f, r = seeded(99)) {
   for (let k = 0; k < 3; k++) for (const s of [-1, 1]) for (const z of [-1.35, -d + 1.35]) lancet(f, s * hw, .74 + k * 3, z, { side: s, glass: red, lit: (k + (z < -4 ? 1 : 0)) % 3 > 0, stone: pale });
   // The steps and their carpet, between low walls with urns.
   for (let k = 0; k < 6; k++) { f.block(0, -k * .22 - .05, .6 + k * .4, 3.4 + k * .3, .22, .4, C.stone[1]); f.block(0, -k * .22 + .17, .6 + k * .4, 1.4, .03, .4, 0xa8172c); for (const s of [-1, 1]) { f.block(s * .72, -k * .22 + .17, .6 + k * .4, .05, .035, .4, C.gold); f.block(s * (1.9 + k * .15), -k * .22 - .05, .6 + k * .4, .3, .62, .42, pale); } }
-  for (const s of [-1, 1]) { f.block(s * 2.75, -1.4, 3.0, .5, 1.1, .5, trim); f.block(s * 2.75, -.3, 3.0, .62, .12, .62, pale); f.block(s * 2.75, -.18, 3.0, .3, .22, .3, C.stone[2]); f.block(s * 2.75, .04, 3.0, .5, .26, .5, C.stone[2]); f.block(s * 2.75, .3, 3.0, .36, .22, .36, C.hedge[0]); }
+  for (const s of [-1, 1]) { f.block(s * 2.75, -1.4, 3.0, .5, 1.1, .5, trim); f.block(s * 2.75, -.3, 3.0, .62, .12, .62, pale); topiary(raised(f, -.18), s * 2.75, 3.0, .72, r); }
   // The porch: four columns, an entablature, a balustraded balcony; double doors under a lit fanlight.
   f.block(0, 0, .1, 1.96, 2.95, .16, pale); for (const s of [-1, 1]) { f.block(s * .37, 0, .18, .7, 2.3, .08, 0x5a1a28); f.block(s * .37, .3, .23, .46, .7, .03, 0x74202f); f.block(s * .37, 1.25, .23, .46, .8, .03, 0x74202f); f.block(s * .1, 1.15, .25, .06, .2, .05, C.gold); }
   f.block(0, 2.32, .18, 1.42, .3, .06, amber, true); f.block(0, 2.62, .18, .96, .22, .06, amber, true); f.block(0, 2.32, .22, .05, .52, .03, pale);
@@ -1203,8 +1332,8 @@ export function manor(f, r = seeded(99)) {
   f.block(0, top - .22, -hd, w + .3, .16, d + .3, trim); f.block(0, top - .06, -hd, w + .56, .14, d + .56, pale);
   for (let i = 0; i < 25; i++) for (const zz of [.2, -d - .2]) f.block(-hw + i * .5, top - .36, zz, .18, .14, .12, pale);
   for (const s of [-1, 1]) { f.block(s * (hw - .9), top - .5, .5, .3, .26, .7, 0x4a3c56); f.block(s * (hw - .9), top - .36, .9, .22, .2, .22, 0x4a3c56); for (const e of [-1, 1]) f.block(s * (hw - .9) + e * .26, top - .3, .44, .3, .06, .3, 0x3d3148); }
-  // The mansard: seven courses of slate stepping in, a flat deck within iron cresting.
-  for (let i = 0; i < 7; i++) { const c = vary(pick(slate, r), .05, r); f.block(0, top + .08 + i * .36, -hd, w + .4 - i * .44, .37, d + .4 - i * .44, c); f.block(0, top + .06 + i * .36, -hd, w + .46 - i * .44, .05, d + .46 - i * .44, shade(c, .6)); }
+  // The mansard: a swept skirt of slate round a flat deck, within iron cresting.
+  hipRoof(f, r, { y: top + .1, z: -hd, w: w + .5, d: d + .5, rise: 2.5, inset: 1.56, kick: .24, lift: .14, slates: slate, ridge: 0x3d3148, band: [3, 4], accent: [0x8a5a86, slate[1]] });
   const deck = top + 2.6, dw = w - 2.7, dd = d - 2.7;
   f.block(0, deck, -hd, dw, .14, dd, trim);
   for (let i = 0; i <= 18; i++) for (const zz of [-hd + dd / 2, -hd - dd / 2]) { const x = -dw / 2 + i * dw / 18; f.block(x, deck + .14, zz, .06, i % 3 ? .34 : .56, .06, C.iron); if (i % 3 === 0) f.block(x, deck + .7, zz, .12, .12, .12, C.gold); }
@@ -1214,7 +1343,7 @@ export function manor(f, r = seeded(99)) {
   for (const [x, s] of [[-3.7, 1], [3.7, 1], [-3.4, -1], [0, -1], [3.4, -1]]) {
     const zf = s > 0 ? -.1 : -d + .1;
     f.block(x, top + .3, zf, 1.04, 1.2, 1.0, wall[1]); f.block(x, top + .46, zf + s * .51, .64, .8, .05, amber, true); f.block(x, top + .46, zf + s * .54, .05, .8, .03, pale); f.block(x, top + .84, zf + s * .54, .64, .05, .03, pale); f.block(x, top + .36, zf + s * .56, .84, .08, .12, pale);
-    for (let i = 0; i < 4; i++) for (const e of [-1, 1]) f.block(x + e * (.56 - i * .15), top + 1.46 + i * .14, zf, .3, .15, 1.16, vary(pick(slate, r), .05, r));
+    gableRoof(f, r, { along: "z", x, z: zf - s * .14, y: top + 1.46, run: .74, rise: .74, long: 1.5, wall: .5, deep: .52, far: .24, course: .22, lift: .06, slates: slate, trim: pale, ridge: 0x3d3148, gable: wall[1], tails: false, finials: null, drops: false });
   }
   // A stepped gable over the middle of the front, with a lit oculus and a finial.
   for (let i = 0; i < 6; i++) { f.block(0, top + .08 + i * .44, -.14, 3.6 - i * .6, .45, .62, vary(wall[1], .03, r)); f.block(0, top + .5 + i * .44, .14, 3.76 - i * .6, .07, .14, pale); }
@@ -1235,7 +1364,7 @@ export function manor(f, r = seeded(99)) {
     for (let k = 0; k < 4; k++) { const y = 1.0 + k * 3, glass = k % 2 ? red : amber; lancet(f, tx, y, -hd + 1.3, { wide: .5, tall: 1.0, glass, stone: pale }); lancet(f, tx, y, -hd - 1.3, { face: -1, wide: .5, tall: 1.0, glass, lit: k !== 1, stone: pale }); lancet(f, tx + s * 1.3, y, -hd, { side: s, wide: .5, tall: 1.0, glass, stone: pale }); }
     f.block(tx, 12.5, -hd, 2.9, .2, 2.3, trim); f.block(tx, 12.5, -hd, 2.3, .2, 2.9, trim); f.block(tx, 12.7, -hd, 3.1, .22, 2.5, pale); f.block(tx, 12.7, -hd, 2.5, .22, 3.1, pale);
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; f.block(tx + Math.cos(a) * 1.36, 12.92, -hd + Math.sin(a) * 1.36, .4, .46, .4, i % 2 ? pale : trim); }
-    for (let k = 0; k < 13; k++) { const t = k / 13, sz = .2 + 2.5 * (1 - t) ** 1.25; f.block(tx, 12.92 + k * .54, -hd, sz, .56, sz, vary(pick(slate, r), .04, r)); }
+    spireRoof(f, r, { x: tx, z: -hd, y: 12.92, R: 1.34, rise: 7.1, kick: .16, slates: slate, ridge: 0x3d3148, far: .32, course: .36, band: [4, 5, 12], accent: [0x8a5a86, slate[1]] });
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { f.block(tx + dx * 1.02, 13.5, -hd + dz * 1.02, dx ? .34 : .5, .62, dz ? .34 : .5, wall[1]); f.block(tx + dx * 1.2, 13.58, -hd + dz * 1.2, dx ? .05 : .3, .4, dz ? .05 : .3, amber, true); f.block(tx + dx * 1.02, 14.12, -hd + dz * 1.02, dx ? .44 : .6, .14, dz ? .44 : .6, slate[0]); }
     f.block(tx, 19.9, -hd, .12, 1.5, .12, C.iron); f.block(tx, 20.5, -hd, .28, .28, .28, C.gold); for (let i = 0; i < 3; i++) f.block(tx + .22 + i * .2, 21.0 - i * .03, -hd, .22, .34 - i * .08, .04, 0xa8172c);
   }
@@ -1257,9 +1386,9 @@ export function stiltHut(f, r = seeded(101)) {
   for (const s of [-1, 1]) f.block(.45 + s * .47, 1.92, .82, .2, .64, .04, 0x4f6a5a); f.block(.45, 1.82, .88, .8, .07, .14, C.woodLight);
   f.block(-.5, 1.34, .8, .62, 1.25, .06, 0x3a2a24); for (let i = 0; i < 3; i++) f.block(-.7 + i * .2, 1.38, .84, .03, 1.16, .02, 0x2a1e1a); f.block(-.3, 1.9, .85, .06, .06, .04, C.brass); f.block(-.5, 2.6, .82, .8, .08, .12, C.woodLight);
   // Thatch in seven layers under a ridge pole, shaggy at the eaves.
-  for (let k = 0; k < 7; k++) { const sz = 3.0 - k * .42; f.block(0, 3.1 + k * .24, -.3, sz, .26, sz, vary(pick(thatch, r), .08, r)); }
+  hipRoof(f, r, { y: 3.06, z: -.3, w: 3.3, d: 3.3, rise: 1.86, kick: .52, lift: .05, slates: thatch, ridge: 0x2f3a26, far: .2, course: .24, moss: .1 });
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; f.block(Math.cos(a) * 1.46, 2.94, -.3 + Math.sin(a) * 1.46, .22, .2 + r() * .14, .22, vary(thatch[2], .1, r)); }
-  f.block(0, 4.76, -.3, .5, .12, .5, 0x39452e); f.block(0, 4.86, -.3, .12, .3, .12, C.timber);
+  f.block(0, 4.86, -.3, .34, .1, .34, 0x39452e); f.block(0, 4.9, -.3, .12, .34, .12, C.timber);
   // The ladder, a line of fish, and the lantern pole.
   for (let k = 0; k < 9; k++) f.block(1.2, -1.2 + k * .28, 2.0, .5, .05, .08, C.wood); for (const s of [-1, 1]) f.block(1.2 + s * .24, -1.4, 2.0, .06, 2.7, .06, C.wood);
   f.block(-.9, 2.5, 1.82, 1.3, .02, .02, 0x2a2228); for (let i = 0; i < 4; i++) { f.block(-1.4 + i * .32, 2.24, 1.82, .08, .26, .04, 0xa9b6c0); f.block(-1.4 + i * .32, 2.18, 1.82, .12, .08, .04, 0x8795a0); }
@@ -1302,16 +1431,17 @@ export function velvetBat(f, r = seeded(131)) {
   for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; f.block(Math.cos(a) * .95, top + 1.6 + Math.sin(a) * .95, .17, .26, .26, .06, trim[0]); }
   for (let i = 0; i < 9; i++) for (let j = 0; j < 9; j++) { const x = (i - 4) * .2, y = (j - 4) * .2, d = Math.hypot(x, y); if (d > .82) continue; f.block(x, top + 1.6 + y, .15, .19, .19, .04, d < .2 ? 0xffb84a : (Math.round(Math.atan2(y, x) * 2.6) % 2 ? red : 0x8a3ab0), true); }
   // The roof: steep courses of dark slate, iron cresting on the ridge, dormers and gargoyles.
-  const rise = 5.2, steps = 14, eave = .5;
-  for (let i = 0; i < steps; i++) { const t = i / steps, y = top + t * rise, z0 = (1 - t) * (D / 2 + eave), z1 = (1 - (i + 1) / steps) * (D / 2 + eave); for (const side of [-1, 1]) { const zc = -D / 2 + side * (z0 + z1) / 2; f.block(0, y - .02, zc, W + eave * 2, rise / steps, z0 - z1 + .06, 0x15121a); const n = Math.round((W + eave * 2) / .5); for (let k = 0; k < n; k++) f.block(-hw - eave + (k + .5) * (W + eave * 2) / n, y + .02, zc, (W + eave * 2) / n - .05, rise / steps + .03, z0 - z1 + .1, vary(pick(slate, r), .07, r)); } }
-  for (const sx of [-1, 1]) for (let i = 0; i < steps; i++) { const t = i / steps, half = (1 - t) * (D / 2); if (half < .1) break; f.block(sx * hw, top + t * rise, -D / 2, .24, rise / steps + .02, half * 2, vary(pick(stone, r), .05, r)); }
-  f.block(0, top + rise, -D / 2, W + 1, .2, .3, 0x1a1418); for (let i = 0; i <= 28; i++) { const x = -hw - .3 + i * (W + .6) / 28; f.block(x, top + rise + .2, -D / 2, .05, .4 + (i % 2) * .2, .05, 0x1a1418); if (i % 4 === 0) f.block(x, top + rise + .62, -D / 2, .12, .12, .12, C.gold); }
-  for (const sx of [-1, 1]) { f.block(sx * (hw + .2), top + rise - .2, -D / 2, .3, 2.2, .3, 0x1a1418); f.block(sx * (hw + .2), top + rise + 2, -D / 2, .16, .5, .16, C.gold); }
-  for (const dx of [-4.4, 4.4]) { const b = top + 1.4, dz = -1.6; f.block(dx, b, dz, 1.4, 1.6, 1.2, vary(pick(stone, r), .05, r)); pointed(dx, b + .3, dz + .6, .56, 1.0); for (let i = 0; i < 6; i++) for (const s of [-1, 1]) f.block(dx + s * (.8 - i * .14), b + 1.6 + i * .2, dz, .3, .2, 1.4, vary(pick(slate, r), .06, r)); f.block(dx, b + 2.8, dz, .06, .5, .06, 0x1a1418); }
+  const rise = 5.2, eave = .5, slates = [0x3a3452, 0x433c60, 0x322d47], roofs = { slates, trim: 0x5c5068, ridge: 0x221c2c, gable: 0x3a3444, finials: null };
+  gableRoof(f, r, { ...roofs, y: top, z: -D / 2, run: D / 2 + eave, rise, long: W + 1.4, wall: hw, deep: D / 2 - .05, kick: .38, lift: .26, far: .5, course: .43, band: [6, 7, 8], accent: [0x6a2c48, 0x433c60] });
+  for (let i = 0; i <= 28; i++) { const x = -hw - .5 + i * (W + 1) / 28, up = .26 * (x / (hw + .7)) ** 2; f.block(x, top + rise + up + .06, -D / 2, .05, .36 + (i % 2) * .2, .05, 0x1a1418); if (i % 4 === 0) f.block(x, top + rise + up + .46, -D / 2, .12, .12, .12, C.gold); }
+  // Copings up the front gable's rakes.
+  for (const s of [-1, 1]) for (let k = 0; k < 9; k++) { const t = (k + .5) / 9; f.slab ? f.slab(s * 3.12 * (1 - t), top + 5.12 * t + .1, .02, .69, .15, .52, vary(trim[0], .05, r), { roll: -s * Math.atan2(5.12, 3), whole: true }) : 0; }
+  for (const sx of [-1, 1]) { f.block(sx * (hw + .56), top + rise + .1, -D / 2, .16, 1.5, .16, 0x1a1418); f.block(sx * (hw + .56), top + rise + .8, -D / 2, .3, .08, .3, 0x1a1418); f.block(sx * (hw + .56), top + rise + 1.6, -D / 2, .2, .2, .2, C.gold); f.block(sx * (hw + .56), top + rise + 1.8, -D / 2, .08, .4, .08, C.gold); }
+  for (const dx of [-4.4, 4.4]) { const b = top + .5, dz = -1.5; f.block(dx, b, dz, 1.4, 2.1, 1.6, vary(pick(stone, r), .05, r)); pointed(dx, b + .62, dz + .8, .62, 1.2); gableRoof(f, r, { ...roofs, along: "z", x: dx, z: dz - .5, y: b + 2.04, run: 1.0, rise: 1.4, long: 2.9, wall: 1.28, deep: .7, kick: .3, far: .27, course: .26, lift: .08, tails: false }); f.block(dx, b + 3.4, dz + .9, .06, .5, .06, 0x1a1418); }
   const gargoyle = (x, y, z, face) => { f.block(x, y, z, .5, .4, .7, trim[1]); f.block(x, y + .3, z + face * .4, .32, .3, .3, trim[0]); for (const s of [-1, 1]) f.block(x + s * .32, y + .3, z - face * .05, .3, .4, .1, trim[1]); f.block(x - .07, y + .45, z + face * .56, .05, .05, .02, 0xff3a2a, true); f.block(x + .07, y + .45, z + face * .56, .05, .05, .02, 0xff3a2a, true); };
   for (const sx of [-1, 1]) { gargoyle(sx * (hw + .1), top - .1, .5, 1); gargoyle(sx * (hw + .1), top - .1, -D - .5, -1); }
   // Tall chimneys of dark brick with clay pots.
-  for (const cx of [-hw + 1.6, hw - 3.6]) { for (let k = 0; k < 14; k++) f.block(cx, top + 1 + k * .32, -D * .62, .9, .3, .9, vary(pick([0x4a2a2a, 0x3e2424, 0x552e2e], r), .06, r)); f.block(cx, top + 5.5, -D * .62, 1.1, .16, 1.1, trim[0]); for (const s of [-1, 1]) f.block(cx + s * .2, top + 5.66, -D * .62, .24, .4, .24, 0x8a4a3a); f.mark?.("smoke", cx, top + 6.06, -D * .62); }
+  for (const cx of [-hw + 1.6, hw - 3.6]) chimneyStack(f, cx, top + 1.4, -D * .64, r, { tall: 4.2, wide: .96, bricks: [0x5a3334, 0x4c2b2c, 0x663a38] });
   // The belfry tower at the front right: windows like slits, open arches with a bell, an eight-sided spire and a bat on top.
   const tx = hw + 1.4, tz = -2.2, th = 12;
   for (let y = 0, k = 0; y < th; y += .45, k++) for (const [dx, dz, w, d] of [[0, 1.6, 3.2, .24], [0, -1.6, 3.2, .24], [1.6, 0, .24, 3.2], [-1.6, 0, .24, 3.2]]) f.block(tx + dx, y, tz + dz, w + (k % 2) * .06, .43, d + (k % 2) * .06, vary(pick(stone, r), .06, r));
@@ -1320,7 +1450,7 @@ export function velvetBat(f, r = seeded(131)) {
   for (const [dx, dz, w, d] of [[0, 1.68, 1.4, .06], [0, -1.68, 1.4, .06], [1.68, 0, .06, 1.4], [-1.68, 0, .06, 1.4]]) { f.block(tx + dx, th - 2.4, tz + dz, w, 1.8, d, 0x0e0c12); }
   f.block(tx, th - 2.2, tz, .9, .9, .9, C.brass); f.block(tx, th - 1.3, tz, .14, .4, .14, 0x1a1418);
   f.block(tx, th, tz, 3.6, .3, 3.6, trim[0]); for (const [dx, dz] of [[1.6, 1.6], [-1.6, 1.6], [1.6, -1.6], [-1.6, -1.6]]) { f.block(tx + dx, th + .3, tz + dz, .4, .9, .4, trim[1]); f.block(tx + dx, th + 1.2, tz + dz, .14, .5, .14, trim[0]); }
-  for (let k = 0; k < 12; k++) { const w = 3 - k * .24; f.block(tx, th + .3 + k * .45, tz, w, .45, w * .72, vary(pick(slate, r), .05, r)); f.block(tx, th + .3 + k * .45, tz, w * .72, .45, w, vary(pick(slate, r), .05, r)); }
+  spireRoof(f, r, { x: tx, z: tz, y: th + .3, R: 1.7, rise: 5.6, kick: .16, slates, ridge: 0x221c2c, far: .36, course: .36 });
   f.block(tx, th + 5.7, tz, .1, 1.2, .1, 0x1a1418); for (const s of [-1, 1]) { f.block(tx + s * .35, th + 6.7, tz, .55, .3, .05, 0x1a1418); f.block(tx + s * .62, th + 6.55, tz, .25, .2, .05, 0x1a1418); }
   for (const s of [-1, 1]) lantern(f, s * hw, 2.9, 1.15, .85);
   lantern(f, tx, 2.6, tz + 1.85, .8);
@@ -1330,7 +1460,8 @@ export function velvetBat(f, r = seeded(131)) {
   // Little bats roosting over the ground-floor windows.
   for (const x of [-4.4, 4.4]) { const y = 3.95; f.block(x, y, .3, .14, .14, .1, 0x15121a); for (const s of [-1, 1]) f.block(x + s * .18, y + .02, .3, .22, .1, .05, 0x15121a); }
   // Ivy up the left side.
-  for (let i = 0; i < 26; i++) f.block(-hw - .1, .5 + (i % 13) * .48, -1 - (i / 13 | 0) * 4 - r() * 2, .12, .45, .5 + r() * .4, vary(C.hedge[i % 2], .12, r));
+  if (f.grow) { for (const [z, size] of [[-1.1, 1.9], [-3, 1.4], [-5.2, 2.2], [-7.4, 1.5]]) onWall(f, "creeper", -hw - .06, z, r, { y: .3, size, turn: -Math.PI / 2 }); onWall(f, "creeper", -hw + 1.1, .16, r, { y: .3, size: 1.5 }); onWall(f, "trail", hw - 1.4, .2, r, { y: top - .1, size: .9 }); }
+  else for (let i = 0; i < 26; i++) f.block(-hw - .1, .5 + (i % 13) * .48, -1 - (i / 13 | 0) * 4 - r() * 2, .12, .45, .5 + r() * .4, vary(C.hedge[i % 2], .12, r));
   // The terrace: railings and lit piers along the front, tables with red cloths and candles, a red carpet, barrels and a coffin bench.
   for (const s of [-1, 1]) { railing(f, s * 1.6, 5.2, s * 7, 5.2, 1.1); brickPier(f, s * 7, 5.2, 1.5, r, "lamp"); brickPier(f, s * 1.6, 5.2, 1.6, r, "lamp"); }
   for (let z = .9; z < 5.2; z += .4) f.block(0, .02, z, 1.6, .03, .4, 0x7a1424);

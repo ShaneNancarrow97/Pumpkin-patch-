@@ -2,17 +2,20 @@
 // a round plaza of setts on the Quarry road, the Lantern Fountain at its heart with the Lamplighter raising a
 // lantern over the square, the Moonclock gate over the road to the Quarry (its hands keep the player's own time),
 // the Moonlit Market's stalls, a bandstand, and lamps strung with festoons. Grid units, x east, z north.
+import { spireRoof } from "./village-roofs.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ChunkedVoxels, Voxels, seeded, vary } from "./voxels.js";
-import { C, shade, frame, lantern, lampPost, parkBench, roundPlanter, canopyTree, festoon, mothPillar, marketStall, mothBanner, hedge, pumpkin, hayBale } from "./village-models.js";
+import { C, shade, frame, northward, lantern, lampPost, parkBench, roundPlanter, canopyTree, festoon, mothPillar, marketStall, onWall, mothBanner, hedge, pumpkin, hayBale } from "./village-models.js";
 import { groundHeight as HN } from "./village-terrain.js";
 import { TOWN } from "./content/village-town-square.js";
 import { createVillageWaterClock, createVillageWaterMaterial } from "./village-water-material.js";
+import { paintRings, plazaInlay } from "./content/village-paving.js";
+import { villagePavingMaterial } from "./village-ground-shader.js";
 
 const pick = (list, r) => list[(r() * list.length) | 0];
 // Writers on the spread ground: realm coordinates (z north), standing on the ground there.
-const ground = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + HN(x, z), -z, w, h, d, c, g); return this; } });
+const ground = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + HN(x, z), -z, w, h, d, c, g); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y + HN(x, z), -z, w, h, d, c, northward(o)); return this; }, grow: v.grow && function (kind, x, z, o = {}) { v.grow(kind, x, -z, { ...o, y: (o.y ?? 0) + HN(x, z) }); return this; } });
 const at = (v, x, z, facing = "south") => frame(v, x, z, facing, HN(x, z));
 // A filled round, as three overlapping boxes (an octagon), for floors and pools.
 const disc = (f, x, y, z, R, h, c) => { f.block(x, y, z, R * 1.84, h, R * .76, c); f.block(x, y, z, R * .76, h, R * 1.84, c); f.block(x, y, z, R * 1.41, h, R * 1.41, c); };
@@ -84,8 +87,9 @@ function moonclockGate(f, G, r) {
       const y = .35 + k * .5, long = k % 2 === 0; f.block(cx, y, 0, pierW, .5, D, stone());
       for (const ex of [-1, 1]) for (const ez of [-1, 1]) f.block(cx + ex * (pierW / 2 - (long ? .32 : .22)), y + .02, ez * (D / 2 - (long ? .22 : .32)), long ? .7 : .5, .46, long ? .5 : .7, C.stone[3]);
     }
-    // Ivy climbing the outer corner of each pier.
-    for (let vine = 0; vine < 3; vine++) {
+    // Ivy climbing the outer corner of each pier, front and back, and round its side.
+    if (f.grow) { onWall(f, "creeper", cx + s * (pierW / 2 - .8), D / 2 + .04, r, { size: 1.5 }); onWall(f, "creeper", s * (G.w / 2 + .04), .3, r, { size: 1.7, turn: s * Math.PI / 2 }); onWall(f, "climber", cx + s * (pierW / 2 - .9), -D / 2 - .04, r, { size: 1.25, turn: Math.PI, ramp: "green" }); }
+    else for (let vine = 0; vine < 3; vine++) {
       let vx = cx + s * (pierW / 2 - .25 - vine * .42); const tall = 2.2 + r() * 3.2;
       for (let y = 0; y < tall; y += .16) {
         vx += (r() - .5) * .12; f.block(vx, y, D / 2 + .03, .05, .17, .04, 0x3d3a22);
@@ -138,7 +142,7 @@ function moonclockGate(f, G, r) {
   f.block(0, bf + .42, 0, .14, .2, .14, shade(C.brass, .7));
   // The spire, in courses of slate, and the moth on its rod.
   const sp = bf + 2.65;
-  for (let i = 0; i < 12; i++) { const s = 4.1 - i * .32; f.block(0, sp + i * .36, 0, s, .38, s, i % 2 ? C.slate[0] : C.slate[1]); }
+  spireRoof(f, r, { y: sp, R: 2.1, rise: 4.32, sides: 4, kick: .22, lift: .16, slates: C.slate, ridge: C.brass, band: [4, 5], accent: [0x7a86b8, C.slate[0]] });
   const tip = sp + 12 * .36;
   f.block(0, tip, 0, .1, 1.2, .1, C.gold); f.block(0, tip + .35, 0, .28, .28, .28, C.gold);
   f.block(0, tip + 1.15, 0, .12, .12, .55, C.gold); for (const s of [-1, 1]) { f.block(s * .3, tip + 1.16, -.05, .5, .05, .36, C.gold); f.block(s * .22, tip + 1.16, .2, .3, .05, .22, shade(C.gold, .85)); }
@@ -166,11 +170,7 @@ function bandstand(f, B, r) {
   ring(f, x, 3.6, z, B.r - .25, 44, .52, .26, (i) => i % 2 ? C.plum : C.cream);
   for (let i = 0; i < 44; i += 2) { const a = i / 44 * Math.PI * 2; f.block(x + Math.cos(a) * (B.r - .22), 3.46, z + Math.sin(a) * (B.r - .22), .3, .14, .3, C.plum); }
   for (let i = 0; i < 24; i++) { const a = (i + .5) / 24 * Math.PI * 2; f.block(x + Math.cos(a) * (B.r - .3), 3.32, z + Math.sin(a) * (B.r - .3), .11, .13, .11, [0xff9a30, 0xffb84a, 0xd86a2a][i % 3], true); }
-  for (let i = 0; i < 10; i++) {
-    const t = i / 9, R = (B.r + .15) * (1 - t * t * .72) - t * .5, y = 3.86 + i * .24;
-    disc(f, x, y, z, Math.max(.3, R), .25, vary(pick(C.teal, r), .04, r));
-    for (let k = 0; k < 8; k++) { const a = n8(k) - Math.PI / 8; f.block(x + Math.cos(a) * Math.max(.2, R - .05), y, z + Math.sin(a) * Math.max(.2, R - .05), .1, .26, .1, C.gold); }
-  }
+  spireRoof(f, r, { x, z, y: 3.86, R: (B.r + .2) * .96, rise: 2.36, sides: 8, turn: 0, kick: 1.62, lift: .1, slates: C.teal, ridge: C.gold, far: .46, course: .4, band: [2, 5], accent: [C.teal[0], shade(C.teal[0], 1.35)] });
   lantern(f, x, 6.28, z, .9); f.block(x, 6.95, z, .06, .35, .06, C.gold);
   // A gramophone and two music stands, ready for the band.
   f.block(x + 1, .78, z + .9, .5, .36, .44, C.wood); f.block(x + 1, 1.14, z + .9, .36, .04, .36, C.iron); f.block(x + 1.1, 1.18, z + .8, .05, .4, .05, C.brass);
@@ -188,38 +188,6 @@ function cables(list) {
   });
   const mesh = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ color: 0x1e1a24, roughness: .55, metalness: .2 }));
   parts.forEach((g) => g.dispose()); return mesh;
-}
-
-// The plaza's setts, laid in rings round the fountain, with rose granite bands, a brass ring and twelve moon
-// phases set into it, and a long kerb at the edge.
-function plazaTexture() {
-  const K = 40, R = TOWN.r, S = Math.round(R * 2 * K), canvas = document.createElement("canvas"); canvas.width = canvas.height = S;
-  const ctx = canvas.getContext("2d"), r = seeded(4421), c = S / 2;
-  ctx.fillStyle = "#5c5862"; ctx.fillRect(0, 0, S, S);
-  const tones = ["#a29e9a", "#aeaaa4", "#94908c", "#b8b3ac", "#a09890"], rose = ["#b8958a", "#c4a092", "#ad8a80"];
-  let k = 0;
-  for (let rad = TOWN.fountain.r + .45; rad < R; rad += .34, k++) {
-    const n = Math.max(8, Math.round(Math.PI * 2 * rad / .38)), band = k === 3 || k === 17 || k === 30, start = r();
-    for (let i = 0; i < n; i++) {
-      const a = (i + start) / n * Math.PI * 2, px = c + Math.cos(a) * rad * K, py = c + Math.sin(a) * rad * K, len = Math.PI * 2 * rad / n * K;
-      ctx.save(); ctx.translate(px, py); ctx.rotate(a + Math.PI / 2);
-      ctx.fillStyle = band ? rose[(r() * 3) | 0] : tones[(r() * tones.length) | 0]; ctx.fillRect(-len / 2 + 1, -.15 * K, len - 2, .3 * K);
-      ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(-len / 2 + 2, -.15 * K + 1, len - 4, 2);
-      ctx.fillStyle = "rgba(20,15,30,.2)"; ctx.fillRect(-len / 2 + 2, .15 * K - 3, len - 4, 2);
-      ctx.restore();
-    }
-  }
-  ctx.save(); ctx.translate(c, c);
-  for (const rad of [8.6, 12.4]) { ctx.beginPath(); ctx.arc(0, 0, rad * K, 0, Math.PI * 2); ctx.strokeStyle = "#545568"; ctx.lineWidth = .2 * K; ctx.stroke(); ctx.strokeStyle = "#c8aa6c"; ctx.lineWidth = .05 * K; ctx.stroke(); }
-  // Twelve moon phases between the two rings, waxing round the square.
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * Math.PI * 2 + Math.PI / 12, mx = Math.cos(a) * 10.5 * K, my = Math.sin(a) * 10.5 * K, mr = .46 * K, phase = i / 12;
-    ctx.beginPath(); ctx.arc(mx, my, mr + .1 * K, 0, Math.PI * 2); ctx.fillStyle = "#666578"; ctx.fill(); ctx.strokeStyle = "#c8aa6c"; ctx.lineWidth = .05 * K; ctx.stroke();
-    ctx.save(); ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.clip(); ctx.fillStyle = "#e8dfc6"; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#666578"; ctx.beginPath(); ctx.arc(mx + Math.cos(phase * Math.PI * 2) * mr * 1.9, my, mr * (phase < .5 ? 1 : 1.02), 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  }
-  ctx.restore();
-  const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 export function buildTownSquare({ waterClock = createVillageWaterClock() } = {}) {
@@ -248,10 +216,11 @@ export function buildTownSquare({ waterClock = createVillageWaterClock() } = {})
   for (let i = 0; i < lamps.length; i++) { const a = lamps[i], b = lamps[(i + 1) % lamps.length]; festoon(R, a.x, 3.5, a.z, b.x, 3.5, b.z, 9, .45, undefined, list); }
   for (const l of lamps.filter((l) => (l.deg - 45) % 90 === 0)) { const dx = l.x - F.x, dz = l.z - F.z, d = Math.hypot(dx, dz); festoon(R, l.x, 3.55, l.z, F.x + dx / d * .55, 6.4, F.z + dz / d * .55, 18, .8, undefined, list); }
   const group = v.build({ detailShadows: false, small: .3, glow: 1.6 }), wire = cables(list); if (wire) group.add(wire);
-  // The plaza: a disc of setts laid flat on the ground, a long kerb round its edge but where the road comes in.
+  // The plaza: setts in rings round the fountain with rose granite bands, a disc laid flat on the ground, a long kerb
+  // round its edge but where the road comes in.
   const geo = new THREE.CircleGeometry(TOWN.r, 96), uv = geo.attributes.uv, pos = geo.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + TOWN.r) / (TOWN.r * 2), (pos.getY(i) + TOWN.r) / (TOWN.r * 2));
-  const plaza = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: plazaTexture(), roughness: .9, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  const plaza = new THREE.Mesh(geo, villagePavingMaterial(paintRings({ width: TOWN.r * 2, from: F.r + .45, step: .34, wide: .38, rose: [3, 17, 30], seed: 3, inlay: plazaInlay() })));
   plaza.rotation.x = -Math.PI / 2; plaza.position.set(TOWN.cx, HN(TOWN.cx, TOWN.cz) + .05, -TOWN.cz); plaza.receiveShadow = true; plaza.renderOrder = 2; group.add(plaza);
   const kerb = new Voxels(), K = ground(kerb);
   for (let i = 0; i < 200; i++) { const a = i / 200 * Math.PI * 2, x = TOWN.cx + Math.cos(a) * (TOWN.r - .12), z = TOWN.cz + Math.sin(a) * (TOWN.r - .12); if (Math.abs(x - TOWN.cx) < 3.15) continue; K.block(x, 0, z, .34, .13, .34, vary(pick(C.stone, r), .05, r)); }

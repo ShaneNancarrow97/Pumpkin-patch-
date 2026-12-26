@@ -9,6 +9,7 @@
 // than a couple of pixels, and leaves alone any face too small to hold two blocks.
 import * as THREE from "three";
 import { dressVoxelAOMaterial } from "./rendering/voxel-ao-material.js";
+import { lampFragment, lampLight } from "./village-lamp-shader.js";
 
 export const VOXEL_FINISH = Object.freeze({
   pitch: .1875,   // one block, in world units: an eighth of the design grid, twelve to an owner's height
@@ -26,8 +27,9 @@ const pitch = { value: VOXEL_FINISH.pitch };
 // A lamp close to a wall would bleach it, so within `near` world units a finished face takes a lamp's light as
 // if it stood that far off. Outdoors the village sets it to a few units; halls leave it at nought.
 const near = { value: 0 };
+export const lampNear = near;
 const FALLOFF = "float distanceFalloff = 1.0 / max( pow( lightDistance, decayExponent ), 0.01 );";
-const SOFT_LIGHTS = "uniform float finNear;\n" + THREE.ShaderChunk.lights_pars_begin.replace(FALLOFF, "float distanceFalloff = 1.0 / max( pow( max( lightDistance, finNear ), decayExponent ), 0.01 );");
+export const SOFT_LIGHTS = "uniform float finNear;\n" + THREE.ShaderChunk.lights_pars_begin.replace(FALLOFF, "float distanceFalloff = 1.0 / max( pow( max( lightDistance, finNear ), decayExponent ), 0.01 );");
 export const softLightsReady = THREE.ShaderChunk.lights_pars_begin.includes(FALLOFF);
 export function setLampNear(units) { near.value = Math.max(0, units); }
 const VARYINGS = "varying vec3 vFinO; varying vec3 vFinN; varying vec3 vFinL; varying vec3 vFinS; varying float vFinK;";
@@ -39,6 +41,10 @@ const VERTEX = `
     finS = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
   #endif
     vFinK = finPitch / max(length(modelMatrix[0].xyz), .0001);
+  #if defined(FIN_OWN) && defined(USE_INSTANCING)
+    // A slab leans, so its blocks are laid in its own frame, from its own corner.
+    finN = normal; finP = (position + .5) * finS + floor(fract(instanceMatrix[3].xyz * vec3(7.31, 3.17, 5.93)) * 64.) * vFinK;
+  #endif
     vFinO = finP; vFinN = normalize(finN); vFinL = position; vFinS = finS; }`;
 const SHARED = `
   float finHash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
@@ -77,6 +83,11 @@ const LIT = `
     float finNeutral = 1. - smoothstep(.12, .5, (finBright - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))) / max(.08, finBright));
     float finGrainShow = (1. - smoothstep(.14, .5, finPx * 4.)) * finRoom * finNeutral;
     if (finGrainShow > .001) finTone *= 1. + (finHash(floor(finQ * 4.) + 11.7) - .5) * ${VOXEL_FINISH.grain.toFixed(3)} * finGrainShow;
+    #ifdef FIN_SLATE
+      // The head of a slate lies in the shade of the course above; its foot is worn pale, and its edges are dark.
+      if (finUp > .5) finTone *= mix(.5, 1.05, smoothstep(-.42, .16, vFinL.z)) * (1. + .2 * smoothstep(.36, .47, vFinL.z)) * (1. - .34 * smoothstep(.5 - .05 / vFinS.x, .5, abs(vFinL.x)));
+      else finTone *= finA.z > .5 ? .82 : .5;
+    #endif
     diffuseColor.rgb *= finTone * vec3(1. + finHue, 1., 1. - finHue); }`;
 // A band of glass too narrow for two panes still takes its leads if it is long (a striped window's courses).
 const GLOWING = `
@@ -88,18 +99,24 @@ const GLOWING = `
     diffuseColor.rgb *= mix(1., finLead * finDeep * (1. + (finH - .5) * .2 * finShow), finGlass); }`;
 
 function patch(material, body, key) {
+  const lit = body === LIT;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.finPitch = pitch; shader.uniforms.finNear = near;
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${VARYINGS}\nuniform float finPitch;`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERTEX}`);
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\n${VARYINGS}\n${SHARED}`).replace("#include <color_fragment>", `#include <color_fragment>\n${body}`).replace("#include <lights_pars_begin>", SOFT_LIGHTS);
+    if (lit) { Object.assign(shader.uniforms, lampLight); shader.fragmentShader = lampFragment(shader.fragmentShader, "face"); }
   };
+  if (lit) material.userData.villageLamp = "face";
+  const slabs = material.userData.slabs; if (slabs) { material.defines = { ...material.defines, FIN_OWN: "", ...(slabs === "slates" && { FIN_SLATE: "" }) }; key += "-" + slabs; }
   material.customProgramCacheKey = () => key;
   material.userData.voxelFinish = true; material.needsUpdate = true;
   if (material.userData.voxelAO) dressVoxelAOMaterial(material, { ...material.userData.voxelAO, refresh: true });
 }
 
-// Whether a mesh is one of `Voxels`' batches: unit boxes placed by their instance matrices.
-export function isVoxelBatch(mesh) {
+// Whether a mesh is one of `Voxels`' batches: unit boxes placed by their instance matrices. (Its slabs lean, so they
+// are only counted when asked for: nothing that reads a box from its matrix should take one for upright.)
+export function isVoxelBatch(mesh, slabs = false) {
+  if (mesh?.userData?.slabs) return slabs && mesh.isInstancedMesh;
   const p = mesh?.geometry?.parameters;
   return !!mesh?.isInstancedMesh && mesh.geometry.type === "BoxGeometry" && p.width === 1 && p.height === 1 && p.depth === 1;
 }
@@ -108,9 +125,9 @@ export function isVoxelBatch(mesh) {
 export function finishVoxels(root) {
   let count = 0; const seen = new Set();
   root.traverse((mesh) => {
-    if (!isVoxelBatch(mesh)) return;
+    if (!isVoxelBatch(mesh, true)) return;
     const material = mesh.material; if (!material || material.userData.voxelFinish || seen.has(material)) return; seen.add(material);
-    if (material.isMeshStandardMaterial) patch(material, LIT, "voxel-finish-lit-fidelity-1");
+    if (material.isMeshStandardMaterial) patch(material, LIT, "voxel-finish-lit-lamps-3");
     else if (material.isMeshBasicMaterial && !material.transparent) patch(material, GLOWING, "voxel-finish-glow");
     else return;
     count++;

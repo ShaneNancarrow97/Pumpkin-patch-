@@ -53,7 +53,8 @@ export function createVillageLife({ chimneyTops = [] } = {}) {
   water.frustumCulled = false; group.add(water);
   const splash = new THREE.InstancedMesh(new THREE.BoxGeometry(.16, .02, .16), glow(new THREE.Color(.7, .85, 1), .45), FS.length * arcs); splash.frustumCulled = false; group.add(splash);
   // ---- The waterfalls off the Quarry's island: water pouring down the cliff, white where it lands.
-  const fallBeads = 90, falls = new THREE.InstancedMesh(new THREE.BoxGeometry(.16, .5, .16), glow(new THREE.Color(1.15, 1.45, 1.75), .85), D.falls.length * fallBeads); falls.frustumCulled = false; group.add(falls);
+  const fallBeads = 112, falls = new THREE.InstancedMesh(new THREE.BoxGeometry(.085, .62, .085), glow(new THREE.Color(.4, .56, .72), .86), D.falls.length * fallBeads); falls.frustumCulled = false; group.add(falls);
+  { const tint = new THREE.Color(); for (let i = 0; i < falls.count; i++) { const k = .34 + (i * .618 % 1) * .95; falls.setColorAt(i, tint.setRGB(k * .94, k, k * 1.04)); } } // strands, some in the dark and some catching the moon
   const fallSpot = Array.from({ length: D.falls.length * fallBeads }, () => ({ z: (r() - .5) * 2.2, out: r() * .5, p: r(), s: .7 + r() * .5 }));
 
   // ---- Moths: pale wings fluttering round the lamps' heads.
@@ -107,8 +108,11 @@ export function createVillageLife({ chimneyTops = [] } = {}) {
   // ---- The Lantern Spire's beam, turning slowly; the Moor's wheel of lights.
   const [qx, qz] = DISTRICT_SHIFT.quarry, [mx, mz] = DISTRICT_SHIFT.moor;
   const beam = new THREE.Group(); beam.position.copy(W(64 + qx, 66.5 + qz, H(64 + qx, 66.5 + qz) + 19.1)); group.add(beam);
-  const beamGeo = new THREE.CylinderGeometry(.25, 1.6, 30, 16, 1, true); beamGeo.translate(0, 15, 0); beamGeo.rotateZ(-Math.PI / 2 + .06);
-  for (const a of [0, Math.PI]) { const m = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: 0xffd48a, transparent: true, opacity: .018, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.rotation.y = a; beam.add(m); }
+  // Five shells, one inside another, their light falling away along their length: a soft shaft with no edge and no end.
+  const beamAt = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const shells = [1, .8, .6, .42, .26].map((k) => { const g = new THREE.CylinderGeometry(.2 * k, 3.1 * k, 46, 20, 12, true); g.translate(0, -23, 0); const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const t = -p.getY(i) / 46, light = .0125 * (1 - t) ** 2.1 * Math.min(1, t * 26); c.set([light, light * .72, light * .4], i * 3); } g.setAttribute("color", new THREE.BufferAttribute(c, 3)); return g; });
+  const shaft = mergeGeometries(shells); shells.forEach((g) => g.dispose()); shaft.rotateZ(Math.PI / 2 - .05);
+  for (const a of [0, Math.PI]) { const m = new THREE.Mesh(shaft, beamAt); m.rotation.y = a; m.renderOrder = 4; beam.add(m); }
   // The Moor's Ferris wheel: A-frame legs, a boarding deck and a ticket booth stand still; the wheel
   // (two rims and sixteen spokes strung with bulbs) turns, and its gondolas hang upright as it does.
   const WR = 5.4, wheelAt = W(115.5 + mx, 50 + mz, H(115.5 + mx, 50 + mz) + 6.6);

@@ -17,6 +17,7 @@ import { renderSizing, validRenderQuality } from "./render-quality.js";
 import { createPacer } from "./frame-pacing.js";
 import { createResolutionGovernor } from "./dynamic-resolution.js";
 import { createFarmAtmosphere } from "./farm-atmosphere.js";
+import { groundLight } from "./ground-light.js";
 import { Voxels, seeded, vary } from "./voxels.js";
 import { createSandy, sandyTextures } from "./sandy.js";
 import { specialSpriteReady, specialSpriteTexture } from "./special-sprites.js";
@@ -1115,7 +1116,7 @@ export function createScene(canvas, state, hooks) {
       if (view.place === "foyer") foyerView.leave();
       if (view.place === "carving") carvingView.leave();
       if (view.place === "village") villageView.leave();
-      villageRenderer.hide(); view.place = kind; applyShadowMode(kind === "village" ? villageGraphics.villageShadows : shadowsOn); playerOrbit.yaw=0;playerOrbit.pitch=kind==="room"?INTERIOR.pitch:PITCH;
+      villageRenderer.hide(); view.place = kind; groundLight.glow.value = 0; applyShadowMode(kind === "village" ? villageGraphics.villageShadows : shadowsOn); playerOrbit.yaw=0;playerOrbit.pitch=kind==="room"?INTERIOR.pitch:PITCH;
       if (kind === "village") { places.leave(); villageView.enter(); warm(...(villageView.spriteTextures?.() ?? [])); warmVillage(); }
       else if (kind === "estate") { places.leave(); estateView.enter(); }
       else if (kind === "carving") { places.leave(); carvingView.enter(); }
@@ -1136,7 +1137,7 @@ export function createScene(canvas, state, hooks) {
       if (view.place === "carving") carvingView.leave();
       if (view.place === "village") villageView.leave();
       places.leave();
-      villageRenderer.hide(); view.place = null; applyShadowMode(shadowsOn); glide = null; playerOrbit.yaw=0;playerOrbit.pitch=PITCH;
+      villageRenderer.hide(); view.place = null; groundLight.glow.value = 1; applyShadowMode(shadowsOn); glide = null; playerOrbit.yaw=0;playerOrbit.pitch=PITCH;
       Object.assign(view, farmView ?? { x: (fieldWidth(state) + HOLLOW_PROPERTY.westEdge) / 2, z: 8.4, zoom: 1 });
       if (renderer.getPixelRatio() !== sizingHere(false).pixelRatio) resize(); else frame();
     },
@@ -1167,7 +1168,7 @@ export function createScene(canvas, state, hooks) {
     setVillageGraphics(values) {
       villageGraphics = normaliseVillageGraphics({ ...villageGraphics, ...values });
       villageRenderer.setPreference(villageGraphics.villageRenderer);
-      villageView.setGraphics({ distance: villageGraphics.villageDistance, grass: villageGraphics.villageGrass, shadowMap: villageShadowMapSize(villageGraphics.villageShadowDetail, touchDevice), atmosphere: villageGraphics.villageAtmosphere });
+      villageView.setGraphics({ distance: villageGraphics.villageDistance, grass: villageGraphics.villageGrass, shadowMap: villageShadowMapSize(villageGraphics.villageShadowDetail, touchDevice), atmosphere: villageGraphics.villageAtmosphere, shadows: villageGraphics.villageShadows });
       if (view.place === "village") { applyShadowMode(villageGraphics.villageShadows); warmVillage(); }
       return { ...villageGraphics };
     },

@@ -4,7 +4,9 @@ import * as THREE from "three";
 import { FIXTURES, PLAN_SCALE as K } from "./content/village.js";
 import { TOWN } from "./content/village-town-square.js";
 
-export const VILLAGE_DUSK_LIGHTING = Object.freeze({ moon: .84, sky: .9 });
+// How the village's night is balanced out of doors: the moon models every shape, and the sky fills its shade with
+// enough blue that a wall or a roof turned away from both moon and lamp still shows its colour.
+export const VILLAGE_DUSK_LIGHTING = Object.freeze({ moon: .92, sky: 3.2 });
 export const VILLAGE_LIGHT_AIR_BUDGET = Object.freeze({ shafts: 6, fireflies: 32, tvShafts: 3, tvFireflies: 16, drawCalls: 2, triangles: 76, lights: 0, textures: 0 });
 const finite = p => Number.isFinite(p?.x) && Number.isFinite(p?.y) && Number.isFinite(p?.z);
 const common = { transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false };

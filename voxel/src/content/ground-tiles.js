@@ -100,6 +100,17 @@ const PAINTERS = {
     });
     for (let k = 0; k < 150; k++) { const x = Math.floor(hash(k, 1, 76) * TILE), z = Math.floor(hash(k, 2, 76) * TILE), long = 3 + Math.floor(hash(k, 3, 76) * 4), slope = hash(k, 4, 76) - .5; for (let s = 0; s < long; s++) put(x + s, z + Math.round(slope * s), lift(straw, .6 + hash(k, s, 77) * .5), null, .8, .06); }
   },
+  // Packed ground, trodden and swept: crumbs, scuffed hollows, small pebbles trodden in and the odd straw.
+  earth(put) {
+    const at = setts(38, 91, 1), fine = setts(92, 93, 1), dark = rgb(0x4b3a2b), mid = rgb(0x67533d), dry = rgb(0x846c50), pebbles = [0x8d837b, 0x9d938a, 0x776c68].map(rgb), straw = rgb(0xa08a55), slow = cloudField(5, 94), quick = noiseField(36, 96), crumbs = noiseField(128, 97);
+    each((i, j, k) => {
+      const s = at(i, j), f = fine(i, j), crumb = crumbs[k], worn = slow[k], stone = hash(s.id, 2, 95) < .085 && s.gap > .14 + hash(s.id, 3, 95) * .16, grit = hash(f.id, 1, 95) < .3 ? Math.sqrt(clamp(f.gap / .5)) : 0;
+      const height = clamp(.24 + (worn - .5) * .34 + (quick[k] - .5) * .22 + (crumb - .5) * .16 + grit * .16 + (stone ? .3 : 0));
+      const c = stone ? lift(pebbles[Math.floor(hash(s.id, 4, 95) * 3)], .82 + crumb * .34) : lift(blend(blend(dark, mid, clamp(worn * .7 + quick[k] * .5)), dry, clamp(grit * .55 + (worn - .55) * 1.4)), .84 + crumb * .3);
+      put(i, j, c, height, stone ? .7 : .95);
+    });
+    for (let k = 0; k < 70; k++) { const x = Math.floor(hash(k, 1, 98) * TILE), z = Math.floor(hash(k, 2, 98) * TILE), long = 3 + Math.floor(hash(k, 3, 98) * 4), slope = (hash(k, 4, 98) - .5) * 1.4; for (let q = 0; q < long; q++) put(x + q, z + Math.round(slope * q), lift(straw, .5 + hash(k, q, 99) * .4), null, .85, .05); }
+  },
   // The woodland floor: earth and moss under leaves that fell over each other, each with its rib and its shadow.
   litter(put) {
     const earth = [0x382e1e, 0x423522, 0x30281e].map(rgb), moss = [0x3a4722, 0x465328].map(rgb), lie = cloudField(7, 80);
@@ -116,7 +127,7 @@ const PAINTERS = {
 };
 const each = (f) => { for (let j = 0; j < TILE; j++) for (let i = 0; i < TILE; i++) f(i, j, j * TILE + i); };
 // How tall each layer's height of 1 stands, in world units, which sets how steep its slopes look.
-export const RELIEF = Object.freeze({ yard: .085, path: .055, grass: .07, soil: .1, litter: .06 });
+export const RELIEF = Object.freeze({ yard: .085, path: .055, grass: .07, soil: .1, litter: .06, earth: .06 });
 
 // Paints one layer: `colour` is RGB and height, `relief` is the slope east and south (128 level), roughness and
 // how open to the sky each texel is.
@@ -138,9 +149,14 @@ export function paintTile(layer) {
   return { colour, relief };
 }
 // Every layer, one after another, ready for an array texture.
-export function paintGroundTiles() {
-  const size = TILE * TILE * 4, colour = new Uint8Array(size * LAYERS.length), relief = new Uint8Array(size * LAYERS.length);
-  LAYERS.forEach((layer, k) => { const t = paintTile(layer); colour.set(t.colour, k * size); relief.set(t.relief, k * size); });
+export function paintGroundTiles(layers = LAYERS) {
+  const size = TILE * TILE * 4, colour = new Uint8Array(size * layers.length), relief = new Uint8Array(size * layers.length);
+  layers.forEach((layer, k) => { const t = paintTile(layer); colour.set(t.colour, k * size); relief.set(t.relief, k * size); });
   fields.clear();
   return { colour, relief };
+}
+// The mean colour of layer `k` in light, not in paint, so a tile can lend its detail to ground of any colour.
+export function tileMean(colour, k) {
+  const size = TILE * TILE * 4, out = [0, 0, 0]; for (let i = k * size; i < (k + 1) * size; i += 4) for (let q = 0; q < 3; q++) out[q] += (colour[i + q] / 255) ** 2.2;
+  return out.map((v) => v / (TILE * TILE));
 }

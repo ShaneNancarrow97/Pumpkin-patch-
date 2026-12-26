@@ -5,7 +5,12 @@ import { Planting } from "./farm-foliage.js";
 import { BoxBatch, facedBox } from "./seen-faces.js";
 
 const BOX = facedBox();
-const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), scale = new THREE.Vector3(), quat = new THREE.Quaternion();
+const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), scale = new THREE.Vector3(), quat = new THREE.Quaternion(), lean = new THREE.Quaternion(), angles = new THREE.Euler();
+// A slate lies on others: nobody sees its back or its underside. Its faces, in order: top, lip, left, right.
+let slate = null;
+function slateGeometry() {
+  if (slate) return slate; const box = new THREE.BoxGeometry(1, 1, 1), i = box.index.array, seen = [2, 4, 0, 1].flatMap((face) => [...i.slice(face * 6, face * 6 + 6)]); slate = box.clone(); slate.setIndex(seen); return slate;
+}
 
 // Collects boxes, then builds them as two instanced meshes: lit voxels that
 // cast and take shadows, and glowing voxels that ignore light (and bloom).
@@ -25,6 +30,14 @@ export class Voxels {
   // A box centred on (x, z), standing on y.
   block(x, y, z, w, h, d, color, glow = false) {
     return this.box(x - w / 2, y, z - d / 2, w, h, d, color, glow);
+  }
+
+  // A thin box that isn't upright: a slate on its slope, a board along a verge. (x, y, z) is its middle. Its own front
+  // edge falls by `pitch`, its right end rises by `roll`, and all of it is then turned by `yaw` (radians, as a mesh's
+  // rotation.y). Unless it is `whole` only its top, front and sides are drawn, and it throws no shadow. `glow`: lit glass.
+  slab(x, y, z, w, h, d, color, { yaw = 0, pitch = 0, roll = 0, whole = false, glow = false } = {}) {
+    if (w > 0 && h > 0 && d > 0) ((this.slabs ??= { slates: [], boards: [], panes: [] })[glow ? "panes" : whole ? "boards" : "slates"]).push([x, y, z, w, h, d, color, yaw, pitch, roll]);
+    return this;
   }
 
   // A named point noted while building (a chimney's top, for its smoke), in the same
@@ -67,11 +80,24 @@ export class Voxels {
     if (detailShadows) make(this.solid, lit, true);
     else { make(this.solid.filter((b) => !small(b)), lit, true); make(this.solid.filter(small), lit, false); }
     make(this.glow, new THREE.MeshBasicMaterial({ toneMapped: false, color: new THREE.Color(glow, glow, glow) }), false);
+    for (const kind of ["slates", "boards", "panes"]) {
+      const list = this.slabs?.[kind]; if (!list?.length) continue;
+      const mesh = new THREE.InstancedMesh(kind === "slates" ? slateGeometry() : BOX, kind === "panes" ? new THREE.MeshBasicMaterial({ toneMapped: false, color: new THREE.Color(glow, glow, glow) }) : new THREE.MeshStandardMaterial({ roughness: kind === "slates" ? .62 : .9, metalness: 0 }), list.length), color = new THREE.Color();
+      list.forEach(([x, y, z, w, h, d, c, yaw, pitch, roll], i) => { mesh.setMatrixAt(i, matrix.compose(position.set(x, y, z), lean.setFromEuler(angles.set(pitch, yaw, roll, "YZX")), scale.set(w, h, d))); mesh.setColorAt(i, color.set(c)); });
+      mesh.castShadow = kind === "boards" && shadows; mesh.receiveShadow = shadows && kind !== "panes"; mesh.userData.slabs = kind; mesh.material.userData.slabs = kind; group.add(mesh);
+    }
     this.planting?.build(group);
     group.userData.marks = this.marks ?? {};
     if (aoIndex) group.userData.voxelAOStats = { ...aoIndex.stats, bakeMs: aoBakeMs, totalBuildMs: (globalThis.performance?.now?.() ?? Date.now()) - started, bytes: aoBytes, meshes: aoMeshes, instances: this.solid.length, mode: "face-corner-indirect" };
     return group;
   }
+}
+
+// Voxels among which the village's own plants grow. They are only listed (userData.plants): village-foliage.js draws
+// the whole village's from one place.
+export class GardenVoxels extends Voxels {
+  grow(kind, x, z, options) { (this.plants ??= []).push({ kind, x, z, ...options }); return this; }
+  build(options) { const group = super.build(options); if (this.plants) group.userData.plants = this.plants; return group; }
 }
 
 // Voxels sorted into squares of the ground as they're written (same block and box
@@ -82,7 +108,10 @@ export class ChunkedVoxels {
   at(x, z) { const key = Math.floor(x / this.size) + "," + Math.floor(z / this.size); let v = this.chunks.get(key); if (!v) this.chunks.set(key, v = new Voxels()); return v; }
   box(x, y, z, w, h, d, color, glow = false) { this.at(x + w / 2, z + d / 2).box(x, y, z, w, h, d, color, glow); return this; }
   block(x, y, z, w, h, d, color, glow = false) { this.at(x, z).block(x, y, z, w, h, d, color, glow); return this; }
+  slab(x, y, z, ...rest) { this.at(x, z).slab(x, y, z, ...rest); return this; }
   mark(kind, x, y, z) { ((this.marks ??= {})[kind] ??= []).push([x, y, z]); return this; }
+  // As GardenVoxels.
+  grow(kind, x, z, options) { (this.plants ??= []).push({ kind, x, z, ...options }); return this; }
   get count() { let n = 0; for (const v of this.chunks.values()) n += v.solid.length + v.glow.length; return n; }
   build(options = {}) {
     const group = new THREE.Group();
@@ -94,7 +123,7 @@ export class ChunkedVoxels {
       const child = v.build({ ...options, _voxelAOIndex: aoIndex }); group.add(child);
       const ao = child.userData.voxelAOStats; if (ao) { bytes += ao.bytes; meshes += ao.meshes; instances += ao.instances; }
     }
-    group.userData.marks = this.marks ?? {};
+    group.userData.marks = this.marks ?? {}; if (this.plants) group.userData.plants = this.plants;
     if (aoIndex) group.userData.voxelAOStats = { ...aoIndex.stats, bytes, meshes, instances, mode: "face-corner-indirect" };
     return group;
   }

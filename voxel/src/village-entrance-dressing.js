@@ -3,7 +3,7 @@
 // the scene applies PLAN_SCALE once. Low masonry stays inside the old piers;
 // planting is soft detail outside the six-unit arrival road.
 import { seeded, vary } from "./voxels.js";
-import { C, shade, canopyTree, lantern, mothRelief } from "./village-models.js";
+import { C, shade, canopyTree, fallenLeaves, lantern, mothRelief } from "./village-models.js";
 
 export const VILLAGE_ENTRANCE_BUDGET = Object.freeze({ boxes: 1500, lights: 0, textureBytes: 0 });
 export const VILLAGE_FORECOURT_BUDGET = Object.freeze({ boxes: 700, lights: 0, maxHeight: .7 });
@@ -165,6 +165,7 @@ export function villageForecourt(f) {
 // colour gives the two existing crowns copper/gold tips and deep wine hollows
 // without changing their silhouette, clearance or the following world's seed.
 export function entranceAutumnTree(f, x, z, size, r) {
+  if (f.grow) { canopyTree(f, x, z, size, r, "amber", { kind: "tree" }); fallenLeaves(f, x, z, r, "amber", 12, 3.2); return; }
   const cell = .3 * size;
   canopyTree({ block(bx, y, bz, w, h, d, c, g) {
     if (Math.abs(w - cell * 1.02) < 1e-9 && Math.abs(h - cell * .92) < 1e-9 && Math.abs(d - w) < 1e-9) {

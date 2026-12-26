@@ -6,35 +6,38 @@
 // built once in a few batches; the parts that change (the stall, the bench, the
 // homes, the gathering spots) are rebuilt from their own keys by village-view.js.
 // Realm (x east, z north) → three (x, -z).
+import { buildMountains } from "./village-mountains.js";
 import * as THREE from "three";
-import { applyGrassDetail } from "./grass-detail.js";
 import { VILLAGE_SKY_HIGHLIGHTS } from "./village-dusk-sky.js";
 import { villageTreeVisibility } from "./village-visibility.js";
 import { villageEntrance, entranceAutumnTree } from "./village-entrance-dressing.js";
 import { createVillageWaterClock, createVillageWaterMaterial } from "./village-water-material.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { Voxels, ChunkedVoxels, seeded, vary } from "./voxels.js";
+import { Voxels, GardenVoxels, ChunkedVoxels, seeded, vary } from "./voxels.js";
 import * as LAYOUT from "./content/village.js";
 import { villageNodePosition, villageNodeCandidates } from "./content/village-node-sites.js";
 import { terrainHeight as H, groundHeight as HN, TERRACES, RAMPS, WATERS, REALM, GROUND_REALM, isWater, rampAt, terraceAt, MARSH_ISLANDS, MARSH_CAUSEWAY } from "./village-terrain.js";
 import { spread, gather, spreadRect, spreadBox, pieceAt, pieceOfBox, PIECES, SPREAD, isGap, inTownSquare, TOWN_SQUARE } from "./rules/village-spread.js";
-import { inTownPlaza, inTownGate } from "./content/village-town-square.js";
+import { TOWN, inTownPlaza, inTownGate } from "./content/village-town-square.js";
 import { inVillageNeighbourhood } from "./content/village-neighbourhoods.js";
+import { paintVillageGround } from "./content/village-ground.js";
+import { SETTS, paintLane, paintRings, squareInlay } from "./content/village-paving.js";
+import { setVillageGround, villageGroundMaterial, villagePavingMaterial } from "./village-ground-shader.js";
 const SHIFT = LAYOUT.DISTRICT_SHIFT;
 import {
   C, shade, frame, realm, lampPost, studio, tavern, bigTent, caravan, manor, stiltHut, canopyTree, pine, twistedTree, deadTree, glowShroom, stoneWall, picketFence, mothPillar, carriage, fountain, well, noticeboard, stall, bench,
   workshop, conservatory, node, bush, flower, grassTuft, lantern, cottage, townhouse, hedge, topiary, brickPier, railing, parkBench, flowerBed, roundPlanter,
-  pumpkin, jackOLantern, hayBale, cornSheaf, scarecrow, festoon, gravestone, spookyTree, crow, cauldron, mothTree, mothBanner, velvetBat, marketStall,
+  raised, onWall, wallTurn, reeds, fern, fallenLeaves, vegetable, pumpkin, jackOLantern, hayBale, cornSheaf, scarecrow, festoon, gravestone, spookyTree, crow, cauldron, mothTree, mothBanner, velvetBat, marketStall, northward, QUARRY, lanternSpire, derrick, cutStone, moonstones, pottingHouse
 } from "./village-models.js";
 // Writers that stand things on the terraced ground: onGround puts each block's foot
 // on the ground beneath it; at() stands a whole model at the height of its origin.
-const onGround = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + H(x, z), -z, w, h, d, c, g); return this; }, mark(k, x, y, z) { v.mark(k, x, y + H(x, z), -z); return this; } });
+const onGround = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + H(x, z), -z, w, h, d, c, g); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y + H(x, z), -z, w, h, d, c, northward(o)); return this; }, mark(k, x, y, z) { v.mark(k, x, y + H(x, z), -z); return this; }, grow: v.grow && function (k, x, z, o = {}) { v.grow(k, x, -z, { ...o, y: (o.y ?? 0) + H(x, z) }); return this; } });
 const at = (v, x, z, facing = "south") => frame(v, x, z, facing, H(x, z));
 // The village is drawn on its old tight grid and then spread apart (rules/village-spread.js, spreadVillage below).
 // A few things are drawn straight onto the spread ground instead, because they run across the gaps or fill them:
 // the ground and its paint, the paving, the outer walls and hedgerow, the scattered trees, bushes and flowers,
 // the woods and the horizon. Their writers stand blocks on the spread ground, and their batches say so.
-const onSpread = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + HN(x, z), -z, w, h, d, c, g); return this; }, mark(k, x, y, z) { v.mark(k, x, y + HN(x, z), -z); return this; } });
+const onSpread = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + HN(x, z), -z, w, h, d, c, g); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y + HN(x, z), -z, w, h, d, c, northward(o)); return this; }, mark(k, x, y, z) { v.mark(k, x, y + HN(x, z), -z); return this; }, grow: v.grow && function (k, x, z, o = {}) { v.grow(k, x, -z, { ...o, y: (o.y ?? 0) + HN(x, z) }); return this; } });
 const atSpread = (v, x, z, facing = "south") => frame(v, x, z, facing, HN(x, z));
 const spreadVoxels = (size = 24) => { const v = new ChunkedVoxels(size); v.native = true; return v; };
 const native = (group) => { group.userData.spread = "native"; return group; };
@@ -52,6 +55,7 @@ export class SpreadingVoxels {
   }
   box(x, y, z, w, h, d, c, g) { return this.block(x + w / 2, y, z + d / 2, w, h, d, c, g); }
   mark(k, x, y, z3) { const [nx, nz] = spread(x, -z3); this.target.mark(k, nx, y, -nz); return this; }
+  grow(k, x, z3, o = {}) { const z = -z3, [dx, dz] = PIECES[pieceOfBox(x, (o.y ?? 0) - H(x, z), z, .5, .5)]; this.target.grow(k, x + dx, -(z + dz), o); return this; }
 }
 const sx = (x, z) => spread(x, z)[0], sz = (x, z) => spread(x, z)[1];
 // How much brighter than painted the glowing voxels are drawn, so the bloom catches lamps, windows and faces.
@@ -97,7 +101,7 @@ function cableMesh(list) {
 const FOUNTAINS = [{ x: 51.5, z: 11.8, r: 1.05 }, { x: 64, z: 11.8, r: .85 }];
 
 // The ground's extent: the realm and a margin of woods all round.
-export const GROUND = Object.freeze({ x0: -124, x1: 210, z0: -40, z1: 176, scale: 4, step: 1.5 });
+export const GROUND = Object.freeze({ x0: -124, x1: 210, z0: -40, z1: 176, scale: 2, step: 1.5 });
 // The same, where it now lies.
 export const GROUND_SPREAD = Object.freeze({ ...spreadRect(GROUND), scale: GROUND.scale, step: GROUND.step });
 // The round square, set in rings round the Moth Tree, reaching both doors and the roads.
@@ -111,74 +115,24 @@ const FALLS = [{ x: 82.3, z: 51 + SHIFT.quarry[1], top: 5, foot: -1.6, nx: 1, nz
 const pick = (list, r) => list[(r() * list.length) | 0];
 
 // ---- Ground ----------------------------------------------------------------------
-// The ground's colours, painted once: lawns, the districts' own soils and plants, the ravine and the marsh's pools.
-// Its shapes are given on the old grid, and painted where they now stand: a patch moves with its piece, a long one
-// (a lawn, a road, the woods' floor) stretches across the gaps, so the new ground is painted too.
-export function buildVillageGroundTexture() {
-  const g = GROUND_SPREAD, W = (g.x1 - g.x0) * g.scale, H = (g.z1 - g.z0) * g.scale, canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
-  // Painted once and read straight back below: a canvas kept in memory reads back without a trip to the graphics card.
-  const ctx = canvas.getContext("2d", { willReadFrequently: true }), r = seeded(73);
-  const P = (x, z) => [(x - g.x0) * g.scale, (g.z1 - z) * g.scale];
-  const placed = (x0, z0, x1, z1) => spreadRect({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) });
-  const nativeRect = (x0, z0, x1, z1, colour) => { const [a, b] = P(x0, z1), [c, d] = P(x1, z0); ctx.fillStyle = colour; ctx.fillRect(a, b, c - a, d - b); };
-  const rect = (x0, z0, x1, z1, colour) => { const q = placed(x0, z0, x1, z1); nativeRect(q.x0, q.z0, q.x1, q.z1, colour); };
-  const speckle = (x0, z0, x1, z1, colours, n, size = 1.2) => { const q = placed(x0, z0, x1, z1), grow = (q.x1 - q.x0) * (q.z1 - q.z0) / Math.max(1e-6, Math.abs((x1 - x0) * (z1 - z0))); n = Math.round(n * grow); for (let i = 0; i < n; i++) { const [px, py] = P(q.x0 + r() * (q.x1 - q.x0), q.z0 + r() * (q.z1 - q.z0)); ctx.fillStyle = colours[(r() * colours.length) | 0]; ctx.fillRect(px, py, size * g.scale * (.4 + r() * .8), size * g.scale * (.3 + r() * .5)); } };
-  const blob = (x, z, rx, rz, colour) => { const [px, py] = P(...spread(x, z)); ctx.fillStyle = colour; ctx.beginPath(); ctx.ellipse(px, py, rx * g.scale, rz * g.scale, 0, 0, Math.PI * 2); ctx.fill(); };
-  // The woods round the realm.
-  rect(g.x0, g.z0, g.x1, g.z1, "#355a36"); speckle(g.x0, g.z0, g.x1, g.z1, ["#3d6639", "#2f5032", "#46703e", "#2a4a30"], 9000, 2);
-  // The Green: lawns in soft mown bands, clover and daisies, leaves under the trees.
-  rect(0, -22, 120, GREEN_NORTH, "#558a3a");
-  speckle(0, -22, 120, 0, ["#416743", "#4c7550", "#557b48", "#6c6547"], 8500, .55);
-  for (const a of LAYOUT.FORAGE_AREAS) { const [x,z]=gp([a.x,a.z]); blob(x,z,8,6,"rgba(99,80,55,.26)"); }
-  for (let x = 0; x < 120; x += 2.4) rect(x, 0, x + 1.2, GREEN_NORTH, "rgba(255,255,230,.03)");
-  speckle(0, 0, 120, GREEN_NORTH, ["#5d9440", "#4e8036", "#649a44", "#4b7c34"], 16000, .55);
-  speckle(0, 0, 120, GREEN_NORTH, ["#f6f2e8", "#f5d04a", "#f2a0c0", "#ffffff"], 2600, .16);
-  for (let i = 0; i < 70; i++) blob(r() * 120, r() * GREEN_NORTH, .8 + r() * 1.6, .6 + r() * 1.2, "rgba(40,80,30,.18)");
-  // The room opened for a town square before the Quarry: lawn for now.
-  { const t = TOWN_SQUARE, [a, b] = P(t.x0, t.z1), [c, d] = P(t.x1, t.z0); ctx.fillStyle = "#558a3a"; ctx.fillRect(a, b, c - a, d - b); for (let i = 0; i < 9000; i++) { const [px, py] = P(t.x0 + r() * (t.x1 - t.x0), t.z0 + r() * (t.z1 - t.z0)); ctx.fillStyle = ["#5d9440", "#4e8036", "#649a44", "#4b7c34"][(r() * 4) | 0]; ctx.fillRect(px, py, .55 * g.scale * (.4 + r() * .8), .55 * g.scale * (.3 + r() * .5)); } }
-  speckle(0, 0, 120, 4, ["#b3352a", "#d0532c", "#e8873a", "#cf8f2c"], 900, .3); speckle(0, GREEN_NORTH-5, 120, GREEN_NORTH, ["#b3352a", "#d0532c", "#e8873a", "#cf8f2c"], 700, .3); speckle(0, 0, 4, GREEN_NORTH, ["#b3352a", "#e8873a"], 400, .3);
-  // The districts, each where it now stands (drawn in its own place, then moved).
-  const at = (d, x0, z0, x1, z1) => [x0 + SHIFT[d][0], z0 + SHIFT[d][1], x1 + SHIFT[d][0], z1 + SHIFT[d][1]];
-  // The woods between the districts: a dark leafy floor.
-  rect(REALM.x0, GREEN_NORTH, REALM.x1, REALM.z1, "#2f4a32"); speckle(REALM.x0, GREEN_NORTH, REALM.x1, REALM.z1, ["#355236", "#2a422c", "#3c5a38", "#4a3a2a", "#6a3a26"], 14000, .7);
-  for (let i = 0; i < 90; i++) blob(REALM.x0 + r() * (REALM.x1 - REALM.x0), 36 + r() * 98, 1.5 + r() * 3, 1.5 + r() * 3, "rgba(20,30,20,.25)");
-  { const [a, b, c, d] = at("copse", -2, 40, 39, 98); rect(a, b, c, d, "#3a6250"); speckle(a, b, c, d, ["#416c58", "#335a48", "#47735c", "#2f5442"], 9000, .6); speckle(a, b, c, d, ["#a77ad8", "#d6a6ff", "#7fe8d0"], 900, .25); }
-  { const [a, b, c, d] = at("quarry", 39, 37, 87, 76); rect(a, b, c, d, "#2a3036"); speckle(a, b, c, d, ["#323840", "#24292e", "#3a4048"], 3000, .7); }
-  { const [a, b, c, d] = at("quarry", 44, 43, 82, 71); rect(a, b, c, d, "#b5ac9c"); speckle(a, b, c, d, ["#c0b7a6", "#a89f90", "#cbc2b0", "#9d9484"], 9000, .5); }
-  { const [a, b, c, d] = at("quarry", 46, 58, 80, 71); rect(a, b, c, d, "#c2b9a8"); speckle(a, b, c, d, ["#cdc4b2", "#b4ab9a"], 4000, .5); }
-  { const [a, b, c, d] = at("moor", 82.5, 12, 122, 76); rect(a, b, c, d, "#5a4868"); speckle(a, b, c, d, ["#634f72", "#523f60", "#6b5878", "#4c3c5a"], 10000, .55); speckle(a, b, c, d, ["#8a7a4a", "#9a8a58", "#a07ab8"], 2400, .3); }
-  { const [a, b, c, d] = at("marsh", 38, 76, 122, 98); rect(a, b, c, d, "#355e52"); speckle(a, b, c, d, ["#3c6a5c", "#2f5448", "#4a7458"], 9000, .6); }
-  // Bare earth under where the paving meets the grass, so a gap never shows green.
-  for (const road of ROADS.filter((x) => x.kind !== "future-spur")) {
-    // The arrival's padded width crosses two spread seams: spreading that
-    // rectangle turns its 6.5-unit soil strip into 22.5 units of bare forecourt.
-    // Its paving already uses this native centreline, with the same fixed width.
-    const nativeArrival = road.id === "arrival" ? ROADS_SPREAD.find(r => r.id === road.id) : null;
-    const route = nativeArrival ?? road, paint = nativeArrival ? nativeRect : rect, h = route.width / 2 + .25;
-    for (let i = 1; i < route.points.length; i++) { const [ax, az] = route.points[i - 1], [bx, bz] = route.points[i]; paint(Math.min(ax, bx) - h, Math.min(az, bz) - h, Math.max(ax, bx) + h, Math.max(az, bz) + h, "#6d6150"); }
-  }
-  // The clearings use earth and gravel trails rather than another grid of granite setts.
-  for(const road of ROADS.filter(r=>r.kind==="forage"))for(let i=1;i<road.points.length;i++){
-    const [ax,az]=road.points[i-1],[bx,bz]=road.points[i],h=road.width/2;
-    speckle(Math.min(ax,bx)-h,Math.min(az,bz)-h,Math.max(ax,bx)+h,Math.max(az,bz)+h,["#7f735d","#9b896a","#5b5549"],Math.hypot(bx-ax,bz-az)*18,.22);
-  }
-  rect(SQUARE.x0 - .25, SQUARE.z0 - .25, SQUARE.x1 + .25, SQUARE.z1 + .25, "#6d6150");
-  { const p = FIXTURES.pond; blob(p.x, p.z, p.w / 2 + 1.1, p.d / 2 + 1.1, "#4c6a3a"); }
-  // The future spur to your plot: a worn track for now.
-  for (const road of ROADS.filter((x) => x.kind === "future-spur" && x.plot === "R1")) for (let i = 1; i < road.points.length; i++) { const [ax, az] = road.points[i - 1], [bx, bz] = road.points[i]; speckle(Math.min(ax, bx) - .8, Math.min(az, bz) - .8, Math.max(ax, bx) + .8, Math.max(az, bz) + .8, ["#8a7a5a", "#7a6a4c", "#6a8a44"], Math.abs(bx - ax + bz - az) * 22, .5); }
-  // The existing colour map carries coverage too: preserve earth, stone, leaves and water.
-  const pixels=ctx.getImageData(0,0,W,H),rgba=pixels.data,texels=new Uint8Array(rgba.length);
-  for(let py=0;py<H;py++)for(let px=0;px<W;px++){
-    const i=(py*W+px)*4,r=rgba[i],green=rgba[i+1],b=rgba[i+2];
-    const to=((H-1-py)*W+px)*4;texels[to]=r;texels[to+1]=green;texels[to+2]=b;
-    if(green<=r*1.08||green<=b*1.08){texels[to+3]=0;continue;}
-    const [x,z]=gather(g.x0+(px+.5)/g.scale,g.z1-(py+.5)/g.scale),p=FIXTURES.pond;
-    const pond=((x-p.x)/(p.w/2))**2+((z-p.z)/(p.d/2))**2<1;
-    texels[to+3]=isWater(x,z)||pond?0:255;
-  }
-  // Typed pixels preserve RGB under zero coverage; canvas premultiplication would lose it.
-  const t = new THREE.DataTexture(texels,W,H);t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t;
+// What the ground is, district by district, for content/village-ground.js to paint: given on the old grid and laid
+// where each piece now stands, a long one (a lawn, the woods' floor) stretched across the gaps, so the new ground
+// is painted too. Roads and trails are worn to earth beside their paving, so a gap in it never shows green.
+export function villageGroundPlan() {
+  const country = (kind, x0, z0, x1, z1, blend) => ({ kind, blend, ...spreadRect({ x0, z0, x1, z1 }) }), at = (d, kind, x0, z0, x1, z1, blend) => country(kind, x0 + SHIFT[d][0], z0 + SHIFT[d][1], x1 + SHIFT[d][0], z1 + SHIFT[d][1], blend);
+  const regions = [
+    country("meadow", 0, -22, 120, 8, 4), country("lawn", 0, 0, 120, GREEN_NORTH, 3), { kind: "lawn", blend: 3, x0: TOWN_SQUARE.x0, z0: TOWN_SQUARE.z0 - 4, x1: TOWN_SQUARE.x1, z1: TOWN_SQUARE.z1 },
+    at("copse", "copse", -2, 40, 39, 98, 6), at("moor", "moor", 82.5, 12, 122, 76, 5), at("marsh", "marsh", 38, 76, 122, 98, 5),
+    at("quarry", "bed", 39, 37, 87, 76, 1.2), at("quarry", "flags", 44, 43, 82, 71, 0),
+  ];
+  const trails = [], rounds = [], legs = (road, bare) => { const h = road.width / 2; for (let i = 1; i < road.points.length; i++) { const [ax, az] = road.points[i - 1], [bx, bz] = road.points[i]; trails.push({ x0: Math.min(ax, bx) - h, z0: Math.min(az, bz) - h, x1: Math.max(ax, bx) + h, z1: Math.max(az, bz) + h, bare }); } };
+  for (const road of ROADS_SPREAD) if (road.kind === "forage") legs({ ...road, width: road.width * .7 }, .75); else if (road.kind !== "future-spur") legs(road, .5); else if (road.plot === "R1") legs({ ...road, width: road.width * .6 }, .9);
+  const round = (x, z, r, bare) => { const [a, b] = spread(x, z); rounds.push({ x: a, z: b, r, bare }); };
+  round(SQUARE.cx, SQUARE.cz, SQUARE.r, .5); rounds.push({ x: TOWN.cx, z: TOWN.cz, r: TOWN.r, bare: .55 }); round(FIXTURES.pond.x, FIXTURES.pond.z, Math.max(FIXTURES.pond.w, FIXTURES.pond.d) / 2 - .2, .5);
+  for (const [x, z, r] of MOOR_CLEAR) round(x, z, r - .9, .8);
+  return { base: "woods", regions, trails, rounds };
 }
+export const villageGroundPicture = () => paintVillageGround(GROUND_SPREAD, villageGroundPlan());
 // Stone stair solids replace the ground inside their actual tread envelope.
 // A coarse terrain triangle can otherwise borrow height from the neighbouring
 // terrace and cut through several risers, even though HN's walking slope is right.
@@ -251,77 +205,11 @@ export function buildGroundGeometry() {
   return geo;
 }
 export function buildGround() {
-  const geo = buildGroundGeometry();
-  const mesh = new THREE.Mesh(geo, applyGrassDetail(new THREE.MeshStandardMaterial({ map: buildVillageGroundTexture(), roughness: 1, metalness: 0 })));
-  mesh.receiveShadow = true; mesh.name = "village-ground"; return native(mesh);
+  setVillageGround(villageGroundPicture(), GROUND_SPREAD, PLAN_SCALE);
+  const mesh = new THREE.Mesh(buildGroundGeometry(), villageGroundMaterial()); mesh.receiveShadow = true; mesh.name = "village-ground"; return native(mesh);
 }
 
 // ---- Paving -----------------------------------------------------------------------
-// Granite setts in courses, one tile that repeats every TILE units: each sett with a lit top edge and a shadowed foot.
-const TILE = 3.2;
-function settTexture() {
-  const S = 512, canvas = document.createElement("canvas"); canvas.width = canvas.height = S; const ctx = canvas.getContext("2d"), r = seeded(811);
-  ctx.fillStyle = "#5e5a63"; ctx.fillRect(0, 0, S, S);
-  const rows = 8, rh = S / rows, tones = ["#9a96a0", "#a8a4ad", "#8c8893", "#b3aeb5", "#9d958e", "#a39c98"];
-  for (let row = 0; row < rows; row++) {
-    let x = -r() * 60; const y = row * rh;
-    while (x < S) {
-      const w = 46 + r() * 44, c = tones[(r() * tones.length) | 0];
-      for (const ox of [0, -S, S]) settAt(ctx, x + ox, y, w, rh, c, r);
-      x += w;
-    }
-  }
-  const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
-}
-function settAt(ctx, x, y, w, h, colour, r) {
-  const g = 3, x0 = x + g, y0 = y + g, ww = w - g * 2, hh = h - g * 2;
-  ctx.fillStyle = colour; ctx.beginPath(); ctx.roundRect(x0, y0, ww, hh, 6); ctx.fill();
-  ctx.fillStyle = "rgba(255,255,255,.16)"; ctx.fillRect(x0 + 3, y0 + 2, ww - 6, 4); ctx.fillRect(x0 + 2, y0 + 3, 3, hh - 8);
-  ctx.fillStyle = "rgba(20,15,30,.22)"; ctx.fillRect(x0 + 3, y0 + hh - 5, ww - 5, 4); ctx.fillRect(x0 + ww - 4, y0 + 4, 3, hh - 7);
-  for (let i = 0; i < 6; i++) { ctx.fillStyle = r() < .5 ? "rgba(255,255,255,.08)" : "rgba(0,0,0,.08)"; ctx.fillRect(x0 + r() * ww, y0 + r() * hh, 3 + r() * 4, 2 + r() * 3); }
-}
-// The square: setts laid in rings round the fountain, with two bands of rose granite.
-function squareTexture() {
-  const K = 56, sq = SQUARE, W = Math.round((sq.x1 - sq.x0) * K), H = Math.round((sq.z1 - sq.z0) * K), canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
-  const ctx = canvas.getContext("2d"), r = seeded(823), cx = (sq.cx - sq.x0) * K, cy = (sq.z1 - sq.cz) * K;
-  ctx.fillStyle = "#5e5a63"; ctx.fillRect(0, 0, W, H);
-  const tones = ["#a29e9a", "#aeaaa4", "#94908c", "#b8b3ac", "#a09890"], rose = ["#b8958a", "#c4a092", "#ad8a80"], reach = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) / K + .5;
-  let ring = 0;
-  for (let rad = 2.72; rad < reach; rad += .33, ring++) {
-    const n = Math.max(8, Math.round(Math.PI * 2 * rad / .36)), band = ring === 2 || ring === 13, start = r();
-    for (let i = 0; i < n; i++) {
-      const a = (i + start) / n * Math.PI * 2, px = cx + Math.cos(a) * rad * K, py = cy + Math.sin(a) * rad * K;
-      if (px < -30 || px > W + 30 || py < -30 || py > H + 30) continue;
-      ctx.save(); ctx.translate(px, py); ctx.rotate(a + Math.PI / 2); settAt(ctx, -Math.PI * rad / n * K - 1, -.165 * K, Math.PI * 2 * rad / n * K + 2, .33 * K, band ? rose[(r() * 3) | 0] : tones[(r() * tones.length) | 0], r); ctx.restore();
-    }
-  }
-  // Moonstone and brass inlays give the plaza a readable identity and point
-  // back to its heart. These are part of the existing ground texture: no
-  // extra meshes, glow or raised pieces across the walking routes.
-  ctx.save(); ctx.translate(cx, cy);
-  for (const radius of [3.65, 7.7]) {
-    ctx.beginPath(); ctx.arc(0, 0, radius * K, 0, Math.PI * 2); ctx.strokeStyle = "#545568"; ctx.lineWidth = .17 * K; ctx.stroke();
-    ctx.strokeStyle = "#c8aa6c"; ctx.lineWidth = .045 * K; ctx.stroke();
-  }
-  for (let q = 0; q < 4; q++) {
-    ctx.save(); ctx.rotate(q * Math.PI / 2); ctx.translate(0, -5.65 * K);
-    ctx.beginPath(); ctx.arc(0, 0, .94 * K, 0, Math.PI * 2); ctx.fillStyle = "#555567"; ctx.fill();
-    ctx.strokeStyle = "#c8aa6c"; ctx.lineWidth = .055 * K; ctx.stroke();
-    for (const side of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(side * .08 * K, -.12 * K); ctx.lineTo(side * .68 * K, -.5 * K); ctx.lineTo(side * .62 * K, .13 * K); ctx.lineTo(side * .18 * K, .2 * K); ctx.closePath(); ctx.fillStyle = "#ded2b7"; ctx.fill();
-      ctx.beginPath(); ctx.moveTo(side * .12 * K, .18 * K); ctx.lineTo(side * .49 * K, .23 * K); ctx.lineTo(side * .28 * K, .61 * K); ctx.closePath(); ctx.fillStyle = "#b79e70"; ctx.fill();
-      ctx.fillStyle = "#766578"; ctx.fillRect(side * .4 * K - .06 * K, -.2 * K, .12 * K, .12 * K);
-    }
-    ctx.fillStyle = "#d7bb78"; ctx.fillRect(-.045 * K, -.39 * K, .09 * K, .9 * K);
-    // Three small tesserae connect each medallion to the outer ring.
-    for (let i = 0; i < 3; i++) { ctx.save(); ctx.translate(0, -(1.2 + i * .27) * K); ctx.rotate(Math.PI / 4); ctx.fillStyle = i % 2 ? "#555567" : "#c8aa6c"; ctx.fillRect(-.09 * K, -.09 * K, .18 * K, .18 * K); ctx.restore(); }
-    ctx.restore();
-  }
-  ctx.restore();
-  // A border of long kerb-stones round the square's edge.
-  ctx.fillStyle = "#c9c1b5"; for (const [x, y, w, h] of [[0, 0, W, 10], [0, H - 10, W, 10], [0, 0, 10, H], [W - 10, 0, 10, H]]) ctx.fillRect(x, y, w, h);
-  const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-}
 // Every road's paving as one mesh (courses laid across the way you walk), and the square on top.
 // The paving writes no depth and draws after the ground, so overlapping quads never flicker.
 export function buildPaving() {
@@ -343,17 +231,17 @@ export function buildPaving() {
       if (q.ns ? waterHere(cx, m) && !rampHere(cx, m) : waterHere(m, cz) && !rampHere(m, cz)) continue;
       const base = pos.length / 3;
       const corners = q.ns ? [[q.x0, a], [q.x1, a], [q.x1, b], [q.x0, b]] : [[a, q.z0], [b, q.z0], [b, q.z1], [a, q.z1]];
-      for (const [x, z] of corners) { const y = HN(q.ns ? cx : x, q.ns ? z : cz) + .03; pos.push(x, y, -z); uv.push(q.ns ? x / TILE : z / TILE, q.ns ? z / TILE : x / TILE); }
+      for (const [x, z] of corners) { const y = HN(q.ns ? cx : x, q.ns ? z : cz) + .03; pos.push(x, y, -z); uv.push((q.ns ? x : z) / SETTS.lane, (q.ns ? z : x) / SETTS.lane); }
       idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-  const material = (map) => new THREE.MeshStandardMaterial({ map, roughness: .9, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
-  const roads = new THREE.Mesh(geo, material(settTexture())); roads.receiveShadow = true; roads.renderOrder = 1; group.add(roads);
-  // The round square: a disc of setts in rings, its texture laid flat on the Green.
+  const roads = new THREE.Mesh(geo, villagePavingMaterial(paintLane(), { repeat: true })); roads.receiveShadow = true; roads.renderOrder = 1; group.add(roads);
+  // The round square: a disc of setts in rings with two bands of rose granite, laid flat on the Green, brass and
+  // moonstone set into it to point back to the tree.
   const sq = SQUARE, disc = new THREE.CircleGeometry(sq.r, 64), du = disc.attributes.uv, dp = disc.attributes.position;
   for (let i = 0; i < du.count; i++) { const x = sq.cx + dp.getX(i), z = sq.cz + dp.getY(i); du.setXY(i, (x - sq.x0) / (sq.x1 - sq.x0), (z - sq.z0) / (sq.z1 - sq.z0)); }
-  const plaza = new THREE.Mesh(disc, material(squareTexture())); plaza.rotation.x = -Math.PI / 2; plaza.position.set(sq.cx, .045, -sq.cz); plaza.receiveShadow = true; plaza.renderOrder = 2; group.add(plaza);
+  const plaza = new THREE.Mesh(disc, villagePavingMaterial(paintRings({ width: sq.x1 - sq.x0, height: sq.z1 - sq.z0, cx: sq.cx - sq.x0, cy: sq.cz - sq.z0, from: 2.72, step: .33, wide: .36, rose: [2, 13], seed: 1, inlay: squareInlay() }))); plaza.rotation.x = -Math.PI / 2; plaza.position.set(sq.cx, .045, -sq.cz); plaza.receiveShadow = true; plaza.renderOrder = 2; group.add(plaza);
   // Kerb-stones along every paved edge that meets the grass, and a ring of them round the square.
   const v = new Voxels(), R = onSpread(v), r = seeded(829), inside = (x, z) => quads.some((q) => x > q.x0 + .05 && x < q.x1 - .05 && z > q.z0 + .05 && z < q.z1 - .05) || Math.hypot(x - sq.cx, z - sq.cz) < sq.r - .05 || inTownPlaza(x, z) || inTownGate(x, z);
   for (const q of quads) for (const [ax, az, bx, bz, nx, nz] of [[q.x0, q.z0, q.x1, q.z0, 0, -1], [q.x0, q.z1, q.x1, q.z1, 0, 1], [q.x0, q.z0, q.x0, q.z1, -1, 0], [q.x1, q.z0, q.x1, q.z1, 1, 0]]) {
@@ -461,7 +349,8 @@ function knotGarden(v, x0, z0, x1, z1, roadSide, r, scheme, fountainR = 1) {
   const ix0 = x0 + .75, ix1 = x1 - .75, iz0 = z0 + .75, iz1 = z1 - .75, iw = ix1 - ix0, id = iz1 - iz0;
   hedge(R, cx, iz0, iw, t, h, r); hedge(R, cx, iz1, iw, t, h, r); hedge(R, ix0, cz, t, id, h, r); hedge(R, ix1, cz, t, id, h, r);
   const ring = Math.max(fountainR + .35, Math.min(iw, id) * .26);
-  for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2; R.block(cx + Math.cos(a) * ring, 0, cz + Math.sin(a) * ring, .42, h * .9, .42, vary(pick(C.hedge, r), .05, r)); R.block(cx + Math.cos(a) * ring, h * .9 - .1, cz + Math.sin(a) * ring, .46, .14, .46, vary(pick(C.hedgeTop, r), .05, r)); }
+  if (R.grow) { const n = Math.max(8, Math.round(Math.PI * 2 * ring / (1.28 * h / .94))); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; R.grow("row", cx + Math.cos(a) * ring, cz + Math.sin(a) * ring, { ramp: "hedge", size: h / .94 * (.96 + r() * .06), shape: i, turn: a + Math.PI / 2, light: .36 + r() * .28, warm: r() }); } }
+  else for (let i = 0; i < 22; i++) { const a = i / 22 * Math.PI * 2; R.block(cx + Math.cos(a) * ring, 0, cz + Math.sin(a) * ring, .42, h * .9, .42, vary(pick(C.hedge, r), .05, r)); R.block(cx + Math.cos(a) * ring, h * .9 - .1, cz + Math.sin(a) * ring, .46, .14, .46, vary(pick(C.hedgeTop, r), .05, r)); }
   hedge(R, cx, (iz0 + cz - ring) / 2, t, cz - ring - iz0 - .2, h, r); hedge(R, cx, (iz1 + cz + ring) / 2, t, iz1 - cz - ring - .2, h, r);
   hedge(R, (ix0 + cx - ring) / 2, cz, cx - ring - ix0 - .2, t, h, r); hedge(R, (ix1 + cx + ring) / 2, cz, ix1 - cx - ring - .2, t, h, r);
   // Flowers in the quarters, each its own colour; lavender inside the ring.
@@ -512,9 +401,9 @@ export function buildGreen() {
   }
   // The square: the Moth Tree at its heart, its lamps, the well, planters, flowers round the edges.
   const F = FIXTURES.tree, upperTree=new Voxels(), crown=onGround(upperTree);
-  // Dispatch the authored tree's high boxes into an isolated material, retaining
-  // the exact random sequence and its low planter/roots in the static world.
-  mothTree({block(x,y,z,w,h,d,c,g){(y>=1.05?crown:R).block(x,y,z,w,h,d,c,g);}},F.x,F.z,r);
+  // Its high boxes (lanterns, the brass moon) go into an isolated material that can clear with its crown; its
+  // planter stays in the static world. The tree itself is grown (village-foliage.js) and clears the same way.
+  mothTree({block(x,y,z,w,h,d,c,g){(y>=1.05?crown:R).block(x,y,z,w,h,d,c,g);return this;},grow:R.grow},F.x,F.z,r);
   for (const l of LAMPS.slice(0, 4)) lampPost(R, l.x, l.z, 3.4, r, 2);
   const W2 = FIXTURES.well; well(R, W2.x, W2.z, r);
   roundPlanter(R, 49.2, 30.3, .7, r, [0xf08a3a, 0xf6f0f5, 0x9a6ae0], "none"); roundPlanter(R, 65.8, 30.3, .7, r, [0xf5d04a, 0xf08a3a, 0x9a6ae0], "none");
@@ -557,7 +446,8 @@ export function buildGreen() {
   // The pond: a stone rim, reeds, lily pads and a little arched footbridge.
   const P2 = FIXTURES.pond;
   for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2; R.block(P2.x + Math.cos(a) * (P2.w / 2 + .3), 0, P2.z + Math.sin(a) * (P2.d / 2 + .3), .7, .26 + r() * .2, .7, vary(pick(C.stone, r), .06, r)); }
-  for (let i = 0; i < 30; i++) { const a = r() * Math.PI * 2, k = .8 + r() * .18; R.block(P2.x + Math.cos(a) * P2.w / 2 * k, 0, P2.z + Math.sin(a) * P2.d / 2 * k, .07, .8 + r() * .7, .07, vary(0x6a8a3a, .1, r)); if (r() < .4) R.block(P2.x + Math.cos(a) * P2.w / 2 * k, .9 + r() * .4, P2.z + Math.sin(a) * P2.d / 2 * k, .09, .22, .09, 0x6a4a2a); }
+  for (let i = 0; i < 26; i++) { const a = r() * Math.PI * 2, k = .82 + r() * .16; reeds(R, P2.x + Math.cos(a) * P2.w / 2 * k, P2.z + Math.sin(a) * P2.d / 2 * k, r); }
+  for (let i = 0; i < 16; i++) { const a = r() * Math.PI * 2, k = 1.2 + r() * .22; fern(R, P2.x + Math.cos(a) * P2.w / 2 * k, P2.z + Math.sin(a) * P2.d / 2 * k, r); }
   for (let i = 0; i < 12; i++) { const x = P2.x + (r() - .5) * P2.w * .6, z = P2.z + (r() - .5) * P2.d * .5; R.block(x, .07, z, .55, .03, .55, 0x4f8a3a); if (i % 3 === 0) R.block(x + .1, .1, z, .18, .12, .18, 0xf6c8e0); }
   for (let i = 0; i < 9; i++) { const t = i / 8, y = .35 + Math.sin(t * Math.PI) * .7; R.block(P2.x - 1.4 + t * 2.8, y, P2.z + .2, .4, .14, 1.6, vary(C.wood, .06, r)); }
   for (const s of [-1, 1]) { R.block(P2.x, .95, P2.z + .2 + s * .78, 2.8, .08, .08, C.timber); for (const t of [0, .5, 1]) R.block(P2.x - 1.4 + t * 2.8, .4, P2.z + .2 + s * .78, .08, .6 + Math.sin(t * Math.PI) * .7, .08, C.timber); }
@@ -586,13 +476,15 @@ export function buildGreen() {
   for (let row = 0; row < 4; row++) {
     const z = 3.2 + row * 1.5;
     R.block(74.5, 0, z, 13.2, .1, 1.1, 0x4a3828);
-    for (let x = 68.2; x < 81; x += .42) { R.block(x, .1, z + Math.sin(x * 2.1 + row) * .25, .44, .1, .22, vary(0x3f6a2f, .12, r)); if (r() < .45) R.block(x + (r() - .5) * .3, .12, z + (r() - .5) * .7, .3, .14, .3, vary(pick([0x4f7a35, 0x5a8a3c, 0x3f6a2f], r), .1, r)); }
+    if (R.grow) for (let x = 68.7; x < 81; x += 1.02) for (const s of [-1, 1]) R.grow("vine", x + (r() - .5) * .3, z + s * .26, { y: .1, ramp: r() < .7 ? "green" : "hedge", size: .8 + r() * .3, shape: (r() * 9) | 0, turn: (r() - .5) * .5 + (s > 0 ? Math.PI : 0), light: .3 + r() * .4, warm: r() });
+    else for (let x = 68.2; x < 81; x += .42) { R.block(x, .1, z + Math.sin(x * 2.1 + row) * .25, .44, .1, .22, vary(0x3f6a2f, .12, r)); if (r() < .45) R.block(x + (r() - .5) * .3, .12, z + (r() - .5) * .7, .3, .14, .3, vary(pick([0x4f7a35, 0x5a8a3c, 0x3f6a2f], r), .1, r)); }
     for (let i = 0; i < 8; i++) { const x = 68.6 + i * 1.6 + r() * .8; r() < .18 ? jackOLantern(fr(x, z, "south"), 0, 0, .5 + r() * .25, r, face++, .1) : pumpkin(R, x, z + (r() - .5) * .3, .32 + r() * .45, r, pick(["orange", "orange", "orange", "gold", "white", "green"], r), .1); }
   }
   scarecrow(fr(80.6, 5.4, "south"), 0, 0, r, 1); crow(R, 80.1, 5.4, 2.66, r); crow(R, 81.3, 5.4, 2.6, r);
   { const b = fr(67.2, 5, "east"); b.block(0, .35, 0, 1.1, .4, .75, 0x4a6a8a); b.block(.65, .15, 0, .3, .3, .1, 0x2a2228); for (const s of [-1, 1]) b.block(-.7, .35, s * .28, .7, .06, .06, C.timber); pumpkin(b, -.15, -.1, .38, r, "orange", .75); pumpkin(b, .2, .15, .3, r, "white", .75); }
   // Rows of dry corn west of the avenue, rustling in the dark, with a scarecrow keeping watch.
-  for (const z of [6.2, 7.6, 9.0]) for (let x = 30.2; x < 46.2; x += .48) { if (r() < .12) continue; const h = 1.7 + r() * .7; R.block(x, 0, z, .08, h, .08, vary(0xc0a060, .1, r)); R.block(x + .12, h * .55, z, .3, .05, .06, vary(0xb09050, .1, r)); R.block(x - .1, h * .75, z + .05, .26, .05, .06, vary(0xb09050, .1, r)); if (r() < .25) R.block(x + .08, h * .5, z + .08, .1, .26, .1, 0xd8b050); }
+  if (R.grow) for (const z of [6.1, 7.6, 9.1]) for (let x = 30.4; x < 46.2; x += .78) { if (r() < .07) continue; R.grow("corn", x + (r() - .5) * .2, z + (r() - .5) * .3, { ramp: r() < .75 ? "straw" : "rust", size: .84 + r() * .26, shape: (r() * 16) | 0, turn: r() * 6.28, light: .3 + r() * .4, warm: r() }); }
+  else for (const z of [6.2, 7.6, 9.0]) for (let x = 30.2; x < 46.2; x += .48) { if (r() < .12) continue; const h = 1.7 + r() * .7; R.block(x, 0, z, .08, h, .08, vary(0xc0a060, .1, r)); R.block(x + .12, h * .55, z, .3, .05, .06, vary(0xb09050, .1, r)); R.block(x - .1, h * .75, z + .05, .26, .05, .06, vary(0xb09050, .1, r)); if (r() < .25) R.block(x + .08, h * .5, z + .08, .1, .26, .1, 0xd8b050); }
   scarecrow(fr(38, 7.6, "south"), 0, 0, r, 0); crow(R, 37.4, 7.6, 2.66, r);
   for (let i = 0; i < 5; i++) pumpkin(R, 31 + i * 3.4 + r(), 5.5 + r() * .3, .3 + r() * .2, r, pick(["orange", "gold"], r));
   // The Velvet Bat: an old gothic tavern for bats and night folk, facing the Moor road, its host at the door.
@@ -626,8 +518,9 @@ export function buildTerrainWorks({ gates = true } = {}) {
   const v = new ChunkedVoxels(30), r = seeded(613), R = onGround(v);
   for(let j=1;j<MARSH_CAUSEWAY.length;j++){const a=MARSH_CAUSEWAY[j-1],b=MARSH_CAUSEWAY[j],dx=b.x-a.x,dz=b.z-a.z,n=Math.ceil(Math.hypot(dx,dz)*2);for(let i=0;i<n;i++){const t=i/n,x=a.x+dx*t,z=a.z+dz*t;v.block(x,H(x,z)-.12,-z,3.2,.18,.6,vary(0x71584b,.12,r));}}
   // A strand of ivy hanging from a wall's top down its face (out along the wall's normal by `face`), wandering a little.
-  const ivy = (x, z, nx, nz, along, top, len, face) => { const off = (r() - .5) * .6; for (let y = 0; y < len; y += .22) { const wob = Math.sin(y * 2.6 + x) * .1 + off; v.block(x + (along ? wob : 0) + nx * face, top - y, -(z + (along ? 0 : wob) + nz * face), along ? .2 + r() * .16 : .08, .22, along ? .08 : .2 + r() * .16, vary(pick(C.hedge, r), .1, r)); if (r() < .25) v.block(x + (along ? wob + .14 : 0) + nx * (face + .03), top - y - .05, -(z + (along ? 0 : wob + .14) + nz * (face + .03)), .12, .12, .12, vary(pick(C.hedgeTop, r), .1, r)); } };
-  const pale = [0xd8d0c0, 0xcbc2b2, 0xe2dacb, 0xbfb6a6], dark = [0x4a4250, 0x3e3846, 0x564c5c], stone = C.stone;
+  const rv = seeded(619), strand = (kind, x, z, nx, nz, y, size, face) => v.grow(kind, x + nx * face, -(z + nz * face), { y, size, ramp: rv() < .7 ? "hedge" : "green", shape: (rv() * 16) | 0, turn: wallTurn(nx, nz), light: .3 + rv() * .36, warm: rv() });
+  const ivy = (x, z, nx, nz, along, top, len, face) => { if (v.grow) { strand("trail", x, z, nx, nz, top, Math.max(.6, Math.min(1.7, len / 2.1)), face - .04); return; } const off = (r() - .5) * .6; for (let y = 0; y < len; y += .22) { const wob = Math.sin(y * 2.6 + x) * .1 + off; v.block(x + (along ? wob : 0) + nx * face, top - y, -(z + (along ? 0 : wob) + nz * face), along ? .2 + r() * .16 : .08, .22, along ? .08 : .2 + r() * .16, vary(pick(C.hedge, r), .1, r)); if (r() < .25) v.block(x + (along ? wob + .14 : 0) + nx * (face + .03), top - y - .05, -(z + (along ? 0 : wob + .14) + nz * (face + .03)), .12, .12, .12, vary(pick(C.hedgeTop, r), .1, r)); } };
+  const pale = QUARRY, dark = [0x4a4250, 0x3e3846, 0x564c5c], stone = C.stone;
   // Walls along every terrace edge that drops to lower ground: pale cliffs on the Quarry's island,
   // dark crags under the manor and the observatory, dressed retaining walls round the Copse and the Moor.
   for (const T of TERRACES) {
@@ -647,11 +540,13 @@ export function buildTerrainWorks({ gates = true } = {}) {
           for (let y = lo - .6; y < hi; y += .7) { const j = (r() - .5) * .3, top = Math.min(hi, y + .7); put(j * .5 - .1, y, top + (top >= hi ? 0 : .02), seg + .08, 1.15 + j, vary(pick(pal, r), .06, r)); }
           if (style === "cliff" && inY > outY && r() < .22) ivy(x, z, nx, nz, along, hi + .1, Math.min(hi - lo, .8 + r() * (hi - lo) * .7), .66);
           if (style === "cliff" && r() < .08) { const c = frame(v, x + nx * .75, z + nz * .75, nx ? (nx > 0 ? "east" : "west") : (nz > 0 ? "north" : "south"), hi - 1.4); lantern(c, 0, 0, 0, .8); }
-          put(-.1, hi - .02, hi + .14, seg + .1, 1.2, vary(style === "cliff" ? 0xc8bfae : 0x3a3442, .05, r));
+          if (style === "cliff" && inY > outY && rv() < .14) strand("creeper", x, z, nx, nz, lo, Math.min(1.6, (hi - lo) / 3.1) * (.7 + rv() * .4), .62);
+          put(-.1, hi - .02, hi + .14, seg + .1, 1.2, vary(style === "cliff" ? 0xb2a798 : 0x3a3442, .05, r));
         } else if (style === "wall") {
           // Dressed retaining wall in courses, a coping on top, moss and ivy, lanterns now and then.
           for (let y = lo - .4, k = 0; y < hi; y += .45, k++) put(-.05 + (k % 2) * .04, y, Math.min(hi, y + .45) - .02, seg - .03, 1.0, vary(pick(stone, r), .06, r));
           put(0, hi, hi + .22, seg + .04, 1.15, C.stone[3]);
+          if (inY > outY && rv() < .16) strand(rv() < .3 ? "climber" : "creeper", x, z, nx, nz, lo, Math.min(1.5, (hi - lo) / 3) * (.7 + rv() * .4), .5);
           if (i % 9 === 4) { const c = frame(v, x + nx * .2, z + nz * .2, "south", hi + .22); c.block(0, 0, 0, .34, .5, .34, C.stone[1]); lantern(c, 0, .5, 0, .9); }
           if (inY > outY && r() < .32) ivy(x, z, nx, nz, along, hi + .1, Math.min(hi - lo, 1 + r() * (hi - lo) * .8), .53);
           if (inY > outY && r() < .2) for (let k = 0; k < 3; k++) v.block(x + (along ? (r() - .5) * seg : 0) + nx * .1, hi + .22, -(z + (along ? 0 : (r() - .5) * seg) + nz * .1), .14, .14, .14, pick(C.flowers, r));
@@ -673,6 +568,8 @@ export function buildTerrainWorks({ gates = true } = {}) {
       const t0 = k / steps, t1 = (k + 1) / steps, a = (along ? S.z0 : S.x0) + len * t0, b = (along ? S.z0 : S.x0) + len * t1, y = S.from + (S.to - S.from) * ((t0 + t1) / 2) + Math.abs(S.to - S.from) / steps / 2, m = (a + b) / 2;
       const cx = along ? (S.x0 + S.x1) / 2 : m, cz = along ? m : (S.z0 + S.z1) / 2;
       v.block(cx, base, -cz, along ? wid - STAIR_TREAD_INSET * 2 : b - a + STAIR_TREAD_OVERHANG * 2, y - base, along ? b - a + STAIR_TREAD_OVERHANG * 2 : wid - STAIR_TREAD_INSET * 2, vary(pick(pal, r), .04, r));
+      if (S.id === "manor-stairs" && v.slab) { const rise = Math.abs(S.to - S.from) / steps, on = Math.sign(S.to - S.from), edge = on > 0 ? a : b, back = on > 0 ? b : a; // along x: up towards the house
+        for (const [wide, c, up] of [[1.9, 0x8a6a2a, .005], [1.62, 0x5a1428, .011]]) { v.block(m, y + .02, -cz, b - a + .02, .012 + up, wide, c); v.block(edge - on * (.012 + up / 2), y - rise + .02, -cz, .02 + up, rise + .012 + up, wide, c); } v.block(back - on * .05, y + .035, -cz, .05, .05, 2.05, C.brass); }
       v.block(cx, y - .04, -cz, along ? wid - STAIR_TREAD_INSET * 2 : b - a + STAIR_TREAD_OVERHANG * 2, .06, along ? b - a + STAIR_TREAD_OVERHANG * 2 : wid - STAIR_TREAD_INSET * 2, vary(pick(pal, r), .03, r));
     }
     for (const side of [-1, 1]) {
@@ -695,14 +592,15 @@ export function buildTerrainWorks({ gates = true } = {}) {
   // Stones and foam where each fall lands, across its width.
   for (const f of FALLS) { const across = (k) => (r() - .5) * f.w * k, at = (out, k) => [f.x + f.nx * out + (f.nx ? 0 : across(k)), f.z + f.nz * out + (f.nx ? across(k) : 0)];
     for (let i = 0; i < 14; i++) { const [x, z] = at(.6 + r() * 1.6, 1.35); v.block(x, f.foot - .4, -z, .5 + r() * .5, .3 + r() * .4, .5 + r() * .5, vary(pick(pale, r), .06, r)); }
-    for (let i = 0; i < 10; i++) { const [x, z] = at(.4 + r() * 1.2, 1.1); v.block(x, f.foot + .02, -z, .3, .06, .3, 0xe8f6ff, true); } }
+    for (let i = 0; i < 10; i++) { const [x, z] = at(.4 + r() * 1.2, 1.1); v.block(x, f.foot + .02, -z, .3, .06, .3, 0x86a9c4, true); } }
   // The culverts: arches of pale voussoirs round dark mouths in the island's south face, a keystone, a sill and ivy.
   for (const c of CULVERTS) { const R2 = frame(v, c.x, c.z, "south", 0), sill = .5, spring = 1.9, rad = 1.05;
     R2.block(0, sill, .05, 1.8, spring - sill + rad * .9, .3, 0x0e0c14);
     for (const s of [-1, 1]) for (let y = -1.7; y < spring; y += .45) R2.block(s * (rad + .1), y, .1, .42, .44, .5, vary(pick(pale, r), .05, r));
-    for (let k = 0; k <= 8; k++) { const a = k / 8 * Math.PI; R2.block(Math.cos(a) * (rad + .1), spring + Math.sin(a) * (rad + .1) - .2, .12, .42, .42, .54, vary(k === 4 ? 0xe8e0d0 : pick(pale, r), .04, r)); }
-    R2.block(0, spring + rad + .1, .16, .56, .5, .58, 0xe8e0d0); R2.block(0, sill - .14, .2, 2.1, .16, .6, 0xd8d0c0);
-    for (let k = 0; k < 9; k++) { const x = (r() - .5) * 3.4, len = .8 + r() * 1.8; for (let y = 0; y < len; y += .2) R2.block(x + Math.sin(y * 3 + k) * .08, spring + rad + .5 - y, .42, .18 + r() * .14, .2, .06, vary(pick(C.hedge, r), .1, r)); } }
+    for (let k = 0; k <= 8; k++) { const a = k / 8 * Math.PI; R2.block(Math.cos(a) * (rad + .1), spring + Math.sin(a) * (rad + .1) - .2, .12, .42, .42, .54, vary(k === 4 ? 0xcabfae : pick(pale, r), .04, r)); }
+    R2.block(0, spring + rad + .1, .16, .56, .5, .58, 0xcabfae); R2.block(0, sill - .14, .2, 2.1, .16, .6, QUARRY[1]);
+    if (R2.grow) for (const [x, size] of [[-1.75, .95], [-.75, .52], [.6, .6], [1.65, 1.05]]) onWall(R2, "trail", x + (rv() - .5) * .3, .36, rv, { y: spring + rad + .55, size: size * (.85 + rv() * .3) });
+    else for (let k = 0; k < 9; k++) { const x = (r() - .5) * 3.4, len = .8 + r() * 1.8; for (let y = 0; y < len; y += .2) R2.block(x + Math.sin(y * 3 + k) * .08, spring + rad + .5 - y, .42, .18 + r() * .14, .2, .06, vary(pick(C.hedge, r), .1, r)); } }
   return v.build({ detailShadows: false, small: SMALL, glow: GLOW });
 }
 
@@ -716,7 +614,7 @@ export function buildStall(open) {
 }
 export function buildBench(mended) { const v = new Voxels(), b = FIXTURES.bench; bench(at(v, b.x, b.z, b.facing), 0, 0, mended); return v.build(); }
 export function buildHomes(built) {
-  const v = new Voxels(), r = seeded(211), R = onGround(v);
+  const v = new GardenVoxels(), r = seeded(211), R = onGround(v);
   // Rowan's plot (02: x 66-82, z 8-28, door at x 66 facing west); Elowen's (01: x 28-48, door at x 48 facing east).
   workshop(at(v, 66.6, 20, "west"), !!built["rowan-workshop"], r);
   conservatory(at(v, 47.4, 20, "east"), !!built["elowen-conservatory"], r);
@@ -728,7 +626,7 @@ export function buildHomes(built) {
   canopyTree(R, 70.6, 25.4, 1.5, r, C.crimson, { cell: .32 }); canopyTree(R, 79, 21, 1.1, r, C.golden); canopyTree(R, 78.6, 13.4, 1, r, C.green);
   canopyTree(R, 31, 25.5, 1.25, r, C.golden); canopyTree(R, 31.5, 14.5, 1, r, C.crimson); canopyTree(R, 35.5, 20, .9, r, C.green);
   // A vegetable patch behind the workshop; a herb bed by the library.
-  for (let i = 0; i < 4; i++) { R.block(76 + i * 1.3, 0, 17, .9, .18, 5, 0x5a3e2a); for (let k = 0; k < 6; k++) R.block(76 + i * 1.3, .18, 15 + k * .8, .4, .3, .4, i % 2 ? 0x6aa84f : 0x4f8a3a); }
+  for (let i = 0; i < 4; i++) { R.block(76 + i * 1.3, 0, 17, .9, .12, 5, 0x4c3324); R.block(76 + i * 1.3, .12, 17, .62, .07, 4.8, 0x5a3e2a); for (let k = 0; k < 9; k++) vegetable(raised(R, .17), 76 + i * 1.3 + (r() - .5) * .16, 14.85 + k * .54, r, i % 2 ? "cabbage" : "tops"); }
   for (let k = 0; k < 8; k++) flower(R, 34 + (k % 4) * .6, 16 + (k >> 2) * .6, 0x9a6ae0, r, 1.2);
   // Doorstep lanterns, and a scarecrow in Rowan's vegetables.
   jackOLantern(at(v, 47.95, 17.6, "east"), 0, 0, .5, r, 0); jackOLantern(at(v, 47.95, 22.2, "east"), 0, 0, .42, r, 2); pumpkin(R, 48, 22.9, .34, r, "white");
@@ -755,7 +653,7 @@ export function buildNodes(ready, state) {
 export function buildBeyond({ closedGates = true } = {}) {
   const v = new ChunkedVoxels(28), r = seeded(401), base = onGround(v), cables = [];
   // Each district is drawn in its own place on the grid and moved to where it now stands (SHIFT).
-  const district = (d) => { const [dx, dz] = SHIFT[d]; return { R: { block: (x, y, z, w, h, dd, c, g) => { base.block(x + dx, y, z + dz, w, h, dd, c, g); }, mark: (k, x, y, z) => base.mark(k, x + dx, y, z + dz) }, fr: (x, z, facing) => at(v, x + dx, z + dz, facing), road: (x, z, pad) => onRoad(x + dx, z + dz, pad), dx, dz }; };
+  const district = (d) => { const [dx, dz] = SHIFT[d]; return { R: { block: (x, y, z, w, h, dd, c, g) => { base.block(x + dx, y, z + dz, w, h, dd, c, g); }, mark: (k, x, y, z) => base.mark(k, x + dx, y, z + dz), grow: (k, x, z, o) => base.grow(k, x + dx, z + dz, o) }, fr: (x, z, facing) => at(v, x + dx, z + dz, facing), road: (x, z, pad) => onRoad(x + dx, z + dz, pad), dx, dz }; };
   const near = (x, z, list, d) => list.some(([a, b]) => Math.hypot(x - a, z - b) < d);
   const onRoad = (x, z, pad = 1.2) => ROADS.some((rd) => rd.points.some((p, i) => i && Math.abs(x - (p[0] + rd.points[i - 1][0]) / 2) < Math.abs(p[0] - rd.points[i - 1][0]) / 2 + rd.width / 2 + pad && Math.abs(z - (p[1] + rd.points[i - 1][1]) / 2) < Math.abs(p[1] - rd.points[i - 1][1]) / 2 + rd.width / 2 + pad));
 
@@ -772,15 +670,18 @@ export function buildBeyond({ closedGates = true } = {}) {
   for (const [x0, z0, x1, z1] of [[6, 41, 23, 41], [6, 56, 23, 56], [6, 41, 6, 56], [6, 60, 23, 60], [6, 78, 23, 78], [6, 60, 6, 78]]) picketFence(R, x0, z0, x1, z1, r);
   for (let i = 0; i < 4; i++) flowerBed(R, 8 + i * 3.4, 43, 10.4 + i * 3.4, 46, r, [[0xd6407a, 0xf6f0f5], [0x9a6ae0, 0xf5d04a], [0xf28fb5, 0xd6407a], [0xf08a3a, 0x9a6ae0]][i], 6);
   cottage(fr(24, 68, "east"), { w: 8, d: 7, h: 3, roof: C.roofMoss, plaster: C.plasterSage, r, doorColour: 0x4a6a3a, shutter: 0x4a6a3a });
-  { const gh = fr(20, 74.5, "east"); for (let i = 0; i < 6; i++) { gh.block(-2.5 + i, 0, 0, .08, 2.2, .08, C.iron); gh.block(-2.5 + i + .5, .1, .02, .9, 2, .04, 0xd8f0d8, true); } gh.block(0, 2.2, -1, 6, .1, 2.2, 0xc8e8c8, true); gh.block(0, 2.2, -1, 6.1, .06, .1, C.iron); }
-  for (let i = 0; i < 6; i++) { const x = 9 + (i % 3) * 4, z = 63 + (i >> 1 & 1) * 0 + Math.floor(i / 3) * 5; R.block(x, 0, z, 3, .45, 1.6, C.wood); for (let k = 0; k < 9; k++) flower(onGround({ block: (bx, by, bz, w, h, d, c, g) => v.block(bx, by + .45, bz, w, h, d, c, g) }), x - 1.2 + (k % 3) * 1.2, z - .5 + (k / 3 | 0) * .5, pick([0x6aa84f, 0x9a6ae0, 0x5d9440, 0xf6f0f5], r), r, 1.3); }
-  for (let k = 0; k < 9; k++) { const a = k / 8 * Math.PI; R.block(17 + Math.cos(a) * 1.4, Math.sin(a) * 2.6, 61, .3, .3, .3, k % 2 ? 0xf6f0f5 : C.hedge[1]); }
+  pottingHouse(fr(20, 74.5, "east"), r);
+  for (let i = 0; i < 6; i++) { const x = 9 + (i % 3) * 4, z = 63 + (i >> 1 & 1) * 0 + Math.floor(i / 3) * 5; R.block(x, 0, z, 3, .45, 1.6, C.wood); const bed = raised(R, .45); for (let k = 0; k < 9; k++) flower(bed, x - 1.2 + (k % 3) * 1.2, z - .5 + (k / 3 | 0) * .5, pick([0x6aa84f, 0x9a6ae0, 0x5d9440, 0xf6f0f5], r), r, 1.3); }
+  if (R.grow) R.grow("arch", 17, 61, { shape: 0, size: .94, light: .5, warm: .4 });
+  else for (let k = 0; k < 9; k++) { const a = k / 8 * Math.PI; R.block(17 + Math.cos(a) * 1.4, Math.sin(a) * 2.6, 61, .3, .3, .3, k % 2 ? 0xf6f0f5 : C.hedge[1]); }
   cauldron(R, 27.4, 65.4, r); for (const [x, z] of [[26.6, 50.4], [26.4, 45.4], [26.4, 70.4], [26.6, 65.8]]) jackOLantern(fr(x, z, "east"), 0, 0, .46, r, (x * 3) | 0);
   for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; R.block(32 + Math.cos(a) * 3.2, 0, 90 + Math.sin(a) * 3.2, .8, 2.2 + (i % 3) * .5, .6, vary(0x9a9aac, .08, r)); R.block(32 + Math.cos(a) * 3.2, 1.2, 90 + Math.sin(a) * 3.2 + .32, .3, .3, .03, 0x9ff8e8, true); }
   for (let i = 0; i < 10; i++) gravestone(fr(8 + (i % 5) * 2.6, 84 + (i / 5 | 0) * 3, "east"), 0, 0, r, i);
   // The bramble arch at the top of the Copse stairs.
-  for (let i = 0; i < 17; i++) { const a = i / 16 * Math.PI; R.block(30 + Math.cos(a) * 3.4, Math.sin(a) * 3.8, 40.6, .8, .8, .8, vary(0x3f5a3a, .12, r)); if (i % 2) R.block(30 + Math.cos(a) * 3.4, Math.sin(a) * 3.8 + .5, 40.2, .2, .2, .2, 0x7a2a6a); }
-  if(closedGates)for (let i = 0; i < 40; i++) R.block(27 + r() * 6, r() * 2.4, 40.2 + r() * .8, .3, .3, .3, pick([0x3f5a3a, 0x2f4a32, 0x7a2a6a, 0x5a2a4a], r));
+  if (R.grow) R.grow("bramble", 30, 40.6, { ramp: "hedge", light: .46, warm: .3 });
+  else for (let i = 0; i < 17; i++) { const a = i / 16 * Math.PI; R.block(30 + Math.cos(a) * 3.4, Math.sin(a) * 3.8, 40.6, .8, .8, .8, vary(0x3f5a3a, .12, r)); if (i % 2) R.block(30 + Math.cos(a) * 3.4, Math.sin(a) * 3.8 + .5, 40.2, .2, .2, .2, 0x7a2a6a); }
+  if (closedGates && R.grow) for (let i = 0; i < 11; i++) R.grow("bush", 27.3 + (i % 6) * 1.1 + (i > 5 ? .5 : 0), 40.6 + (r() - .5) * .3, { y: i > 5 ? .95 : 0, ramp: i % 3 ? "hedge" : "plum", size: .66 + r() * .14, shape: i, turn: r() * 6.28, light: .3 + r() * .3, warm: r() });
+  else if(closedGates)for (let i = 0; i < 40; i++) R.block(27 + r() * 6, r() * 2.4, 40.2 + r() * .8, .3, .3, .3, pick([0x3f5a3a, 0x2f4a32, 0x7a2a6a, 0x5a2a4a], r));
 
   }
   {
@@ -790,20 +691,22 @@ export function buildBeyond({ closedGates = true } = {}) {
   studio(fr(51.6, 54, "east"), r);
   tavern(fr(66.6, 50, "west"), r);
   for (const [x, z, k] of [[47.6, 46, 1], [76.6, 46, .9], [79, 56, 1.1], [46.6, 67, .9], [75.4, 69.4, 1]]) canopyTree(R, x, z, k, r, pick([C.crimson, C.golden], r), { cell: .4 });
-  for (let k = 0; k < 4; k++) for (let i = 0; i < 6 - k; i++) R.block(48 + i * 1.6 + k * .8, k * .9, 66 + k * 1.2, 1.6, .9, 1.6, vary(pick([0xd8d0c0, 0xcbc2b2, 0xe2dacb], r), .05, r));
-  for (let i = 0; i < 14; i++) { const x = 70 + (i % 4) * 1.1, z = 60.5 + (i / 4 | 0) * 1.1; for (let k = 0; k < 1 + (i % 3); k++) R.block(x, k * .8, z, 1, .8, 1, vary(pick([0xd8d0c0, 0xcbc2b2], r), .05, r)); }
-  { const crane = fr(77.5, 65.5, "west"); for (let k = 0; k < 16; k++) crane.block(0, k * .6, 0, .4, .6, .4, C.timber); for (let k = 0; k < 8; k++) crane.block(-.6 - k * .7, 9.4 + k * .06, 0, .7, .3, .3, C.timber); crane.block(-5.6, 7.6, 0, .05, 2, .05, C.iron); crane.block(-5.6, 7.2, 0, .9, .6, .9, 0xd8d0c0); crane.block(0, 0, 0, 1.4, .4, 1.4, C.stone[2]); for (const s of [-1, 1]) crane.block(s * .5, 3, 0, .1, 6, .1, C.timber); }
+  // The cut face at the back, stepped where the blocks came out, moonstones in its seams and green creeping back.
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 6 - k; i++) { const x = 48 + i * 1.6 + k * .8, z = 66 + k * 1.2; R.block(x, k * .9, z, 1.6, .9, 1.6, vary(pick(QUARRY, r), .05, r)); if (k < 3 && r() < .4) onWall(R, r() < .5 ? "trail" : "creeper", x, z - .84, r, { y: k * .9 + (r() < .5 ? .86 : 0), size: .5 + r() * .3 }); }
+  for (const [x, z, k, y] of [[47.4, 64.4, 1, 0], [52.7, 65, .8, 0], [55, 66.9, .7, .9], [49.6, 66.4, .6, .9], [74.2, 67.6, 1.15, 0], [79, 61, .9, 0]]) moonstones(R, x, z, r, k, y);
+  for (const [x, z, high] of [[70.3, 60.3, 2], [72.2, 60.6, 3], [71.2, 62.3, 1], [73.8, 61.9, 2], [69.4, 68.8, 1], [76.6, 60.2, 1], [79, 68.6, 2], [47.2, 60.4, 2], [49.2, 59.9, 1]]) cutStone(R, x, z, r, { high });
+  derrick(fr(77.5, 65.5, "west"), r);
+  // The masons' bench under its awning: a moth half carved out of its block, mallets, a barrel and coiled rope.
+  { const b = fr(69.6, 65.8, "south"); for (const sx of [-1.5, 1.5]) for (const sz of [-.9, .9]) b.block(sx, 0, sz, .14, 2.5 + (sz < 0 ? .4 : 0), .14, C.timber); for (let i = 0; i < 8; i++) b.slab?.(-1.55 + i * .443, 2.76, 0, .44, .05, 2.3, i % 2 ? C.cream : 0x6a4a7a, { pitch: .21, whole: true });
+    b.block(0, 0, 0, 2.2, .72, .9, C.wood); b.block(0, .72, 0, 2.4, .1, 1.06, C.woodLight); b.block(-.5, .82, 0, .74, .5, .6, QUARRY[2]); b.slab?.(-.72, 1.46, 0, .46, .1, .34, QUARRY[2], { roll: -.4, whole: true }); b.slab?.(-.28, 1.46, 0, .46, .1, .34, QUARRY[0], { roll: .4, whole: true }); b.block(-.5, 1.3, 0, .16, .34, .16, QUARRY[0]);
+    b.block(.42, .82, .2, .1, .1, .5, C.woodLight); b.block(.42, .82, -.1, .3, .2, .2, 0x5a4636); b.block(.86, .82, .1, .05, .05, .42, C.iron); lantern(b, .95, .82, -.3, .6); b.block(1.9, 0, .4, .62, .82, .62, C.wood); b.block(1.9, .2, .4, .68, .07, .68, C.iron); b.block(1.9, .6, .4, .68, .07, .68, C.iron); b.block(1.9, .8, .4, .5, .04, .5, 0x3c5a74); for (let k = 0; k < 3; k++) b.block(-1.8, k * .12, .6, .62 - k * .06, .12, .62 - k * .06, 0x9a835c); }
   for (let x = 47; x < 70; x += .6) { R.block(x, .02, 62.6, .5, .04, .1, C.iron); R.block(x, .02, 63.6, .5, .04, .1, C.iron); R.block(x, 0, 63.1, .16, .06, 1.3, C.timber); }
-  { const cart = fr(56, 63.1, "east"); cart.block(0, .4, 0, 1, .6, 1.6, 0x5a4a3a); cart.block(0, 1, 0, .9, .3, 1.4, 0xd8d0c0); for (const s of [-1, 1]) for (const t of [-.5, .5]) cart.block(s * .55, .1, t, .1, .4, .4, C.iron); }
+  // Its ore cart: planks in an iron frame on round wheels, stone and a moonstone in the load.
+  { const c = fr(56, 63.1, "east"); c.block(0, .36, 0, .96, .12, 1.7, C.iron); for (const s of [-1, 1]) { for (let k = 0; k < 3; k++) c.slab?.(s * (.5 + k * .035), .62 + k * .24, 0, .07, .23, 1.66 + k * .06, vary(0x6a4a34, .08, r), { roll: s * -.14, whole: true }); c.block(0, .48, s * .84, .98, .72, .08, vary(0x6a4a34, .08, r)); for (const t of [-.5, .5]) { for (const a of [0, .785]) c.slab?.(s * .6, .28, t, .09, .46, .46, C.iron, { pitch: a, whole: true }); c.block(s * .62, .2, t, .12, .16, .16, C.brass); } for (const y of [.5, 1.12]) c.block(0, y, s * .9, 1.12, .07, .06, C.iron); }
+    for (const [x, z, k] of [[-.2, -.4, .5], [.2, .1, .44], [-.12, .5, .4], [.22, -.5, .34]]) c.block(x, .84, z, k, k * .9, k, vary(pick(QUARRY, r), .05, r)); moonstones(c, .02, .2, r, .5, 1.16); }
   for (let i = 0; i < 4; i++) { const t = fr(61.6 + (i % 2) * 1.8, 46.6 + (i >> 1) * 5.6); t.block(0, 0, 0, .9, .7, .9, C.wood); t.block(0, .7, 0, 1.1, .08, 1.1, C.cream); lantern(t, 0, .78, 0, .55); }
   for (const [x, z] of [[61.4, 44.6], [61.4, 52], [54.6, 51], [54.6, 57.4], [61.4, 59.6], [54.6, 64]]) jackOLantern(fr(x, z, x > 58 ? "west" : "east"), 0, 0, .5, r, (z * 7) | 0);
-  { const sp = fr(64, 66.5); // The Lantern Spire.
-    for (let k = 0; k < 16; k++) { const w = 4.2 - k * .1; sp.block(0, k * 1.1, 0, w, 1.1, w, vary(pick([0xd8d0c0, 0xcbc2b2, 0xe2dacb], r), .04, r)); if (k % 3 === 1) for (const [dx, dz] of [[0, w / 2], [0, -w / 2], [w / 2, 0], [-w / 2, 0]]) sp.block(dx, k * 1.1 + .15, dz, dx ? .06 : .6, .8, dz ? .06 : .6, C.window, true); }
-    for (const [dx, dz] of [[2.2, 2.2], [-2.2, 2.2], [2.2, -2.2], [-2.2, -2.2]]) for (let k = 0; k < 6; k++) sp.block(dx * (1 - k * .06), k * 1.6, dz * (1 - k * .06), .7, 1.6, .7, vary(pick([0xd8d0c0, 0xcbc2b2], r), .04, r));
-    sp.block(0, 17.6, 0, 3.6, .3, 3.6, C.stone[3]); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; sp.block(Math.cos(a) * 1.7, 17.9, Math.sin(a) * 1.7, .1, .6, .1, C.iron); }
-    sp.block(0, 17.9, 0, 2.2, 2.4, 2.2, 0xffc060, true); for (const [dx, dz] of [[1.1, 1.1], [-1.1, 1.1], [1.1, -1.1], [-1.1, -1.1]]) sp.block(dx, 17.9, dz, .2, 2.4, .2, C.iron);
-    for (let k = 0; k < 5; k++) sp.block(0, 20.3 + k * .4, 0, 2.8 - k * .55, .4, 2.8 - k * .55, vary(pick(C.slatePlum, r), .04, r));
-    sp.block(0, 22.3, 0, .14, 1.2, .14, C.brass); for (const s of [-1, 1]) sp.block(s * .4, 23.1, 0, .6, .5, .08, C.brass); }
+  lanternSpire(fr(64, 66.5), r);
   for (let i = 0; i < 30; i++) { const x = 45 + r() * 36, z = 44 + r() * 26; if (road(x, z, .8) || (x > 44 && x < 53 && z > 49 && z < 59) || (x > 60 && x < 76 && z > 44 && z < 56) || Math.hypot(x - 64, z - 66.5) < 3.5) continue; bush(R, x, z, .8, r, C.green); }
 
   }
@@ -838,7 +741,7 @@ export function buildBeyond({ closedGates = true } = {}) {
   const { R: Rl, fr, dx, dz } = district("marsh");
   // ---- Mirror Marsh (low, behind it all): islands of reeds and dead trees, glowing wisps,
   // stilt huts, boardwalks, a ruined arch, and the observatory's tower on its own island.
-  for (const I of MARSH_ISLANDS) { const R = base; if (Math.hypot(I.x - 85, I.z - 88.5) < 2) continue; for (let i = 0; i < I.rx * I.rz * 1.4; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()), x = I.x + Math.cos(a) * I.rx * d * .9, z = I.z + Math.sin(a) * I.rz * d * .9, k = r(); k < .12 ? deadTree(R, x, z, .9 + r() * .7, r) : k < .2 ? spookyTree(R, x, z, .8 + r() * .5, r) : k < .65 ? R.block(x, 0, z, .1, .9 + r() * .9, .1, vary(0x6a8a4a, .1, r)) : k < .8 ? bush(R, x, z, .8, r, [0x3f5a4a, 0x4a6a52]) : glowShroom(R, x, z, r, 0x7fe8d0); } }
+  for (const I of MARSH_ISLANDS) { const R = base; if (Math.hypot(I.x - 85, I.z - 88.5) < 2) continue; for (let i = 0; i < I.rx * I.rz * 1.4; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()), x = I.x + Math.cos(a) * I.rx * d * .9, z = I.z + Math.sin(a) * I.rz * d * .9, k = r(); k < .12 ? deadTree(R, x, z, .9 + r() * .7, r) : k < .2 ? spookyTree(R, x, z, .8 + r() * .5, r) : k < .65 ? reeds(R, x, z, r, 1.1) : k < .8 ? bush(R, x, z, .8, r, [0x3f5a4a, 0x4a6a52]) : glowShroom(R, x, z, r, 0x7fe8d0); } }
   for (let i = 0; i < 90; i++) { const x = 40 + r() * 80, z = 77 + r() * 20; Rl.block(x, .4 + r() * 2.2, z, .16, .16, .16, 0x9ff8e8, true); }
   for (let i = 0; i < 60; i++) { const x = 40 + r() * 80 + dx, z = 77 + r() * 20 + dz; if (!isWater(x, z)) continue; v.block(x, -1.02, -z, .5, .03, .5, 0x3f7a4a); if (i % 4 === 0) v.block(x + .1, -.98, -z, .16, .1, .16, 0xf0d0f0); }
   stiltHut(fr(52, 86, "south"), r); stiltHut(fr(100, 86, "south"), r); stiltHut(fr(112, 92, "west"), r);
@@ -901,18 +804,7 @@ export function buildHorizon() {
     if (x > sx(-2, 0) && x < sx(122, 0) && z > -32 && z < 1) continue;
     const k = r(); k < .55 ? pine(R, x, z, 1.1 + r() * 1.3, r) : k < .8 ? canopyTree(R, x, z, 1 + r() * .6, r, pick([C.crimson, C.golden, C.violet], r), { cell: .8, litter: false }) : spookyTree(R, x, z, 1.2 + r() * .8, r);
   }
-  // Mountains to the north and the sides, dark in the night, their snow catching the moon.
-  for (let i = 0; i < 30; i++) {
-    const x = -94 + i * 10.6 + r() * 6, z = REALM.z1 + 24 + r() * 30, h = 16 + r() * 30, w = 16 + r() * 18, steps = 14;
-    let ox = 0, oz = 0;
-    for (let k = 0; k < steps; k++) {
-      const t = k / steps, ww = w * (1 - t) ** 1.15, snow = t > .72 && h > 26;
-      ox += (r() - .5) * ww * .12; oz += (r() - .5) * ww * .08;
-      R.block(x + ox, t * h, z + oz, ww, h / steps + .1, ww * (.55 + r() * .15), vary(snow ? 0x9aa4d0 : shade(0x24243e, .85 + t * .5), .06, r));
-      if (r() < .5 && ww > 3) R.block(x + ox + (r() - .5) * ww * .6, t * h, z + oz - ww * .2, ww * .35, h / steps * 1.6, ww * .3, vary(shade(0x24243e, .8 + t * .5), .06, r));
-    }
-  }
-  group.add(native(v.build({ shadows: false })));
+  group.add(native(v.build({ shadows: false })), native(buildMountains()));
   // The sky: a dome shaded from near-black overhead to plum at the horizon, with stars in it.
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
@@ -951,18 +843,6 @@ export function buildHorizon() {
   halo.scale.set(VILLAGE_SKY_HIGHLIGHTS.haloSize, VILLAGE_SKY_HIGHLIGHTS.haloSize, 1); halo.position.copy(moon.position).addScaledVector(dir, -2); group.add(halo);
   return group;
 }
-// Low mist drifting over the ravine, the marsh, the Copse and the Green's edges (the view drifts it).
-export function buildMist() {
-  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d"), grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
-  grad.addColorStop(0, "rgba(220,210,255,.55)"); grad.addColorStop(.6, "rgba(190,180,240,.18)"); grad.addColorStop(1, "rgba(160,150,220,0)"); g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c), material = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: .5, color: 0xb8b0e0 });
-  const group = new THREE.Group(), r = seeded(557);
-  const spots = [[48, 38, 14], [62, 38, 12], [76, 38, 12], [56, 84, 18], [80, 88, 18], [104, 84, 16], [12, 50, 14], [16, 74, 16], [30, 88, 14], [6, 18, 12], [110, 20, 14], [92, 6, 10], [40, 2, 12], [100, 60, 16]];
-  // Drawn where the spots now stand (the view drifts each from its own spot, so it cannot be moved after).
-  for (const [ox, oz, size] of spots) { const [x, z] = spread(ox, oz), m = new THREE.Mesh(new THREE.PlaneGeometry(size, size * .7), material); m.rotation.x = -Math.PI / 2; m.position.set(x, .35 + r() * .5, -z); m.userData = { x, z, phase: r() * 6 }; m.renderOrder = 3; group.add(m); }
-  return native(group);
-}
-
 // ---- Spreading what was drawn on the old grid ------------------------------------------------------------------
 // Every voxel of a group built on the old grid moves with the piece it belongs to (rules/village-spread.js): a small
 // box whole, a long one (a road's edge, a rail) stretched across the gap. Plain meshes (water, the fairy-light
@@ -973,7 +853,11 @@ export function spreadVillage(root) {
   const m = new THREE.Matrix4(), pos = new THREE.Vector3(), quat = new THREE.Quaternion(), scale = new THREE.Vector3();
   const walk = (o) => {
     if (o.userData?.spread) return;
-    if (o.isInstancedMesh && unitBox(o)) {
+    if (o.userData?.slabs) {
+      // Slates and boards lean, so none is stretched: each goes with the piece it lies over.
+      const a = o.instanceMatrix.array; for (let i = 0; i < a.length; i += 16) { const x = a[i + 12], z = -a[i + 14], [dx, dz] = PIECES[pieceOfBox(x, a[i + 13] - H(x, z), z, .5, .5)]; a[i + 12] += dx; a[i + 14] -= dz; }
+      o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); o.computeBoundingBox?.();
+    } else if (o.isInstancedMesh && unitBox(o)) {
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, m); m.decompose(pos, quat, scale);
         const w = Math.abs(scale.x), h = Math.abs(scale.y), d = Math.abs(scale.z), x = pos.x, z = -pos.z, y = pos.y - h / 2 - H(x, z);
@@ -989,10 +873,11 @@ export function spreadVillage(root) {
       if (still) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const [nx, nz] = spread(a.getX(i), -a.getZ(i)); a.setX(i, nx); a.setZ(i, -nz); } a.needsUpdate = true; o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); }
       else { const [nx, nz] = spread(at.x, -at.z); at.x = nx; at.z = -nz; }
     }
+    for (const plant of o.userData?.plants ?? []) { const x = plant.x, z = -plant.z, [dx, dz] = PIECES[pieceOfBox(x, (plant.y ?? 0) - H(x, z), z, .5, .5)]; plant.x += dx; plant.z -= dz; }
     const marks = o.userData?.marks; if (marks && !marks.spread) { for (const list of Object.values(marks)) for (const p of list) { const [nx, nz] = spread(p[0], -p[2]); p[0] = nx; p[2] = -nz; } Object.defineProperty(marks, "spread", { value: true }); }
     for (const c of o.children) walk(c);
   };
   walk(root); root.userData.spread = "done"; return root;
 }
 // A whole object drawn on the old grid (the stall, the bench) moved with the piece its spot belongs to.
-export function spreadWhole(group, x, z) { const [dx, dz] = PIECES[pieceAt(x, z)]; group.position.x += dx; group.position.z -= dz; group.userData.spread = "done"; return group; }
+export function spreadWhole(group, x, z) { const [dx, dz] = PIECES[pieceAt(x, z)]; for (const plant of group.userData.plants ?? []) { plant.x += dx; plant.z -= dz; } group.position.x += dx; group.position.z -= dz; group.userData.spread = "done"; return group; }

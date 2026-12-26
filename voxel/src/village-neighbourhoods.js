@@ -1,7 +1,7 @@
 // Small, inhabited places link the Green's homes to Moonclock Square. They are
 // drawn on the spread design grid, so the view only applies PLAN_SCALE once.
-import { Voxels, seeded, vary } from "./voxels.js";
-import { C, shade, frame, flower, hedge, lantern, parkBench, pumpkin, mothRelief } from "./village-models.js";
+import { GardenVoxels, seeded, vary } from "./voxels.js";
+import { C, shade, frame, northward, raised as lift, flower, bush, hedge, fern, vegetable, fruitTree as grownFruitTree, lantern, parkBench, pumpkin, mothRelief } from "./village-models.js";
 import { groundHeight } from "./village-terrain.js";
 
 const pick = (a, r) => a[(r() * a.length) | 0];
@@ -9,8 +9,7 @@ const MOON = [0xe9dfdb, 0xc3b5d7, 0xa28ac2, 0xf2e6b8];
 const HERBS = [0x6f9360, 0x7d9b65, 0x567d56, 0x94a777];
 const PATH = [0x9b8a6b, 0xa49372, 0x93846b, 0xaf9e7e];
 const seedFor = (id) => [...String(id)].reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 1641);
-const lift = (f, y) => ({ block(x, by, z, w, h, d, c, g) { f.block(x, by + y, z, w, h, d, c, g); return this; } });
-const ground = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + groundHeight(x, z), -z, w, h, d, c, g); return this; } });
+const ground = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + groundHeight(x, z), -z, w, h, d, c, g); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y + groundHeight(x, z), -z, w, h, d, c, northward(o)); return this; }, grow: v.grow && function (k, x, z, o = {}) { v.grow(k, x, -z, { ...o, y: (o.y ?? 0) + groundHeight(x, z) }); return this; } });
 
 // Gravel tiles follow the ground, with one tile per cell even where paths meet.
 // Their fine gaps keep all differently coloured top faces clear of each other.
@@ -72,6 +71,18 @@ function plantedBed(f, x, z, w, d, r, moon, produce) {
     for (let i = 0; i < nx; i++) f.block(x - w / 2 + (i + .5) * w / nx, 0, z + side * d / 2, w / nx - .035, .22, .23, vary(pick(C.stone, r), .07, r));
     for (let i = 0; i < nz; i++) f.block(x + side * w / 2, 0, z - d / 2 + (i + .5) * d / nz, .23, .22, d / nz - .035, vary(pick(C.stone, r), .07, r));
   }
+  // Grown beds: drifts of moonflowers with ferns at their feet, or kitchen rows, a kind to a row.
+  if (f.grow && produce !== "pumpkins") {
+    const bed = lift(f, .15), along = w >= d, long = (along ? w : d) - .5, wide = (along ? d : w) - .5;
+    if (moon) {
+      const drift = MOON.map(() => [(r() - .5) * (w - 1), (r() - .5) * (d - 1)]);
+      for (let i = 0, n = Math.min(64, Math.round(w * d * 5)); i < n; i++) { const px = (r() - .5) * (w - .55), pz = (r() - .5) * (d - .55), near = drift.map(([a, b]) => Math.hypot(px - a, pz - b)), k = near.indexOf(Math.min(...near)); flower(bed, x + px, z + pz, MOON[k], r, 1.05 + r() * .35); }
+      for (let i = 0; i < 5; i++) fern(bed, x + (r() - .5) * (w - .7), z + (r() - .5) * (d - .7), r);
+    } else {
+      const rows = Math.max(1, Math.floor(wide / .56)); for (let j = 0; j < rows; j++) for (let i = 0, n = Math.max(1, Math.floor(long / .5)); i < n; i++) { const s = ((i + .5) / n - .5) * long + (r() - .5) * .08, t = ((j + .5) / rows - .5) * wide + (r() - .5) * .08; j % 3 === 2 ? flower(bed, x + (along ? s : t), z + (along ? t : s), pick([0xf5d04a, 0xf08a3a], r), r, .95) : vegetable(bed, x + (along ? s : t), z + (along ? t : s), r, j % 3 ? "tops" : "cabbage"); }
+    }
+    f.block(x - w * .28, .15, z - d * .28, .035, .42, .035, C.woodLight); f.block(x - w * .28, .5, z - d * .28, .25, .13, .04, C.cream); return;
+  }
   // A broad carpet of leaves makes the beds read as planted from the map as
   // well as from the path; the individual stems still rise out of the carpet.
   if (produce !== "pumpkins") {
@@ -111,6 +122,7 @@ function garden(f, p, r) {
 // Compact fruit trees keep their branches legible and their crowns below the
 // landmark roofs. Layered lobes leave air between neighbouring trees.
 function fruitTree(f, x, z, r, k = 1, viewBlocker = writer => writer) {
+  if (f.grow) { grownFruitTree(f, x, z, r, k); for (let i = 0; i < 5; i++) { const a = r() * 6.28, d = .8 + r() * 1.5; f.block(x + Math.cos(a) * d * k, .02, z + Math.sin(a) * d * k, .13, .12, .13, pick(C.crimson, r)); } return; }
   const wood = 0x63452e, palette = r() < .55 ? C.golden : C.leaves, h = 2.4 * k, crown = 1.6;
   f.block(x, 0, z, .36 * k, h, .36 * k, wood);
   for (const s of [-1, 1]) {
@@ -275,6 +287,16 @@ function reading(f, p, r) {
 // give the lawn a tended edge without replacing its walkable open ground.
 function meadow(f, p, r) {
   const w = p.w ?? (p.r ?? 3) * 2, d = p.d ?? (p.r ?? 3) * 2, count = p.count ?? Math.min(70, Math.round(w * d * .6));
+  // Grown: tussocks of blooming bush and fern, with flowers thick about them and thinning outwards.
+  if (f.grow) {
+    const clumps = Math.min(9, Math.max(3, Math.round(w * d / (p.soil ? 16 : 34)))), hearts = [], colours = [C.violet[1], C.cream, C.golden[1], 0xb7a8cb, 0xd0c2ca];
+    for (let i = 0; i < clumps; i++) { const a = r() * 6.28, q = Math.sqrt(r()), x = Math.cos(a) * q * w * .36, z = Math.sin(a) * q * d * .36; hearts.push([x, z, pick(colours, r)]); if (i % 2) bush(f, x, z, .75 + r() * .25, r, C.green); fern(f, x + .6, z + .35, r); fern(f, x - .5, z - .5, r); }
+    for (let i = 0; i < count * 1.3; i++) {
+      const [hx, hz, c] = hearts[i % clumps], a = r() * 6.28, q = r() * r() * 2.6 + .35, x = hx + Math.cos(a) * q, z = hz + Math.sin(a) * q; if (Math.hypot(x / (w * .5), z / (d * .5)) > .94) continue;
+      flower(f, x, z, r() < .7 ? c : pick(colours, r), r, .85 + r() * .4);
+    }
+    return;
+  }
   if (p.soil) {
     // Five touching strips soften the island's outline without overlapping
     // differently shaded faces. All earth stays below the walking path tiles.
@@ -311,7 +333,7 @@ const BUILDERS = { garden, orchard, pergola, workyard, reading, meadow, path() {
 // The view supplies only clusters clear of saved player decorations. Combining
 // them here bounds the entire neighbourhood layer to three instanced draws.
 export function buildVillageNeighbourhoods(selectedClusters = []) {
-  const clusters = Array.isArray(selectedClusters) ? selectedClusters : selectedClusters.clusters ?? [], v = new Voxels(), featureBoxes = {}, paths = [], pathTiles = new Set(), viewBlockers = [];
+  const clusters = Array.isArray(selectedClusters) ? selectedClusters : selectedClusters.clusters ?? [], v = new GardenVoxels(), featureBoxes = {}, paths = [], pathTiles = new Set(), viewBlockers = [];
   let blockerID = 0;
   // A box keeps its view-only ID through Voxels' solid/detail batching. Bounds
   // come from the actual written boxes, including terrain lift and orientation.
@@ -327,7 +349,7 @@ export function buildVillageNeighbourhoods(selectedClusters = []) {
       }
     }
     return this;
-  } };
+  }, slab(...args) { v.slab(...args); return this; }, grow(...args) { v.grow(...args); return this; } };
   const G = ground(writer), viewBlocker = (f, kind) => {
     const id = viewBlockers.length + 1;
     viewBlockers.push({ id, kind, bounds: { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] } });

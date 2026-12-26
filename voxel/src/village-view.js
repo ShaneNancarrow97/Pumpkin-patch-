@@ -5,9 +5,10 @@
 import * as THREE from "three";
 import { createFollowCameraRig, followCameraPose } from "./follow-camera.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { buildGround, buildPaving, buildWater, buildGreen, buildBeyond, buildHorizon, buildMist, buildStall, buildBench, buildHomes, buildTerrainWorks, buildWoods, spreadVillage, spreadWhole, grassAt, tickVillageVisibility, resetVillageVisibility, LAMPS, SKY } from "./village-world.js";
+import { buildGround, buildPaving, buildWater, buildGreen, buildBeyond, buildHorizon, buildStall, buildBench, buildHomes, buildTerrainWorks, buildWoods, spreadVillage, spreadWhole, grassAt, tickVillageVisibility, resetVillageVisibility, LAMPS, SKY } from "./village-world.js";
 import { createGrass, VILLAGE_GRASS_QUALITY } from "./village-grass.js";
 import { createVillageDistanceSettings } from "./village-graphics-distance.js";
+import { createVillageMist } from "./village-mist.js";
 import { groundHeight as terrainHeight, GROUND_REALM as REALM } from "./village-terrain.js";
 import { createBats } from "./village-bats.js";
 import { buildVillageDecor, letterPage, frame, velvetBatHall, VELVET_HALL, elowenLibrary, ELOWEN_HALL, rowanWorkshop, ROWAN_HALL } from "./village-models.js";
@@ -21,6 +22,9 @@ export { TOUR } from "./content/village-tour.js";
 import { createVillageLife } from "./village-life.js";
 import { createHallLife } from "./village-hall-life.js";
 import { finishVoxels, setLampNear } from "./voxel-finish.js";
+import { villageGround } from "./village-ground-shader.js";
+import { createVillageLamplight, dressVillageLamps } from "./village-lamplight.js";
+import { LAMP_LOOK, lampLight } from "./village-lamp-shader.js";
 import { installVoxelAmbientOcclusion } from "./rendering/voxel-ao-material.js";
 import { installVillagePbr } from "./rendering/voxel-pbr-atlas.js";
 import { spread, gather } from "./rules/village-spread.js";
@@ -34,6 +38,7 @@ import { villageNeighbourhoodClusters } from "./content/village-neighbourhoods.j
 import { TOWN_LAMPS } from "./content/village-town-square.js";
 import { VILLAGE_GRADE } from "./picture-grade.js";
 import { createLampGlow } from "./village-glow.js";
+import { createVillageFoliage } from "./village-foliage.js";
 import { createVillageLightSelection } from "./village-light-selection.js";
 import { createVillageAtmosphere } from "./village-atmosphere.js";
 import { dressVillageDuskSky } from "./village-dusk-sky.js";
@@ -65,6 +70,8 @@ const BLIGHT_NODES = NODES.filter(n => n.kind === "blight");
 // How high the ground is at a world point (the terrain is drawn on the design grid).
 export const groundAt = (x, z) => terrainHeight(x / K, z / K) * K;
 const TOUR_SECONDS = 4.6;
+// How far off each plant keeps its finer copy, by the settings' choice for grass and plants.
+const FOLIAGE_DETAIL = Object.freeze({ off: .45, low: .55, balanced: .78, high: 1 });
 // Buildings you can go inside: their hall, its plan (size, spawn, host's post, where a walker can't go), the host
 // who keeps it, and the front door on the design grid.
 // A door's facing is the way out of it; DOOR_NORMAL says which way that is on the grid (x east, z north).
@@ -102,6 +109,9 @@ export function createVillageView(canvas, state, hooks = {}) {
   // A fixed pool of warm lights, moved each frame to the lamps nearest what you're looking at (never added or removed).
   // Out of doors a wall takes a lamp's light as if it stood `near` units off, so a lamp by a door warms it instead of bleaching it.
   const LAMP = { power: 48, reach: 17, decay: 1.5, near: 4 };
+  // The village's lamplight is painted (village-lamplight.js), every lamp of it at once; out of doors only the nearest
+  // two keep a real light, a weak one, for the gleam it puts on whatever moves past.
+  const SURFACE_LIGHTS = 2, SURFACE_POWER = .22;
   // Halls and caves take a lamp's light at its true distance: their lamps hang clear of the walls.
   const HALL_LAMP = { ...LAMP, near: 0 };
   const lampAs = (spec, scale = 1) => { setLampNear(spec.near); pool.forEach((l) => { l.userData.base = spec.power * scale; l.distance = spec.reach; l.decay = spec.decay; }); };
@@ -119,7 +129,7 @@ export function createVillageView(canvas, state, hooks = {}) {
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   const patches = [];
   const distanceSettings = createVillageDistanceSettings({ scene, camera, patches });
-  let grassQuality = "high", atmosphereMode = "full";
+  let grassQuality = "high", atmosphereMode = "full", moonShadows = true;
   // The lamps where they now stand, and the parts rebuilt as the village changes, moved into place as they are made.
   const LAMPS_AT = [...LAMPS.map((l) => { const [x, z] = spread(l.x, l.z); return { ...l, x, z }; }), ...TOWN_LAMPS];
   let surfaceLamps = LAMPS_AT;
@@ -129,6 +139,14 @@ export function createVillageView(canvas, state, hooks = {}) {
   function spreadPart(name, g) { if (name === "stall") spreadWhole(g, ...oldSpot(FIXTURES.stall)); else if (name === "bench") spreadWhole(g, ...oldSpot(FIXTURES.bench)); else spreadVillage(g); }
   let active = false, built = false, firstView = true, keys = {}, parts = {}, tour = null, time = 0, horizon = null, sky = null, duskSky = null, lightAir = null, mist = null, bats = null, life = null, grass = null, lampGlow = null, town = null;
   let pbr = null;
+  // Every tree, hedge and flower, whichever part of the village it was planted by.
+  const foliage = createVillageFoliage({ scale: K }); root.add(foliage.group);
+  const plant = (name, g) => foliage.plant(name, g.userData.plants);
+  // Every lamp, window and carved pumpkin, painted onto the ground and whatever stands on it.
+  const lamplight = createVillageLamplight({ bounds: { x0: REALM.x0 * K, x1: REALM.x1 * K, z0: -REALM.z1 * K, z1: -REALM.z0 * K }, groundAt: (x, z) => groundAt(x, -z), scale: K }), litAs = new Map();
+  let dressAt = 0;
+  // An owner's boxes, lamps and plants, gathered again only when `key` says something about it changed.
+  function light(name, g, key = "built") { if (litAs.get(name) === key) return; if (g) litAs.set(name, key); else if (!litAs.delete(name)) return; lamplight.set(name, g); }
   const aoScopes = new Map();
   function finishSurface(scope, name) {
     finishVoxels(scope);
@@ -181,22 +199,24 @@ export function createVillageView(canvas, state, hooks = {}) {
     for (const g of [water, works, green, beyond]) spreadVillage(g);
     // The chimneys the village noted as it was built smoke where they now stand.
     const smoke = [green, beyond].flatMap((g) => g.userData.marks?.smoke ?? []).map(([x, y, z]) => ({ x, y, z: -z }));
-    mist = buildMist(); bats = createBats(); life = createVillageLife({ chimneyTops: smoke }); grass = createGrass({ x0: REALM.x0, z0: REALM.z0, x1: REALM.x1, z1: REALM.z1, density: 3, grow: grassAt, height: terrainHeight, scale: K });
+    mist = createVillageMist(); bats = createBats(); life = createVillageLife({ chimneyTops: smoke }); grass = createGrass({ x0: REALM.x0, z0: REALM.z0, x1: REALM.x1, z1: REALM.z1, density: 3, grow: grassAt, height: terrainHeight, scale: K });
     grass.setQuality(grassQuality);
     // The town square in the ground the spread opened north of the Green, drawn there whole.
     town = buildTownSquare({ waterClock });
-    root.add(earth, paving, water, works, green, beyond, woods, horizon, mist, bats.group, life.group, grass.group, town);
+    root.add(earth, paving, water, works, green, beyond, woods, horizon, mist.group, bats.group, life.group, grass.group, town);
+    for (const [name, g] of Object.entries({ works, green, beyond, woods, horizon: horizon.children[0], town })) plant(name, g);
     surfaceContactGround.replace("acre", scene.getObjectByName("The Crooked Acre"));
     surfaceContactGround.replace("terrain-works", works);
     atmosphere = createVillageAtmosphere(); root.add(atmosphere.group);
     lightAir = createVillageLightAir({ lamps: LAMPS_AT.map(l => ({ x: l.x * K, y: (l.y - .2) * K, z: -l.z * K })) }); scene.add(lightAir.group);
     // Every built voxel gets the village's finish: finer blocks, joints and weathering shaded onto its faces.
     finishVoxels(scene);
+    for (const [name, g] of Object.entries({ works, green, beyond, town, woods })) light(name, g);
     pbr = installVillagePbr(scene);
     for (const [name, scope] of Object.entries({ green, works, beyond, town })) finishSurface(scope, name);
     // A halo round every lamp's head and a pool of light under the far ones.
     lampGlow = createLampGlow(LAMPS_AT.map((l) => ({ head: W(l.x * K, l.z * K, (l.y - .2) * K), ground: W(l.x * K, l.z * K, groundAt(l.x * K, l.z * K)) }))); scene.add(lampGlow.group);
-    Object.entries({ ground: earth, paving, water, works, green, beyond, woods, horizon, mist, bats: bats.group, life: life.group, grass: grass.group }).forEach(([n, g]) => { g.name = n; });
+    Object.entries({ ground: earth, paving, water, works, green, beyond, woods, horizon, mist: mist.group, bats: bats.group, life: life.group, grass: grass.group }).forEach(([n, g]) => { g.name = n; });
     // Every patch of the built village, with where it is, so those beyond the haze can be skipped.
     root.updateMatrixWorld(true);
     for (const g of [works, green, beyond, woods, horizon, town]) for (const chunk of g.children) { if (!chunk.isGroup) continue; const box = new THREE.Box3().setFromObject(chunk); if (box.isEmpty()) continue; const sphere = box.getBoundingSphere(new THREE.Sphere()); patches.push({ chunk, sphere }); }
@@ -220,15 +240,16 @@ export function createVillageView(canvas, state, hooks = {}) {
     // leave no invisible light source beside the player's own furniture.
     surfaceLamps = [...LAMPS_AT, ...clusters.flatMap(c => (c.lanterns ?? []).map(l => ({ x: l.x, z: l.z, y: 2.25 })))];
     surfaceLampPositions = lampPositions(surfaceLamps);
+    lamplight.setNamed(surfaceLampPositions.map(({ x, y, z }) => ({ x, y, z })));
     if (neighbourhoods) { root.remove(neighbourhoods); neighbourhoods.userData.dispose?.(); }
-    neighbourhoods = buildVillageNeighbourhoods(clusters); finishVoxels(neighbourhoods); installVillageNeighbourhoodVisibility(neighbourhoods); root.add(neighbourhoods);
-    finishSurface(neighbourhoods, "neighbourhoods");
+    neighbourhoods = buildVillageNeighbourhoods(clusters); plant("neighbourhoods", neighbourhoods); finishVoxels(neighbourhoods); installVillageNeighbourhoodVisibility(neighbourhoods); root.add(neighbourhoods);
+    finishSurface(neighbourhoods, "neighbourhoods"); light("neighbourhoods", neighbourhoods, key);
     surfaceContactGround.replace("neighbourhoods", neighbourhoods);
   }
   function part(name, key, make) {
     if (keys[name] === key) return; keys[name] = key;
     if (parts[name]) { root.remove(parts[name]); dispose(parts[name]); }
-    parts[name] = make(); spreadPart(name, parts[name]); root.add(parts[name]); finishSurface(parts[name], name);
+    parts[name] = make(); spreadPart(name, parts[name]); plant(name, parts[name]); root.add(parts[name]); finishSurface(parts[name], name); light(name, parts[name], key);
   }
   function sync() {
     buildOnce();
@@ -245,7 +266,7 @@ export function createVillageView(canvas, state, hooks = {}) {
     blight.sync(blightRows);
     // Decor pieces: one group each, as they move.
     const live = new Set(v.decor.placed.map((p) => p.instance));
-    for (const [id, item] of decor) if (!live.has(id)) { scene.remove(item.group, item.hit); dispose(item.group); pickables.splice(pickables.indexOf(item.hit), 1); decor.delete(id); }
+    for (const [id, item] of decor) if (!live.has(id)) { scene.remove(item.group, item.hit); dispose(item.group); pickables.splice(pickables.indexOf(item.hit), 1); decor.delete(id); light("decor " + id, null); }
     for (const p of v.decor.placed) {
       let item = decor.get(p.instance); const def = VILLAGE_DECOR_BY_ID[p.id];
       if (!item) {
@@ -256,6 +277,8 @@ export function createVillageView(canvas, state, hooks = {}) {
       item.group.position.copy(W(q.x, q.z, .02)); item.group.rotation.y = THREE.MathUtils.degToRad(q.rotation);
       item.hit.position.copy(W(q.x, q.z, def.height / 2)); item.hit.rotation.y = item.group.rotation.y;
     }
+    for (const [id, item] of decor) { const { position: at, rotation: turn } = item.group; light("decor " + id, item.group, `${at.x.toFixed(2)},${at.z.toFixed(2)},${turn.y.toFixed(2)}`); }
+    for (const [name, g, on] of expansionWorld.standing()) light(name, on ? g : null);
     // Pages of Elowen's letter waiting to be found.
     const want = new Set(storyObjectsHere(state, "village").map((o) => o.id));
     for (const [id, item] of pages) if (!want.has(id)) { scene.remove(item.group, item.hit); pickables.splice(pickables.indexOf(item.hit), 1); pages.delete(id); }
@@ -519,12 +542,12 @@ export function createVillageView(canvas, state, hooks = {}) {
     scene.userData.villageShadowContext = expanded ?? inside?.id ?? "surface";
     scene.userData.villageShadowContinuous = !!tour;
     const near = lampSelection.select(expanded ? expansionWorld.lamps : inside ? inside.lamps : surfaceLampPositions, t, !enclosed);
-    const power = expanded ? 64 : LAMP.power * (inside?.plan.hall.light ?? 1);
+    const power = expanded ? 64 : enclosed ? LAMP.power * (inside?.plan.hall.light ?? 1) : LAMP.power * SURFACE_POWER;
     pool.forEach((lamp, i) => {
       const point = near[enclosed ? i % near.length : i];
       // Empty rooms keep the same shader light count; their pooled lights are
       // dark until there is a real lamp to place them at.
-      lamp.visible = true; lamp.userData.base = point ? power : 0;
+      lamp.visible = enclosed || i < SURFACE_LIGHTS; lamp.userData.base = point ? power : 0;
       if (point) lamp.position.copy(point); else lamp.intensity = 0;
       if (expanded) lamp.color.set(i % 2 ? 0x8ebacc : 0xe7b77f);
     });
@@ -532,6 +555,8 @@ export function createVillageView(canvas, state, hooks = {}) {
     // Walking, the moon's shadows only matter round the walker: a tighter box draws fewer casters, and sharper.
     const reachShadow = following ? 28 : 44, sc = sun.shadow.camera;
     if (sc.right !== reachShadow) { Object.assign(sc, { left: -reachShadow, right: reachShadow, top: reachShadow, bottom: -reachShadow }); sc.updateProjectionMatrix(); }
+    // Past the drawn shadows' edge the painted ones take over, and where none are drawn they do all of it.
+    if (moonShadows) lampLight.lampMoon.value.set(t.x, t.z, reachShadow * .72, reachShadow * .98); else lampLight.lampMoon.value.set(t.x, t.z, -2, -1);
     // The moonlight's shadows are redrawn every other frame, as on the farm (handover 40).
     if (++shadowTick % 2 === 0 || tour) sun.shadow.needsUpdate = true;
     if (sky) sky.position.copy(camera.position);
@@ -543,7 +568,8 @@ export function createVillageView(canvas, state, hooks = {}) {
   // Surface visibility and moonlight are borrowed only for a single off-screen map photograph.
   function withMapSurface(fn) {
     buildOnce();
-    const visibility = [], opacity = new Map();
+    const visibility = [], opacity = new Map(), moon = lampLight.lampMoon.value.clone();
+    lamplight.finish(); lamplight.show(true); lampLight.lampMoon.value.set(0, 0, -2, -1);
     scene.traverse(o => { visibility.push([o, o.visible]); });
     const background = scene.background, fog = scene.fog, exposure = scene.userData.exposure;
     const lights = [hemi, sun, ...pool].map(l => ({ light: l, intensity: l.intensity, colour: l.color.clone(), ground: l.groundColor?.clone(), position: l.position.clone() }));
@@ -553,7 +579,7 @@ export function createVillageView(canvas, state, hooks = {}) {
       for (const p of patches) p.chunk.visible = true;
       const upper = root.getObjectByName('moth-tree-upper');
       upper?.traverse(o => { o.visible = true; for (const m of [].concat(o.material ?? [])) { if (!opacity.has(m)) opacity.set(m, m.opacity); m.opacity = 1; } });
-      for (const g of [sky, horizon, mist, bats?.group, life?.group, grass?.group, atmosphere?.group, lightAir?.group, contactShadows.group, blight.group, shopMarkers.group, lampGlow?.group, selection, companion?.root, ...handTools.values()]) if (g) g.visible = false;
+      for (const g of [sky, horizon, mist?.group, bats?.group, life?.group, grass?.group, atmosphere?.group, lightAir?.group, contactShadows.group, blight.group, shopMarkers.group, lampGlow?.group, selection, companion?.root, ...handTools.values()]) if (g) g.visible = false;
       for (const person of folk.people.values()) person.root.visible = false;
       for (const entry of insides.values()) { entry.group.visible = false; if (entry.host) entry.host.root.visible = false; }
       for (const d of decor.values()) d.group.visible = true;
@@ -565,9 +591,10 @@ export function createVillageView(canvas, state, hooks = {}) {
       sun.target.position.set((REALM.x0 + REALM.x1) * K / 2, 0, -(REALM.z0 + REALM.z1) * K / 2); sun.position.copy(sun.target.position).addScaledVector(SUN, 100);
       for (const l of pool) { l.intensity = 0; l.visible = true; }
       scene.updateMatrixWorld(true);
-      return districtAtmosphere.withAtlasGrade(() => withVillageNeighbourhoodVisibilityRestored(neighbourhoods, () => expansionWorld.withMapSurface(fn)));
+      return foliage.withEverything(() => districtAtmosphere.withAtlasGrade(() => withVillageNeighbourhoodVisibilityRestored(neighbourhoods, () => expansionWorld.withMapSurface(fn))));
     } finally {
       for (const [o, visible] of visibility) o.visible = visible;
+      lampLight.lampMoon.value.copy(moon); if (!active || inside || expansionWorld.active) lamplight.show(false);
       for (const [m, value] of opacity) m.opacity = value;
       scene.background = background; scene.fog = fog; scene.userData.exposure = exposure;
       for (const s of lights) { s.light.intensity = s.intensity; s.light.color.copy(s.colour); if (s.ground) s.light.groundColor.copy(s.ground); s.light.position.copy(s.position); }
@@ -580,13 +607,14 @@ export function createVillageView(canvas, state, hooks = {}) {
       if (Object.hasOwn(options, "distance")) distanceSettings.setQuality(options.distance);
       if (Object.hasOwn(options, "grass")) {
         grassQuality = Object.hasOwn(VILLAGE_GRASS_QUALITY, options.grass) ? options.grass : "high";
-        grass?.setQuality(grassQuality);
+        grass?.setQuality(grassQuality); foliage.setDetail(FOLIAGE_DETAIL[grassQuality] ?? 1);
       }
       // A new shadow map size takes effect at the next shadow refresh, on either renderer.
       if (Object.hasOwn(options, "shadowMap")) {
         const size = options.shadowMap === 1024 ? 1024 : 2048;
         if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; sun.shadow.needsUpdate = true; }
       }
+      if (Object.hasOwn(options, "shadows")) moonShadows = !!options.shadows;
       if (Object.hasOwn(options, "atmosphere")) atmosphereMode = ["full", "light", "off"].includes(options.atmosphere) ? options.atmosphere : "full";
       return { distance: distanceSettings.status.requested, grass: grassQuality, shadowMap: sun.shadow.mapSize.x, atmosphere: atmosphereMode };
     },
@@ -598,8 +626,8 @@ export function createVillageView(canvas, state, hooks = {}) {
     get expansionStats(){return expansionWorld.stats;},
     setCastStyle, get castStyle() { return folk.style; }, spriteReady, spritesReady: spriteReady, spriteTextures: villageSpriteTextures, tapAt,
     goInside, goOutside, canEnterInside, get inside() { return inside?.id ?? null; }, hallPoint, insidePlan: (id) => INSIDES[id],
-    enter() { active = true; sync(); resize(); if (firstView) { reset(); firstView = false; } controls.enabled = !tour; },
-    leave() { if(expansionWorld.active){expansionWorld.leave();root.visible=true;if(sky)sky.visible=true;sun.intensity = NIGHT.sun;hemi.intensity = NIGHT.hemi;hemi.color.set(NIGHT.sky);hemi.groundColor.set(NIGHT.ground);scene.background.set(SKY.top);scene.fog.color.set(0x1d1430);scene.userData.exposure=1.15;lampAs(LAMP);pool.forEach(l=>{l.visible=true;l.color.set(0xff9a40);});}setExpansionCompanion(null);dialogueFocus.end({ immediate: true }); blight.hide();resources.group.visible=false;shopMarkers.hide(); gatherTool(); active = false; controls.enabled = false; for (const id of pointers.keys()) try { if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id); } catch { /* A finished pointer may already be gone. */ } pointers.clear(); multi = false; pinch = 0; preview(null); following = false; followSubject = null; resetVillageVisibility(villageGreen); tour = null; },
+    enter() { active = true; sync(); lamplight.finish(camera.position, 90); lamplight.show(true); resize(); if (firstView) { reset(); firstView = false; } controls.enabled = !tour; },
+    leave() { lamplight.show(false); if(expansionWorld.active){expansionWorld.leave();root.visible=true;if(sky)sky.visible=true;sun.intensity = NIGHT.sun;hemi.intensity = NIGHT.hemi;hemi.color.set(NIGHT.sky);hemi.groundColor.set(NIGHT.ground);scene.background.set(SKY.top);scene.fog.color.set(0x1d1430);scene.userData.exposure=1.15;lampAs(LAMP);pool.forEach(l=>{l.visible=true;l.color.set(0xff9a40);});}setExpansionCompanion(null);dialogueFocus.end({ immediate: true }); blight.hide();resources.group.visible=false;shopMarkers.hide(); gatherTool(); active = false; controls.enabled = false; for (const id of pointers.keys()) try { if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id); } catch { /* A finished pointer may already be gone. */ } pointers.clear(); multi = false; pinch = 0; preview(null); following = false; followSubject = null; resetVillageVisibility(villageGreen); tour = null; },
     tick(dt = 0) {
       time += dt; if (!active) return;
       controls.enabled = !following && !tour && !dialogueFocus.active && !hooks.blocked?.() && !hooks.gesture?.busy?.();
@@ -614,12 +642,14 @@ export function createVillageView(canvas, state, hooks = {}) {
       const fogScale = surface ? districtAtmosphere.update(atmospherePoint, state.village?.clock ?? 0, { reducedMotion: still }) : 1;
       duskSky?.tick(dt, { paused: !!state.paused || !surface, reducedMotion: still });
       if (surface) { sun.intensity *= VILLAGE_DUSK_LIGHTING.moon; hemi.intensity *= VILLAGE_DUSK_LIGHTING.sky; }
-      if (surface) waterClock.tick(state.paused ? 0 : dt, { reducedMotion: still });
+      if (surface) { waterClock.tick(state.paused ? 0 : dt, { reducedMotion: still }); if (!still) villageGround.groundClock.value = time; }
       else {
         scene.userData.grade = VILLAGE_GRADE; sun.color.set(0xb8c2ff);
         if (inside) { hemi.color.set(NIGHT.sky); hemi.groundColor.set(NIGHT.ground); for (const lamp of pool) lamp.color.set(0xff9a40); }
       }
       distanceSettings.tick(dt, { following, enclosed: !!inside || !!expansionWorld.active, tour: !!tour, fogScale });
+      lamplight.show(surface); if (surface) lamplight.tick(lamplight.complete ? 4 : 14, camera.position);
+      if (--dressAt <= 0) { dressAt = 45; dressVillageLamps(scene); }
       placeLights(); folk.tick(dt, time, camera, { paused: !!inside || !!tour || !!hooks.residentsPaused?.() || !!state.paused, reducedMotion: reducedMotion() });
       if (lampGlow) { lampGlow.group.visible = !inside && !expansionWorld.active; lampGlow.tick(time, { density: scene.fog.density, still: reducedMotion() }); }
       // Atmosphere Off leaves a still, clear night; Light keeps the TV's smaller share.
@@ -633,8 +663,12 @@ export function createVillageView(canvas, state, hooks = {}) {
       if (inside?.host?.root.visible) folk.animate(inside.host, dt, time, camera); bats?.tick(time); life?.tick(time, dt, camera, pool); grass?.tick(time, camera, following && !inside&&!expansionWorld.active ? followSubject : null);
       blight.tick(dt, camera.position, !inside&&!expansionWorld.active, reducedMotion(), !!state.paused);
       resources.tick(dt,camera.position,!inside&&!expansionWorld.active);shopMarkers.tick(state.paused?0:dt,camera,!inside&&!expansionWorld.active,reducedMotion());
+      if (surface) {
+        foliage.setVeil("moth", villageGreen?.userData.treeVisibility?.opacity ?? 1);
+        foliage.tick(state.paused ? 0 : dt, camera, { walker: following && followSubject && !dialogueFocus.active ? followSubject : null, far: distanceSettings.status.drawDistance, target: sun.target.position, shadows: following ? 28 : 44, still });
+      }
       town?.userData.tick?.();
-      if (mist) for (const m of mist.children) { const u = m.userData; m.position.x = u.x + Math.sin(time * .07 + u.phase) * 2.5; m.position.z = -u.z + Math.cos(time * .05 + u.phase) * 1.5; }
+      if (mist) { mist.group.visible = air; mist.tick(still ? 0 : time, following && followSubject && surface ? followSubject : null, scene.fog.density); }
       if(companion&&followSubject&&!inside){const owner={x:followSubject.x,z:-followSubject.z};companionPose=advanceExpansionCompanion(companionPose,owner,dt,{area:expansionWorld.active??'surface',heading:ownerHeading,canRegroup:!companion.root.visible,free:(x,z)=>expansionWorld.active?expansionWorld.move({x,z},0,0)&&caveCellFree(x,z):villageCellFree(state,x,z)});if(companionPose){companion.root.visible=companionPose.visible&&!inside;companion.root.position.copy(W(companionPose.x,companionPose.z,expansionWorld.ground(companionPose.x,companionPose.z)));companion.walking=companionPose.walking;companion.heading={x:companionPose.heading.x,z:-companionPose.heading.z};companion.walkDistance=companionPose.distance;folk.animate(companion,dt,time,camera);}}
       for (const p of pages.values()) { p.group.position.y = .05 + Math.sin(time * 2.3 + p.x) * .04; p.group.rotation.y = Math.sin(time * .9 + p.z) * .5; }
       updateContactShadows();
@@ -642,6 +676,8 @@ export function createVillageView(canvas, state, hooks = {}) {
     get active() { return active; },
     get atmosphereStats() { return atmosphere?.stats() ?? null; },
     get grassDetailStats() { return grass?.stats() ?? null; },
+    get foliageStats() { return foliage.stats(); },
+    get lamplightStats() { return lamplight.stats(); }, lamplight,
     get lampSelectionStats() { return lampSelection.stats; },
     get lifeDetailStats() { return life?.stats() ?? null; },
     get fidelityStats() { return { sky: duskSky?.stats ?? null, air: lightAir?.stats() ?? null, lighting: VILLAGE_DUSK_LIGHTING }; },

@@ -9,7 +9,7 @@ import { FACING, PLANT_ORDER, PlantBatch } from "./seen-faces.js";
 const ROWS = RAMP_ROWS.length;
 export const wind = { time: { value: 0 }, strength: { value: 1 } };
 let ramps = null;
-function rampTexture() {
+export function rampTexture() {
   if (ramps) return ramps;
   const data = new Uint8Array(6 * ROWS * 4), c = new THREE.Color();
   RAMP_ROWS.forEach((name, j) => RAMPS[name].forEach((hex, i) => { c.setHex(hex); const at = (j * 6 + i) * 4; data[at] = hex >> 16; data[at + 1] = (hex >> 8) & 255; data[at + 2] = hex & 255; data[at + 3] = 255; }));

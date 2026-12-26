@@ -44,7 +44,7 @@ const LIT = `
   float farmFall = exp(-max(0., farmY - 2.5) * .62), farmSide = (.95 + .4 * smoothstep(.2, 2., farmY)) * farmFall;
   float farmFace = farmN.y > 0. ? mix(farmSide, 1. - smoothstep(1.5, 2.6, farmY), farmN.y) : mix(farmSide, .6 * smoothstep(.5, 2.2, farmY) * farmFall, -farmN.y);
   totalEmissiveRadiance += diffuseColor.rgb * (farmEase(farmBaked.rgb * farmBaked.rgb * ${FARM_LIGHT_GAIN.toFixed(2)} * farmLightGlow * farmFace, .75) + farmMoving(farmN));
-  diffuseColor.rgb *= mix(farmBaked.a, 1., smoothstep(.05, 1.3, farmY)); }`;
+  diffuseColor.rgb *= mix(1., farmBaked.a, min(1., farmLightGlow) * (1. - smoothstep(.05, 1.3, farmY))); }`;
 
 // Lets a lit material take the farm's lamps. Whatever it already did to its shader stays.
 export function takeFarmLight(material) {
