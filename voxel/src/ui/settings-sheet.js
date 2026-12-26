@@ -7,7 +7,7 @@ import { RENDER_QUALITIES, validRenderQuality } from "../render-quality.js";
 import { FRAME_RATES, validFrameRate } from "../frame-pacing.js";
 import { TV_SIZES, CAST_STEPS, bigScreen } from "./tv-mode.js";
 import { readSaveFile, saveSummary } from "../save-file.js";
-import { money } from "./kit.js";
+import { money, segmented } from "./kit.js";
 import { padFamily } from "./glyphs.js";
 import { MOTION_CHOICES, validMotion } from "../motion-preference.js";
 
@@ -24,6 +24,9 @@ const PHONE_ROUTES = [
   { id: "dex", name: "DeX, wireless", tag: "Its own screen", text: "The same screen of its own over Wi-Fi: a little lag, but drawn for the TV, not copied from the phone. It needs a TV that takes Miracast, as most LG TVs do through Screen Share; if yours doesn't show up, use the cable.", steps: ["Put the phone and the TV on the same Wi-Fi. On the LG, open <b>Screen Share</b> from the home screen if it's there (newer LG TVs are ready without it).", "On the phone, swipe down with two fingers, tap <b>DeX</b>, choose the TV and tap <b>Start now</b>.", "Allow the connection on the TV, then open the game on the TV's screen and press <b>fullscreen</b>."] },
   { id: "mirror", name: "Smart View mirroring", tag: "Quickest", text: "Copies the phone's screen to the TV. On an LG it arrives through Screen Share.", steps: ["On the LG, open <b>Screen Share</b> from the home screen if it's there.", ...CAST_STEPS.android, "For no black bars: Smart View's <b>⋮</b> menu, <b>Settings</b>, <b>Phone aspect ratio</b>, <b>Full screen on connected device</b>."] },
 ];
+// What the hands do, by keyboard, touch and pad.
+const KEYS = [["Look around", "Drag · pinch or scroll to zoom"], ["Plant, harvest, boost", "P · H · Space"], ["Back or close", "Esc · ○ or B"], ["Open the menu", "Options on a controller"], ["Choose", "Tap or click · ✕ or A"], ["Change tabs", "L1 and R1"], ["Scroll a menu", "The right stick"]];
+const CONTROLS = `<dl class="key-list">${KEYS.map(([what, how]) => `<div><dt>${what}</dt><dd>${how}</dd></div>`).join("")}</dl>`;
 // How smoothly the game is drawing, sampled each time the sheet is drawn.
 const rate = { at: 0, drawn: 0, fps: null };
 function frameRate(ui) {
@@ -45,7 +48,11 @@ export function settingsSheet(ui) {
     return "Every screen refresh: smoothest on a fast screen, hardest on the battery";
   };
   let confirmReset = false, restoreText = "", restoreError = "", castResult = null, pending = null, fileError = "", here = null;
-  const toggle = (id, label, help, on) => `<div class="setting"><span>${label}<small>${help}</small></span><button class="button" id="${id}" aria-pressed="${on}">${on ? "On" : "Off"}</button></div>`;
+  const toggle = (id, label, help, on) => `<div class="setting"><span>${label}<small>${help}</small></span><button class="button switch" id="${id}" aria-label="${label}" aria-pressed="${on}">${on ? "On" : "Off"}</button></div>`;
+  // One page at a time, each found by what it changes (the last one looked at is kept while the game is open).
+  const PAGES = [["sound", "Sound", "music"], ["picture", "Picture", "moonlight"], ["play", "Play", "help"], ["save", "Your save", "stock"]];
+  let page = "sound";
+  const group = (...rows) => `<div class="setting-group">${rows.join("")}</div>`, heading = (text, id = "") => `<h3 class="section"${id ? ` id="${id}"` : ""}>${text}</h3>`;
   const sizeSelect = (p) => `<label class="setting"><span>TV menu size<small>How big menus and buttons look on the TV</small></span><select id="tv-size" aria-label="TV menu size">${TV_SIZES.map(([id, name]) => `<option value="${id}" ${id === (p.tvSize ?? "standard") ? "selected" : ""}>${name}</option>`).join("")}</select></label>`;
   const tvToggle = (p) => toggle("toggle-tv", "TV mode", "For a phone mirrored to a TV: smaller menus, bigger close buttons, and no touch sticks while a controller is connected", !!p.tvMode);
   const bindTv = (body) => {
@@ -95,29 +102,30 @@ export function settingsSheet(ui) {
         here ??= saveSummary(s);
         // A file chosen and read, waiting for the player to say load it.
         const preview = pending ? `<article class="save-preview" aria-label="Save file to load"><p class="save-kicker">Ready to load</p><h4>${farmLine(pending.summary)}</h4><p>${pending.savedAt ? `Saved ${when(pending.savedAt)}` : "A text backup"}${pending.version ? ` · save version ${pending.version}` : ""}</p>${pending.newer ? '<p class="save-warning">Saved by a newer version of the game. It loads, but anything this version doesn’t have yet is left out.</p>' : ""}${pending.edited ? '<p class="save-warning">This file has been changed since it was saved.</p>' : ""}<p class="small">This replaces the farm here (level ${here.level}, ${money(here.coins)}). You can go back to it afterwards with Undo the last load.</p><div class="save-actions"><button class="button gold can-act" id="confirm-load" data-pad-default>Load this farm</button><button class="button" id="cancel-load">Cancel</button></div></article>` : "";
-        return `<h3 class="section">TV and controller</h3>` + tvToggle(p) + sizeSelect(p) +
-          `<div class="setting"><span>Play on your TV<small>DeX by cable or wirelessly, or Smart View to an LG's Screen Share, and what the TV is getting</small></span><button class="button gold" id="open-cast">Play on your TV</button></div>` +
-          `<h3 class="section">Sound and look</h3>` + toggle("toggle-music", "Music", `${MUSIC_TRACKS.length} offline MIDI tracks · originals and your supplied songs`, p.music) +
-          `<div class="setting"><span>Music volume</span><input id="music-volume" type="range" min="0" max="1" step="0.05" value="${p.musicVolume}" aria-label="Music volume"></div>` +
-          `<label class="setting"><span>Now playing<small>${(MUSIC_TRACKS.find((t) => t.id === p.musicTrack) ?? MUSIC_TRACKS[0]).credit}</small></span><select id="music-track" aria-label="Music track">${MUSIC_TRACKS.map((t) => `<option value="${t.id}" ${t.id === (p.musicTrack ?? "lantern") ? "selected" : ""}>${t.name}</option>`).join("")}</select></label>` +
-          toggle("toggle-shuffle", "Shuffle", "Play the soundtrack in a fresh order without back-to-back repeats", p.musicShuffle !== false) +
-          `<div class="setting"><span>Try another tune</span><button class="button" id="next-song">Next song</button></div>` +
-          toggle("toggle-sound", "Sound effects", "Soft tones for planting, picking and sales", p.sound) +
-          toggle("toggle-voice", "Voice narration", "Read aloud in the introduction and Mothlight Village. Dialogue stays on screen.", p.voiceEnabled) +
-          `<div class="setting"><span>Voice volume</span><input id="voice-volume" type="range" min="0" max="1" step="0.05" value="${p.voiceVolume}" aria-label="Voice volume"></div>` +
-          `<div class="setting"><span>Listen to a voice</span><button class="button" id="preview-voice" ${!p.voiceEnabled || p.voiceVolume === 0 ? "disabled" : ""}>${ui.narration.playing || ui.narration.current?.status === "loading" ? "Stop voice" : "Preview voice"}</button></div>` +
-          toggle("toggle-pause", "Tea break", "Pause the farm. Nothing grows and nobody visits.", !!s.paused) +
-          `<label class="setting"><span>Render detail<small>Automatic draws sharp and lowers detail only while frames fall behind. Sharp keeps fine edges; lower settings save battery.</small></span><select id="render-quality" aria-label="Render detail">${RENDER_QUALITIES.map(q=>`<option value="${q.id}" ${q.id===validRenderQuality(p.renderQuality)?"selected":""}>${q.name}</option>`).join("")}</select></label>` +
-          `<label class="setting"><span>Frame rate<small>${frameNote(p)}</small></span><select id="frame-rate" aria-label="Frame rate">${FRAME_RATES.map(([id, name]) => `<option value="${id}" ${id === validFrameRate(p.frameRate) ? "selected" : ""}>${name}</option>`).join("")}</select></label>` +
-          toggle("toggle-glow", "Glow", "Bloom on lanterns, windows and ripe pumpkins", p.glow) +
-          toggle("toggle-mist", "Drifting mist", "A thin mist that rolls across the farm, clears and comes back", p.mist) +
-          toggle("toggle-lake", "Lake and twinkling lights", "Ripples on the far lake, flickering village lamps and twinkling stars", p.lakeLights) +
-          `<div class="setting"><span>Introduction<small>Shane and Natalie explain the patch again</small></span><button class="button" id="watch-intro">Watch again</button></div>` +
-          `<div class="setting"><span>Camera framing<small>See more of the scene. Pinch or scroll to inspect.</small></span><button class="button" id="fit-view">Fit view</button></div>` +
-          toggle("toggle-shadows", "Moonlit shadows", "Turn off on slower phones", p.shadows) +
-          `<label class="setting"><span>Motion<small>Reduced keeps camera moves, water, mist and moths gentler. Match device follows your phone's setting.</small></span><select id="reduce-motion" aria-label="Motion">${MOTION_CHOICES.map(([id, name]) => `<option value="${id}" ${id === validMotion(p.reduceMotion) ? "selected" : ""}>${name}</option>`).join("")}</select></label>` +
-          toggle("toggle-voxel-characters", "Voxel characters", "Build Shane, Natalie, Skyla and the visitors from voxels instead of the original sprites", p.voxelCharacters) +
-          `<h3 class="section" id="save-section">Your farm’s save</h3><p class="small">The farm saves itself on this device as you play. To take it to a new version of the game or another device, save it to a file, then load that file there. Files from older versions always load.</p>
+        const pages = {
+          sound: () => heading("Music") + group(toggle("toggle-music", "Music", `${MUSIC_TRACKS.length} offline MIDI tracks · originals and your supplied songs`, p.music),
+              `<div class="setting"><span>Music volume</span><input id="music-volume" type="range" min="0" max="1" step="0.05" value="${p.musicVolume}" aria-label="Music volume"></div>`,
+              `<label class="setting"><span>Now playing<small>${(MUSIC_TRACKS.find((t) => t.id === p.musicTrack) ?? MUSIC_TRACKS[0]).credit}</small></span><select id="music-track" aria-label="Music track">${MUSIC_TRACKS.map((t) => `<option value="${t.id}" ${t.id === (p.musicTrack ?? "lantern") ? "selected" : ""}>${t.name}</option>`).join("")}</select></label>`,
+              toggle("toggle-shuffle", "Shuffle", "Play the soundtrack in a fresh order without back-to-back repeats", p.musicShuffle !== false),
+              `<div class="setting"><span>Try another tune</span><button class="button" id="next-song">Next song</button></div>`) +
+            heading("Effects and voices") + group(toggle("toggle-sound", "Sound effects", "Soft tones for planting, picking and sales", p.sound),
+              toggle("toggle-voice", "Voice narration", "Read aloud in the introduction and Mothlight Village. Dialogue stays on screen.", p.voiceEnabled),
+              `<div class="setting"><span>Voice volume</span><input id="voice-volume" type="range" min="0" max="1" step="0.05" value="${p.voiceVolume}" aria-label="Voice volume"></div>`,
+              `<div class="setting"><span>Listen to a voice</span><button class="button" id="preview-voice" ${!p.voiceEnabled || p.voiceVolume === 0 ? "disabled" : ""}>${ui.narration.playing || ui.narration.current?.status === "loading" ? "Stop voice" : "Preview voice"}</button></div>`),
+          picture: () => heading("Detail") + group(`<label class="setting"><span>Render detail<small>Automatic draws sharp and lowers detail only while frames fall behind. Sharp keeps fine edges; lower settings save battery.</small></span><select id="render-quality" aria-label="Render detail">${RENDER_QUALITIES.map(q=>`<option value="${q.id}" ${q.id===validRenderQuality(p.renderQuality)?"selected":""}>${q.name}</option>`).join("")}</select></label>`,
+              `<label class="setting"><span>Frame rate<small>${frameNote(p)}</small></span><select id="frame-rate" aria-label="Frame rate">${FRAME_RATES.map(([id, name]) => `<option value="${id}" ${id === validFrameRate(p.frameRate) ? "selected" : ""}>${name}</option>`).join("")}</select></label>`,
+              toggle("toggle-voxel-characters", "Voxel characters", "Build Shane, Natalie, Skyla and the visitors from voxels instead of the original sprites", p.voxelCharacters)) +
+            heading("Mood") + group(toggle("toggle-glow", "Glow", "Bloom on lanterns, windows and ripe pumpkins", p.glow),
+              toggle("toggle-mist", "Drifting mist", "A thin mist that rolls across the farm, clears and comes back", p.mist),
+              toggle("toggle-lake", "Lake and twinkling lights", "Ripples on the far lake, flickering village lamps and twinkling stars", p.lakeLights),
+              toggle("toggle-shadows", "Moonlit shadows", "Turn off on slower phones", p.shadows)) +
+            heading("View") + group(`<label class="setting"><span>Motion<small>Reduced keeps camera moves, water, mist and moths gentler. Match device follows your phone's setting.</small></span><select id="reduce-motion" aria-label="Motion">${MOTION_CHOICES.map(([id, name]) => `<option value="${id}" ${id === validMotion(p.reduceMotion) ? "selected" : ""}>${name}</option>`).join("")}</select></label>`,
+              `<div class="setting"><span>Camera framing<small>See more of the scene. Pinch or scroll to inspect.</small></span><button class="button" id="fit-view">Fit view</button></div>`),
+          play: () => heading("The farm") + group(toggle("toggle-pause", "Tea break", "Pause the farm. Nothing grows and nobody visits.", !!s.paused),
+              `<div class="setting"><span>Introduction<small>Shane and Natalie explain the patch again</small></span><button class="button" id="watch-intro">Watch again</button></div>`) +
+            heading("On the big screen") + group(tvToggle(p), sizeSelect(p),
+              `<div class="setting"><span>Play on your TV<small>DeX by cable or wirelessly, or Smart View to an LG's Screen Share, and what the TV is getting</small></span><button class="button gold" id="open-cast">Play on your TV</button></div>`) + heading("Controls") + CONTROLS,
+          save: () => `<h3 class="section" id="save-section">Your farm’s save</h3><p class="small">The farm saves itself on this device as you play. To take it to a new version of the game or another device, save it to a file, then load that file there. Files from older versions always load.</p>
           <article class="save-card"><p class="save-kicker">This farm</p><h4>${farmLine(here)}</h4><p>Last saved to a file: <b>${ago(p.lastExport)}</b></p><div class="save-actions"><button class="button gold" id="save-file">Save to a file</button>${ui.files.canShare() ? '<button class="button" id="share-save">Share…</button>' : ""}<button class="button" id="load-file">Load a save file</button></div></article>` +
           preview + (fileError ? `<p class="error">${fileError}</p>` : "") +
           (kept ? `<div class="setting"><span>Undo the last load<small>Go back to the farm you had before it: ${farmLine(kept.summary)}${kept.at ? `, replaced ${when(kept.at)}` : ""}</small></span><button class="button" id="undo-load">Go back</button></div>` : "") +
@@ -126,57 +134,64 @@ export function settingsSheet(ui) {
           <label class="restore"><span class="sr">Paste a backup</span><textarea id="restore-text" rows="3" placeholder="Paste a backup here"></textarea></label>
           <div class="backup"><button class="button" id="restore-backup" disabled>Check this backup</button></div>${restoreError ? `<p class="error">${restoreError}</p>` : ""}</details>
           <div class="setting"><span>Start a new patch<small>Starts again from the beginning. The farm you have now is kept, so Undo the last load can bring it back.</small></span><button class="button danger" id="reset">${confirmReset ? "Tap again to reset" : "Reset"}</button></div>
-          <p class="about">Voxel build of Shane &amp; Natalie’s Pumpkin Patch. Drag to look around, pinch or scroll to zoom. Tap plots, the big pumpkin, the shop, the cottage, or Shane and Natalie. Keys: P plant, H harvest, Space boost, Esc close. On a controller: Options for the menu, ✕ to choose, ○ to go back, L1 and R1 for tabs, and the right stick to scroll.</p>`;
+          `
+        };
+        return segmented("settings-page", "Settings pages", PAGES, page) + pages[page]();
       },
       bind(body) {
         const p = ui.prefs, s = ui.state, flip = (key, after) => () => { p[key] = !p[key]; after?.(p[key]); ui.savePrefs(); ui.draw(); };
-        bindTv(body);
-        body.querySelector("#open-cast").onclick = () => ui.openSheet("cast");
-        body.querySelector("#toggle-music").onclick = flip("music", () => ui.audio.sync());
-        body.querySelector("#toggle-shuffle").onclick = () => { ui.audio.setShuffle(p.musicShuffle === false); ui.savePrefs(); ui.draw(); };
-        body.querySelector("#next-song").onclick = () => { ui.audio.nextTrack(); ui.savePrefs(); ui.draw(); };
-        body.querySelector("#music-track").onchange = (e) => { ui.audio.setTrack(e.target.value); ui.savePrefs(); ui.draw(); };
-        body.querySelector("#music-volume").oninput = (e) => { ui.audio.setVolume(+e.target.value); ui.savePrefs(); };
-        body.querySelector("#toggle-sound").onclick = flip("sound");
-        body.querySelector("#toggle-voice").onclick = () => { ui.narration.setEnabled(!p.voiceEnabled); ui.savePrefs(); ui.draw(); };
-        body.querySelector("#voice-volume").oninput = (e) => { ui.narration.setVolume(+e.target.value); ui.savePrefs(); };
-        body.querySelector("#preview-voice").onclick = () => { if (ui.narration.playing || ui.narration.current?.status === "loading") ui.narration.stop(); else ui.previewVoice().then(() => ui.draw()); ui.draw(); };
-        body.querySelector("#toggle-pause").onclick = () => { s.paused = !s.paused; ui.notice(s.paused ? "Tea break. The farm will wait for you." : "Back to work!"); ui.draw(); };
-        body.querySelector("#render-quality").onchange = e => { p.renderQuality = ui.scene.setRenderQuality(e.target.value); ui.savePrefs(); ui.draw(); };
-        body.querySelector("#frame-rate").onchange = e => { p.frameRate = validFrameRate(e.target.value); ui.scene.setFramePacing({ mode: p.frameRate, tv: !!p.tvMode }); ui.savePrefs(); ui.draw(); };
-        body.querySelector("#toggle-glow").onclick = flip("glow", (on) => ui.scene.setBloom(on));
+        // Only the page in view is there to bind; anything else is a control nobody can press.
+        const on = (id, event, act) => { const it = body.querySelector(id); if (it) it[event] = act; };
+        body.querySelectorAll("[data-settings-page]").forEach((b) => (b.onclick = () => { page = b.dataset.settingsPage; if (page !== "sound") ui.narration.stop(); ui.draw(); body.scrollTop = 0; }));
+        if (page === "play") bindTv(body);
+        on("#open-cast", "onclick", () => ui.openSheet("cast"));
+        on("#toggle-music", "onclick", flip("music", () => ui.audio.sync()));
+        on("#toggle-shuffle", "onclick", () => { ui.audio.setShuffle(p.musicShuffle === false); ui.savePrefs(); ui.draw(); });
+        on("#next-song", "onclick", () => { ui.audio.nextTrack(); ui.savePrefs(); ui.draw(); });
+        on("#music-track", "onchange", (e) => { ui.audio.setTrack(e.target.value); ui.savePrefs(); ui.draw(); });
+        on("#music-volume", "oninput", (e) => { ui.audio.setVolume(+e.target.value); ui.savePrefs(); });
+        on("#toggle-sound", "onclick", flip("sound"));
+        on("#toggle-voice", "onclick", () => { ui.narration.setEnabled(!p.voiceEnabled); ui.savePrefs(); ui.draw(); });
+        on("#voice-volume", "oninput", (e) => { ui.narration.setVolume(+e.target.value); ui.savePrefs(); });
+        on("#preview-voice", "onclick", () => { if (ui.narration.playing || ui.narration.current?.status === "loading") ui.narration.stop(); else ui.previewVoice().then(() => ui.draw()); ui.draw(); });
+        on("#toggle-pause", "onclick", () => { s.paused = !s.paused; ui.notice(s.paused ? "Tea break. The farm will wait for you." : "Back to work!"); ui.draw(); });
+        on("#render-quality", "onchange", e => { p.renderQuality = ui.scene.setRenderQuality(e.target.value); ui.savePrefs(); ui.draw(); });
+        on("#frame-rate", "onchange", e => { p.frameRate = validFrameRate(e.target.value); ui.scene.setFramePacing({ mode: p.frameRate, tv: !!p.tvMode }); ui.savePrefs(); ui.draw(); });
+        on("#toggle-glow", "onclick", flip("glow", (on) => ui.scene.setBloom(on)));
         const ambience = () => ui.scene.setAmbience({ mist: p.mist, lake: p.lakeLights });
-        body.querySelector("#toggle-mist").onclick = flip("mist", ambience);
-        body.querySelector("#toggle-lake").onclick = flip("lakeLights", ambience);
-        body.querySelector("#fit-view").onclick = () => { ui.scene.fitView(); ui.closeSheet(); };
-        body.querySelector("#watch-intro").onclick = () => { ui.closeSheet(); ui.intro.play(); };
-        body.querySelector("#toggle-shadows").onclick = flip("shadows", (on) => ui.scene.setShadows(on));
-        body.querySelector("#reduce-motion").onchange = e => { p.reduceMotion = validMotion(e.target.value); ui.savePrefs(); ui.draw(); };
-        body.querySelector("#toggle-voxel-characters").onclick = flip("voxelCharacters", (on) => ui.scene.setVoxelCharacters(on));
+        on("#toggle-mist", "onclick", flip("mist", ambience));
+        on("#toggle-lake", "onclick", flip("lakeLights", ambience));
+        on("#fit-view", "onclick", () => { ui.scene.fitView(); ui.closeSheet(); });
+        on("#watch-intro", "onclick", () => { ui.closeSheet(); ui.intro.play(); });
+        on("#toggle-shadows", "onclick", flip("shadows", (on) => ui.scene.setShadows(on)));
+        on("#reduce-motion", "onchange", e => { p.reduceMotion = validMotion(e.target.value); ui.savePrefs(); ui.draw(); });
+        on("#toggle-voxel-characters", "onclick", flip("voxelCharacters", (on) => ui.scene.setVoxelCharacters(on)));
         // Save files (ui/save-files.js).
         const said = { saved: "Saved. Load that file into any version of the game, on any device.", downloaded: "Saved to your downloads. Load that file into any version of the game, on any device.", shared: "Save file shared." };
-        body.querySelector("#save-file").onclick = async () => { const how = await ui.files.saveToFile(); if (said[how]) ui.notice(said[how]); else if (how === "failed") ui.notice("The file couldn't be saved here. Try Share, or Backup as text."); ui.draw(); };
+        on("#save-file", "onclick", async () => { const how = await ui.files.saveToFile(); if (said[how]) ui.notice(said[how]); else if (how === "failed") ui.notice("The file couldn't be saved here. Try Share, or Backup as text."); ui.draw(); });
         body.querySelector("#share-save")?.addEventListener("click", async () => { const how = await ui.files.share(); if (said[how]) ui.notice(said[how]); else if (how === "failed") ui.notice("Sharing didn't work here. Try Save to a file."); ui.draw(); });
-        body.querySelector("#load-file").onclick = async () => { const got = await ui.files.pick(); if (!got) return; if (got.ok) { pending = got; fileError = ""; } else { pending = null; fileError = got.reason; } ui.draw(); body.querySelector("#confirm-load")?.focus({ preventScroll: true }); };
+        on("#load-file", "onclick", async () => { const got = await ui.files.pick(); if (!got) return; if (got.ok) { pending = got; fileError = ""; } else { pending = null; fileError = got.reason; } ui.draw(); body.querySelector("#confirm-load")?.focus({ preventScroll: true }); });
         body.querySelector("#confirm-load")?.addEventListener("click", () => { if (!ui.files.load(pending)) { fileError = "There wasn’t room on this device to load that farm."; pending = null; ui.draw(); } });
         body.querySelector("#cancel-load")?.addEventListener("click", () => { pending = null; ui.draw(); });
         body.querySelector("#undo-load")?.addEventListener("click", () => { if (!ui.files.undo()) ui.notice("That farm couldn't be brought back."); });
-        body.querySelector("#copy-backup").onclick = async () => {
+        on("#copy-backup", "onclick", async () => {
           const text = ui.files.text();
           try { await navigator.clipboard.writeText(text); ui.notice("Backup copied. Keep it somewhere safe."); }
           catch { restoreText = text; ui.draw(); body.querySelector("#restore-text")?.select(); ui.notice("Copy the backup from the box below."); }
-        };
+        });
         // The pasted text lives outside the sheet's HTML, so typing never redraws it.
         const area = body.querySelector("#restore-text"), restoreButton = body.querySelector("#restore-backup");
-        area.value = restoreText; restoreButton.disabled = !restoreText.trim();
-        area.oninput = () => { restoreText = area.value; restoreButton.disabled = !restoreText.trim(); };
+        if (area) {
+          area.value = restoreText; restoreButton.disabled = !restoreText.trim();
+          area.oninput = () => { restoreText = area.value; restoreButton.disabled = !restoreText.trim(); };
+        }
         // A pasted backup shows the same card as a file before it loads.
-        body.querySelector("#restore-backup").onclick = () => {
+        on("#restore-backup", "onclick", () => {
           const got = readSaveFile(restoreText);
           if (got.ok) { pending = got; restoreError = ""; } else { pending = null; restoreError = "That doesn’t look like a backup from this game."; }
           ui.draw(); body.querySelector("#save-section")?.scrollIntoView({ block: "start", behavior: "smooth" });
-        };
-        body.querySelector("#reset").onclick = () => { if (!confirmReset) { confirmReset = true; ui.draw(); return; } ui.files.load({ ok: true, state: M.freshState() }); };
+        });
+        on("#reset", "onclick", () => { if (!confirmReset) { confirmReset = true; ui.draw(); return; } ui.files.load({ ok: true, state: M.freshState() }); });
       },
     },
   };

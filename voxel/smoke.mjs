@@ -68,6 +68,7 @@ for (const [name, width, height] of [["desktop", 1280, 800], ["phone", 390, 844]
   check(!(await page.locator("#sheet").isVisible()), `${name}: menu closes`);
   // Settings swaps the characters to voxel figures and back.
   await page.locator("#open-settings").click();
+  await page.locator('[data-settings-page="picture"]').click();
   await page.locator("#toggle-voxel-characters").click();
   const voxels = await page.waitForFunction(() => PumpkinVoxel.scene.characterStyle === "voxels", null, { timeout: 120000 }).then(() => true, () => false);
   await page.locator("#toggle-voxel-characters").click();

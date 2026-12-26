@@ -12,9 +12,9 @@ import shelfSheet from "../../assets/shelf-thumbs/shelves.webp";
 export const money = (n) => "£" + Math.floor(n).toLocaleString("en-GB");
 export const $ = (id) => document.getElementById(id);
 
-// A row of tabs inside a sheet. `name` keys the buttons: data-<name>="value".
+// A row of tabs inside a sheet. `name` keys the buttons: data-<name>="value"; an option may name an icon (icons.css).
 export const segmented = (name, label, options, current) =>
-  `<div class="segmented" role="group" aria-label="${label}">${options.map(([value, text]) => `<button data-${name}="${value}" aria-pressed="${value === current}">${text}</button>`).join("")}</div>`;
+  `<div class="segmented${options.some((o) => o[2]) ? ` has-icons${options.length < 5 ? " is-short" : ""}` : ""}" role="group" aria-label="${label}">${options.map(([value, text, icon]) => `<button data-${name}="${value}" aria-pressed="${value === current}">${icon ? `<span class="ico i-${icon}" aria-hidden="true"></span>` : ""}${text}</button>`).join("")}</div>`;
 
 // The blank shelves' icons share one sheet (tools/render-shelf-thumbs.mjs): a row
 // per shelf, a column per finish. A short blob URL keeps its data out of every menu's HTML.

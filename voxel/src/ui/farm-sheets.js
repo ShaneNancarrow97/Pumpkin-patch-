@@ -98,7 +98,7 @@ export function farmSheets(ui) {
   let visitorSection="arrivals";
   let farmSection="patch";
   let displayTable=0;
-  const tabs = () => segmented("shoptab", "Shop sections", [["farm", "Farm"], ["seeds", "Seeds"], ["shop", "Shop"], ["cocoa", "Cocoa"], ["stall", "Stock"], ["visitors", "Visitors"]], tab).replace('class="segmented"', 'class="segmented build-sections"');
+  const tabs = () => segmented("shoptab", "Shop sections", [["farm", "Farm", "tools"], ["seeds", "Seeds", "seeds"], ["shop", "Shop", "shop"], ["cocoa", "Cocoa", "talk"], ["stall", "Stock", "stock"], ["visitors", "Visitors", "visitors"]], tab).replace('class="segmented', 'class="segmented build-sections');
 
   // Spread the word lives in the Visitors tab with the rest of its kind.
   function farm(s) {

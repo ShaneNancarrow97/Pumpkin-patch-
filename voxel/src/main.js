@@ -133,7 +133,7 @@ installGrassDetailTexture(grassTileURL);
 installHomeCategoryArt();
 installLevelRewardArt();
 const villageShortcut=document.querySelector('#dock [data-tab="village"] svg');
-if(villageShortcut){const image=document.createElement("img");image.src=villageShortcutURL;image.alt="";image.className="village-shortcut-art";villageShortcut.replaceWith(image);}
+if(villageShortcut){const image=document.createElement("img");image.src=villageShortcutURL;image.alt="";image.className="village-shortcut-art";villageShortcut.replaceWith(image);document.documentElement.style.setProperty("--menu-village",`url("${villageShortcutURL}")`);}
 const scene = createScene($("world"), state, {
   onTick(dt) {
     idleBreak.tick();
@@ -880,6 +880,8 @@ function draw() {
   const title = typeof sheet.title === "function" ? sheet.title() : sheet.title;
   text("sheet-title", title);
 }
+let keysInUse = false;
+addEventListener("keydown", () => { keysInUse = true; }, true); addEventListener("pointerdown", () => { keysInUse = false; }, true);
 function openSheet(tab) {
   if (fishingUI?.isOpen) fishingUI.close();
   lifeActivity?.cancel();
@@ -904,7 +906,8 @@ function openSheet(tab) {
   $("sheet-eyebrow").textContent = sheet.eyebrow;
   $("sheet").hidden = false; $("sheet-body").scrollTop = 0; draw();
   markTab();
-  $("sheet-close").focus({ preventScroll: true });
+  // The ring shows on ✕ only for someone using keys; a tap or click opens to a clean page.
+  $("sheet-close").focus({ preventScroll: true, focusVisible: keysInUse });
 }
 function closeSheet() { const wasOpen=!!openTab;sheets[openTab]?.closed?.();scene.setMenuOpen(false);menuMemory.leave();holdToBuy?.cancel();document.body.classList.remove("menu-open","menu-centred"); openTab = null; $("sheet").hidden = true; markTab();if(wasOpen&&sheetReturnFocus?.isConnected&&!sheetReturnFocus.closest("#sheet")&&sheetReturnFocus.getClientRects().length)sheetReturnFocus.focus({preventScroll:true});sheetReturnFocus=null; }
 function markTab() {
