@@ -8,22 +8,10 @@ import { TRUCK_QUEUE_CAPACITY, TRUCK_EXIT_ROUTE, TRUCK_HATCH, truckQueuePlace, t
 import { villageGateway } from '../src/content/village-gateway.js';
 import { buildWorld, SHOP } from '../src/world.js';
 import { ROUTE_IN, ROUTE_OUT } from '../src/content/farm-layout.js';
+import { solidBoxes as boxes } from './support/solid-boxes.mjs';
 
 const EPS = 1e-5, FEET = .25;
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < EPS, `${actual} versus ${expected}`);
-function boxes(root) {
-  root.updateMatrixWorld(true);
-  const result = [], instance = new THREE.Matrix4(), combined = new THREE.Matrix4();
-  root.traverse(mesh => {
-    if (!mesh.isInstancedMesh) return;
-    for (let i = 0; i < mesh.count; i++) {
-      mesh.getMatrixAt(i, instance); combined.multiplyMatrices(mesh.matrixWorld, instance);
-      assert.ok(combined.elements.every(Number.isFinite), 'real world instances have finite geometry');
-      result.push(new THREE.Box3(new THREE.Vector3(-.5,-.5,-.5), new THREE.Vector3(.5,.5,.5)).applyMatrix4(combined));
-    }
-  });
-  return result;
-}
 function cookingWorld(t) {
   const scene = new THREE.Scene(), state = { time: 0, kitchen: { purchased: true, orders: [], upgrades: { chef: 0 }, jobs: { truck: null } } };
   const world = createCookingWorld({ scene, state, signBoard: () => new THREE.Group() });
@@ -113,8 +101,9 @@ test('perimeter planting leaves the food-service frontage open', t => {
 });
 
 test('Skyla’s actual incoming lane and exit curve retain a clear walking strip beside the detailed shop', () => {
-  const world = buildWorld(), solids = boxes(world.group);
-  const walkingHeight = solids.filter(b => b.max.y>.15 && b.min.y<2.2);
+  const world = buildWorld(), solids = boxes(world.group, { trunks: true });
+  // Fallen leaves are for walking through; everything else that stands must keep back.
+  const walkingHeight = solids.filter(b => b.max.y>.15 && b.min.y<2.2 && b.planting !== 'leaf');
   assert.ok(solids.length>2500, 'the full dressed farm remains present');
   for (const [name,route] of [['incoming lane',ROUTE_IN],['exit curve',ROUTE_OUT]]) sample(route, point => {
     const obstruction = walkingHeight.find(b => touches(point,b,.9));

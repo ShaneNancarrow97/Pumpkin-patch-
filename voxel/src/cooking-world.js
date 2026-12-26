@@ -1,7 +1,7 @@
 import { DINING_TABLES, diningGuestPose } from "./content/cooking-dining.js";
 import * as THREE from 'three';
 import { Voxels,seeded } from './voxels.js';
-import { buildGround,grounds } from './ground.js';
+import { buildTerrain,LAYER } from './farm-terrain.js';
 import { COL, postSign } from './world.js';
 import { onVillageGatewayPath } from './content/village-gateway.js';
 import { buildFoodProp,disposeFoodProp } from './food-props.js';
@@ -13,23 +13,19 @@ function pumpkin(v,x,y,z,s=.2){for(const [dx,dz]of [[0,0],[-.06,0],[.06,0],[0,-.
 function buildPad(){
   const root=new THREE.Group(),v=new Voxels(),r=seeded(447),land=SITE.pavingBounds;
   root.name='Midnight Kitchen continuous farm cobbles';
-  // The original height-field ends at x40. Continue its exact palette, stone
-  // scale and world-coordinate seed, without laying a second surface over it.
-  const apron=buildGround(land,(x,z)=>{
+  // The yard's own ground ends at x40. Carry the same stones on from there, tile for tile, without laying a second
+  // surface over it.
+  const apron=buildTerrain(land,(x,z)=>{
     const right=land.x1-.48+Math.sin(z*3.7)*.13;
     const front=land.z1-.36+Math.sin(x*4.1)*.14;
     const back=land.z0+.23+Math.sin(x*3.3)*.12;
-    const feather=x>right||z>front||z<back&&x>41;
-    if(onVillageGatewayPath(x,z))return grounds.cobble(x,z,COL.stone,.42,1,0x2a2430);
-    return feather?grounds.grass(x,z):grounds.cobble(x,z,COL.yard,.3,2,0x2a2430);
-  },{farmView:true});
+    if(onVillageGatewayPath(x,z))return LAYER.path;
+    return x>right||z>front||z<back&&x>41?LAYER.grass:LAYER.yard;
+  },{litter:()=>.22});
   apron.name='Kitchen apron · matching farm ground';root.add(apron);
-  // Only the part outside the old yard needs a new receiving road. Its cobbles
-  // use the same recipe as all public paths, with leaf-strewn soft shoulders.
-  const lane=buildGround({x0:38.1,x1:39.5,z0:-7,z1:-1},(x,z)=>{
-    const edge=Math.abs(x-ROUTE.x)>.59+Math.sin(z*3)*.04;
-    return edge?grounds.grass(x,z):grounds.cobble(x,z,COL.stone,.42,1,0x2a2430);
-  },{farmView:true});lane.name='Kitchen north receiving road';root.add(lane);
+  // Only the part outside the old yard needs a new receiving road, the same flags as every public path, with
+  // leaf-strewn soft shoulders.
+  const lane=buildTerrain({x0:38.1,x1:39.5,z0:-7,z1:-1},(x,z)=>Math.abs(x-ROUTE.x)>.59+Math.sin(z*3)*.04?LAYER.grass:LAYER.path,{litter:()=>.4});lane.name='Kitchen north receiving road';root.add(lane);
   // The walking apron reaches z7.5 and the existing public route at z6.6.
   // Keep all planting beside it; no kerbs or chunky platform edges.
   for(const {x,z} of SITE.planters){b(v,x,.02,z,.5,.3,.55,0x453b35);b(v,x,.32,z,.58,.08,.6,C.trim);for(let j=0;j<4;j++)b(v,x+(r()-.5)*.4,.4+r()*.2,z+(r()-.5)*.3,.17,.14,.18,[0x85422d,0xb2702e,0x53445a][j%3]);}
@@ -108,16 +104,16 @@ function buildChef(){
   b(v,0,.45,.18,.28,.31,.04,0xf2dfbc);b(v,0,.76,.18,.25,.06,.045,0x71495b);
   return v.build();
 }
+// The back fence opens for the cart, and what grew on the plot makes way: the two trees that stood on it, by the
+// places the farm planted them, and everything low inside its paving.
 function openReceivingGate(world){
   const root=world?.group??world;if(!root?.traverse)return 0;
-  const matrix=new THREE.Matrix4(),color=new THREE.Color(),r=SITE.gate;let removed=0;
-  // Exact source boxes remain identifiable after another purchased attraction
-  // compacts this same instanced mesh. Original array offsets alone do not.
-  const treeKeys=new Set((world?.serviceTrees??[]).flatMap(tree=>(tree.boxes??[]).map(a=>[a[0],a[1],a[2],a[3],a[4],a[5]].map(Math.fround).join('|'))));
+  const matrix=new THREE.Matrix4(),color=new THREE.Color(),r=SITE.gate,p=SITE.pavingBounds;let removed=0;
+  const plot=[{x0:p.x0-.5,x1:p.x1+.5,z0:p.z0-.6,z1:p.z1+.4},{x0:ROUTE.bounds.x0-.4,x1:ROUTE.bounds.x1+.4,z0:-8,z1:p.z1},...(world?.serviceTrees??[]).map(t=>({x0:t.x-.1,x1:t.x+.1,z0:t.z-.1,z1:t.z+.1}))];
   root.traverse(m=>{if(!m.isInstancedMesh)return;let j=0;for(let i=0;i<m.count;i++){
     m.getMatrixAt(i,matrix);const a=matrix.elements,x=a[12],z=a[14],top=a[13]+Math.abs(a[5])/2,w=Math.abs(a[0]),d=Math.abs(a[10]);
-    const tree= m===world?.serviceTreeMesh&&treeKeys.has([a[12],a[13],a[14],Math.abs(a[0]),Math.abs(a[5]),Math.abs(a[10])].join('|'));
-    if(tree||top>.3&&x+w/2>r.x0&&x-w/2<r.x1&&z+d/2>r.z0&&z-d/2<r.z1){removed++;continue;}
+    const gone=m.userData.planting?plot.some(q=>x>q.x0&&x<q.x1&&z>q.z0&&z<q.z1):top>.3&&x+w/2>r.x0&&x-w/2<r.x1&&z+d/2>r.z0&&z-d/2<r.z1;
+    if(gone){removed++;continue;}
     m.setMatrixAt(j,matrix);if(m.instanceColor){m.getColorAt(i,color);m.setColorAt(j,color);}j++;
   }m.count=j;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingBox();m.computeBoundingSphere();});return removed;
 }

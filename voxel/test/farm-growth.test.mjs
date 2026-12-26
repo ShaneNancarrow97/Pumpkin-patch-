@@ -4,6 +4,7 @@ import * as THREE from "three";
 import * as M from "../src/model.js";
 import { MAX_PLOTS, PLOT_POSITIONS, inFarmPatch, fieldDepth, farmPathEnd, extendFarmRoute, DROP, GATE_Z, PATCH } from "../src/content/farm-layout.js";
 import { buildFarmAnnex, createFarmExpansion } from "../src/farm-expansion-world.js";
+import { solidBoxes } from "./support/solid-boxes.mjs";
 
 test("south-field purchases preserve the old tiers and open eighteen then twenty-four beds", () => {
   const s = M.freshState(); s.coins = 10000; s.earned = 2e6; s.progression.claimed = M.LEVELS.map((l) => l.level); 
@@ -75,16 +76,14 @@ test("expanded routes clone points and only move the gate leg to the visible exi
 test("native annex geometry has positive finite instances and keeps both exit lanes clear", () => {
   const s = M.freshState(), matrix = new THREE.Matrix4(); let previous = 0;
   for (const tier of [3, 4]) {
-    s.upgrades.plots = tier; const model = buildFarmAnnex(s); let batches = 0, boxes = 0;
+    s.upgrades.plots = tier; const model = buildFarmAnnex(s); let voxels = 0, planted = 0, boxes = 0;
     model.traverse(mesh => {
-      if (!mesh.isInstancedMesh) return; batches++; boxes += mesh.count;
-      for (let i = 0; i < mesh.count; i++) {
-        mesh.getMatrixAt(i, matrix); assert.ok(matrix.elements.every(Number.isFinite)); assert.ok(matrix.determinant() > 0);
-        const a = matrix.elements, x = a[12], z = a[14];
-        if (z > 24.7 + DROP && z < farmPathEnd(s)) for (const lane of [-3, 33]) assert.ok(Math.abs(x - lane) > .85, `blocked exit at ${x},${z}`);
-      }
+      if (!mesh.isInstancedMesh) return; if (mesh.userData.planting) planted++; else { voxels++; boxes += mesh.count; }
+      for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, matrix); assert.ok(matrix.elements.every(Number.isFinite)); assert.ok(matrix.determinant() > 0); }
     });
-    assert.equal(batches, 2); assert.ok(boxes > 500 && boxes < 20000);
+    // Leaves lie in the lanes and guests walk over them; nothing that stands may.
+    for (const b of solidBoxes(model, { trunks: true })) if (b.planting !== "leaf" && b.max.y > .15 && b.min.y < 2 && b.max.z > 24.7 + DROP && b.min.z < farmPathEnd(s)) for (const lane of [-3, 33]) assert.ok(b.min.x > lane + .7 || b.max.x < lane - .7, `${b.planting ?? "voxels"} blocks the exit at ${b.min.x.toFixed(2)},${b.min.z.toFixed(2)}`);
+    assert.equal(voxels, 2); assert.ok(planted > 6 && planted <= 30, `${planted} planted batches`); assert.ok(boxes > 500 && boxes < 20000);
     assert.equal(model.userData.plots, tier === 3 ? 18 : 24); assert.ok(boxes >= previous); previous = boxes;
   }
 });
@@ -95,14 +94,15 @@ test("expansion controller replaces terrain once, preserves meadow width and reu
   const frontBoundary = new THREE.Group(), patchBoundary = new THREE.Group();
   group.add(original, frontBoundary, patchBoundary); scene.add(group);
   const world = { group, ground: original, frontBoundary, patchBoundary };
-  const lamp = { x: 4, y: 2.2, z: 25.1 + DROP }, porch = { x: 6, y: 3.6, z: 21.1 };
-  const controller = createFarmExpansion(s, world, [lamp, porch]); assert.equal(world.ground, original);
+  const controller = createFarmExpansion(s, world); assert.equal(world.ground, original);
   s.upgrades.plots = 3; s.festival.meadow = true; controller.sync();
   const ground = world.ground; ground.geometry.computeBoundingBox();
   assert.equal(ground.geometry.boundingBox.max.x, 54); assert.equal(ground.geometry.boundingBox.max.z, fieldDepth(s) + 5);
   assert.ok(ground.geometry.getAttribute("position").array.every(Number.isFinite));
   assert.equal(frontBoundary.visible, false); assert.equal(patchBoundary.visible, false);
-  assert.equal(lamp.z, fieldDepth(s) - .9); assert.equal(porch.z, 21.1); assert.equal(scene.children.filter(c => c.isLight).length, 0);
+  // The new fence brings its own lanterns, marked for the baked light, and no lights of the renderer's.
+  const annex = group.children.find(c => c.name === "Purchased south field"), front = annex.userData.marks.glow.filter(([, , z]) => z > fieldDepth(s) - 2.4);
+  assert.ok(front.length >= 5, `${front.length} lanterns along the new fence`); let lights = 0; scene.traverse(o => { if (o.isLight) lights++; }); assert.equal(lights, 0);
   controller.sync(); assert.equal(world.ground, ground); assert.equal(group.children.filter(c => c.name === "Purchased south field").length, 1);
   assert.equal(controller.status.plots, 18);
 });

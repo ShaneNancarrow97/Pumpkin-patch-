@@ -26,7 +26,7 @@ test('purchased world is native, read-only, bounded, and leaves pedestrian exit 
   s.kitchen.purchased=true;s.kitchen.orders=[{id:3,phase:'unloading',remaining:0}];const before=JSON.stringify(s);c.sync();c.tick(60);assert.equal(JSON.stringify(s),before);assert.equal(c.status.built,true);assert.equal(c.status.cart.visible,true);assert.equal(c.status.lights,0);assert.equal(lamps.length,2,'the truck, and the string of lights over the tables');assert.ok(lamps.every(l=>l.active));
   const all=boxes(c.root);assert.ok(all.length>150&&all.length<8000,`bounded native budget ${all.length}`);
   assert.ok(all.every(b=>b.max.z<5.5),'all raised construction stays north of public visitor exit z6.6');
-  let terrainTriangles=0;c.root.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh&&m.name.includes('Kitchen ')){terrainTriangles+=m.geometry.index.count/3;assert.ok([...m.geometry.attributes.position.array].every(Number.isFinite));}});assert.ok(terrainTriangles>5000&&terrainTriangles<20000,`farm-matching ground remains light: ${terrainTriangles} triangles`);
+  let terrainTriangles=0;c.root.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh&&m.name.includes('Kitchen ')){terrainTriangles+=m.geometry.index.count/3;assert.ok([...m.geometry.attributes.position.array].every(Number.isFinite));}});assert.ok(terrainTriangles>0&&terrainTriangles<200,`farm-matching ground is drawn by its material: ${terrainTriangles} triangles`);
   assert.deepEqual(SITE.pavingBounds,{x0:40,x1:53.7,z0:.8,z1:7.5});
   // Every protrusion of the visible cart, including tiller and wheel hubs,
   // stays within the declared swept route. Static truck never intersects it.
@@ -51,22 +51,16 @@ test('eight native foods and both shop cabinets have finite positive geometry an
   }
 });
 
-test('service plot replaces only tagged tree instances even after a previous mesh compaction',()=>{
+test('service plot replaces the trees and undergrowth planted on it, and nothing beside it',()=>{
   const scene=new THREE.Scene(),v=new Voxels();
-  v.block(-7.8,0,16.9,.2,1.1,.2,0x113311); // prior hayride gate removal
-  v.block(42,0,8,.3,3,.3,0x334422); // deliberately beyond receiving gate
-  v.block(41.8,2.2,8,.9,.7,.8,0x994422);
-  v.block(44,0,9,.2,3,.2,0x669911); // other untagged tree, must stay
-  v.block(40,0,1.6,.3,2.8,.3,0x443322);
-  v.block(40,2.3,1.6,1.2,.8,1.1,0x993322);
   v.block(38.8,0,0,.2,1,.2,0x775544); // receiving gate itself
   v.block(38.8,-.1,0,.5,.15,.5,0x777766); // ground, must stay
-  const records=[{from:1,to:3,boxes:v.solid.slice(1,3)},{from:4,to:6,boxes:v.solid.slice(4,6)}];
-  const legacy=v.build(),mesh=legacy.children.find(m=>m.isInstancedMesh),m=new THREE.Matrix4(),color=new THREE.Color();scene.add(legacy);
-  // Simulate the existing west-gate clear before the kitchen is purchased.
-  for(let i=1;i<mesh.count;i++){mesh.getMatrixAt(i,m);mesh.setMatrixAt(i-1,m);mesh.getColorAt(i,color);mesh.setColorAt(i-1,color);}mesh.count--;
-  const s=state();s.kitchen.purchased=true;const c=createCookingWorld({scene,state:s,signBoard,world:{group:legacy,serviceTrees:records,serviceTreeMesh:mesh}});
-  assert.equal(c.status.cleared,5);assert.equal(mesh.count,2);
-  const surviving=boxes(legacy);assert.ok(surviving.some(b=>b.min.x>43),'unrelated tree remains');assert.ok(surviving.some(b=>b.max.y<.3),'ground remains');
+  v.plant('tree',42,8,{size:1});v.plant('tree',41,3,{size:.8});v.plant('bush',46,5,{size:.7}); // on the plot, or at its very edge and named by the farm
+  v.plant('tree',44,14,{size:1});v.plant('bush',30,5,{size:.7}); // neighbours, must stay
+  const legacy=v.build();scene.add(legacy);
+  const s=state();s.kitchen.purchased=true;const c=createCookingWorld({scene,state:s,signBoard,world:{group:legacy,serviceTrees:[{x:42,z:8}]}});
+  assert.equal(c.status.cleared,4);
+  const m=new THREE.Matrix4(),left=[];legacy.traverse(o=>{if(!o.isInstancedMesh)return;for(let i=0;i<o.count;i++){o.getMatrixAt(i,m);left.push([o.userData.planting??'voxel',Math.round(m.elements[12]),Math.round(m.elements[14])].join(' '));}});
+  assert.deepEqual(left.sort(),['bush 30 5','tree 44 14','voxel 39 0']);
   c.dispose();
 });

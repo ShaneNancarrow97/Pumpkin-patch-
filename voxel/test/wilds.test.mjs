@@ -6,10 +6,11 @@ import { createWilds, wildsFootprint, wildsRoads, WILDS, REACH_BACK, CROWN, vill
 import { HAYRIDE_SITE } from "../src/content/hayride-layout.js";
 
 const inside = (rects, x, z) => rects.some((r) => x > r.x0 + 1e-6 && x < r.x1 - 1e-6 && z > r.z0 + 1e-6 && z < r.z1 - 1e-6);
-function contents(wilds) {
-  const tops = [], boxes = [], m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-  for (const mesh of wilds.group.children) {
-    if (mesh.isInstancedMesh) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m); m.decompose(p, q, s); boxes.push({ x: p.x, y: p.y, z: p.z, w: s.x, h: s.y, d: s.z }); }
+// Every tree as the box its whole model fills (foot at x, z), and the level tops of the ground.
+function contents(wilds, from = wilds.group) {
+  const tops = [], boxes = [], m = new THREE.Matrix4(), size = new THREE.Vector3(), centre = new THREE.Vector3();
+  for (const mesh of from.children) {
+    if (mesh.isInstancedMesh) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m); const b = mesh.geometry.boundingBox.clone().applyMatrix4(m); b.getSize(size); b.getCenter(centre); boxes.push({ foot: [m.elements[12], m.elements[14]], x: centre.x, y: centre.y, z: centre.z, w: size.x, h: size.y, d: size.z }); }
     else {
       const pos = mesh.geometry.getAttribute("position"), nor = mesh.geometry.getAttribute("normal");
       for (let i = 0; i < pos.count; i += 4) if (nor.getY(i) === 1) tops.push({ x0: Math.min(pos.getX(i), pos.getX(i + 2)), x1: Math.max(pos.getX(i), pos.getX(i + 2)), z0: Math.min(pos.getZ(i), pos.getZ(i + 1)), z1: Math.max(pos.getZ(i), pos.getZ(i + 1)), y: pos.getY(i) });
@@ -23,16 +24,16 @@ test("the wilds lie outside the farm, grow back when it grows, and stay within b
   for (const stage of ["fresh", "grown"]) {
     if (stage === "grown") { s.festival.meadow = true; s.hayride.purchased = true; s.upgrades.plots = 4; wilds.sync(); }
     const rects = wildsFootprint(s), { tops, boxes } = contents(wilds);
-    assert.ok(tops.length > 3000 && boxes.length > 1500, stage);
+    assert.ok(tops.length > 3000 && boxes.length > 300, `${stage}: ${tops.length} tops, ${boxes.length} trees`);
     for (const t of tops) for (const x of [t.x0 + .25, t.x1 - .25]) assert.equal(inside(rects, x, (t.z0 + t.z1) / 2), false, `${stage}: ground at ${x},${t.z0}`);
     // Trees stand outside; their leaves may overhang the edge by a crown's reach.
     const core = rects.map((r) => ({ x0: r.x0 + CROWN, x1: r.x1 - CROWN, z0: r.z0 + CROWN, z1: r.z1 - CROWN }));
-    for (const b of boxes) assert.equal(inside(core, b.x, b.z), false, `${stage}: a tree in the farm at ${b.x},${b.z}`);
-    assert.ok(boxes.length < 15000 && wilds.diagnostics.chunks < 60, `${stage}: ${boxes.length} boxes in ${wilds.diagnostics.chunks} squares`);
+    for (const b of boxes) assert.equal(inside(core, ...b.foot), false, `${stage}: a tree in the farm at ${b.x},${b.z}`);
+    assert.ok(boxes.length < 900 && wilds.diagnostics.chunks < 60, `${stage}: ${boxes.length} boxes in ${wilds.diagnostics.chunks} squares`);
   }
   // The station's ground replaced the trees that stood there before the hayride.
   const b = HAYRIDE_SITE.bounds, { boxes } = contents(wilds);
-  assert.equal(boxes.some((q) => q.x > b.x0 && q.x < b.x1 && q.z > b.z0 && q.z < b.z1), false);
+  assert.equal(boxes.some(({ foot: [x, z] }) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1), false);
   const before = wilds.group.children.length; wilds.sync(); assert.equal(wilds.group.children.length, before, "nothing rebuilds while the farm stays the same");
 });
 
@@ -46,7 +47,7 @@ test("nothing in the wilds hides the farm from its camera, and the roads run lev
     const x = road.axis === "z" ? road.x : 60 + k, z = road.axis === "z" ? (road.from ?? -1) + (road.from === undefined ? k * .3 : 3 + k) : road.z;
     const at = tops.find((t) => x >= t.x0 && x <= t.x1 && z >= t.z0 && z <= t.z1);
     if (at) assert.equal(at.y, 0, `the road at ${x},${z} runs level`);
-    assert.equal(boxes.some((q) => Math.abs(q.x - x) < 1 && Math.abs(q.z - z) < 1 && q.y < 3), false, `no tree stands in the road at ${x},${z}`);
+    assert.equal(boxes.some(({ foot }) => Math.abs(foot[0] - x) < 1 && Math.abs(foot[1] - z) < 1), false, `no tree stands in the road at ${x},${z}`);
   }
   // Everything fades into the night by the far edge of the fade.
   const far = wilds.uniforms.uHazeFade.value.y; assert.equal(far, WILDS.fade[1]);
@@ -73,4 +74,15 @@ test("the shared village exit keeps a narrow clear sightline without removing wi
       assert.ok(tops.some((top) => top.x0 <= 57.5 && top.x1 >= 57.5 && top.z0 <= 10.5 && top.z1 >= 10.5), `${stage}: sightline clearance retains its floor`);
     }
   }
+});
+
+test("the wilds have another side for whoever walks the farm, hidden from the camera above it", () => {
+  const state = M.freshState(), scene = new THREE.Scene(), wilds = createWilds(scene, state);
+  assert.equal(wilds.beyond.visible, false); assert.equal(wilds.beyond.userData.groundFar, true, "scene.js shows it with the play camera"); assert.equal(wilds.beyond.parent, scene);
+  const { boxes } = contents(wilds, wilds.beyond), rects = wildsFootprint(state); assert.ok(boxes.length > 30 && boxes.length < 200, `${boxes.length} trees`);
+  for (const { foot } of boxes) { assert.equal(inside(rects, ...foot), false, "still outside the farm"); assert.ok(Math.min(...wildsRoads(state).filter((road) => road.axis === "z" && foot[1] > road.from).map((road) => Math.abs(foot[0] - road.x)), 9) >= 2.6, "and off the roads"); }
+  const sides = wilds.beyond.children.find((o) => !o.isInstancedMesh).geometry.getAttribute("normal"); let up = 0; for (let i = 0; i < sides.count; i++) if (sides.getY(i) > .5 || sides.getZ(i) > .5) up++;
+  assert.equal(up, 0, "only the sides the camera above never sees");
+  // It keeps to what the scene last asked for when the farm grows.
+  wilds.beyond.visible = true; state.upgrades.plots = 4; wilds.sync(); assert.equal(wilds.beyond.visible, true);
 });

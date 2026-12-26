@@ -9,8 +9,8 @@ import { MEADOW_EXIT } from '../src/content/festival-meadow.js';
 import { TRUCK_EXIT_ROUTE } from '../src/content/cooking-visits.js';
 import { COOKING_SITE } from '../src/content/cooking-layout.js';
 import { freshState } from '../src/model.js';
-import { COL } from '../src/world.js';
-import { grounds, G as CELL } from '../src/ground.js';
+import { LAYER } from '../src/farm-terrain.js';
+import { solidBoxes } from './support/solid-boxes.mjs';
 const state=(plots=0,kitchen=false,meadow=false,cocoa=0)=>({upgrades:{plots},kitchen:{purchased:kitchen},festival:{meadow,cocoa:{level:cocoa}}});
 function samples(points){const list=[];for(let i=1;i<points.length;i++){const [ax,az]=points[i-1],[bx,bz]=points[i],n=Math.ceil(Math.hypot(bx-ax,bz-az)/.15);for(let j=0;j<=n;j++)list.push({x:ax+(bx-ax)*j/n,z:az+(bz-az)*j/n});}return list;}
 
@@ -45,14 +45,13 @@ test('the small roadside marker and exact cobble continuation follow purchased l
  let boxes=0,lights=0;build.root.traverse(o=>{if(o.isInstancedMesh)boxes+=o.count;if(o.isLight)lights++;});assert.ok(boxes<12);assert.equal(lights,0);assert.equal(build.hit.userData.type,'village');
  let previous=null;
  for(const [kitchen,meadow,start] of [[false,false,40],[true,false,53.7],[true,true,54]]){
-  s.kitchen.purchased=kitchen;s.festival.meadow=meadow;build.sync();const g=villageGateway(s),road=build.root.getObjectByName('Existing public road continuation'),map=road.material.map.image;
+  s.kitchen.purchased=kitchen;s.festival.meadow=meadow;build.sync();const g=villageGateway(s),road=build.root.getObjectByName('Existing public road continuation'),ground=road.material.userData.ground;
   assert.equal(g.extension.x0,start);assert.equal(build.root.userData.gateway.x,g.x);assert.equal(signs.length,1,'reuse the same board texture');
   if(previous){assert.notEqual(road,previous);assert.equal(previous.parent,null);}previous=road;
   assert.ok(g.extension.z1-g.extension.z0<3.5,'only a roadside strip is added');
   for(const p of samples(g.lane).filter(p=>p.x>=start&&p.x<=g.x)){
-   const i=Math.floor((p.x-g.extension.x0)/CELL),j=Math.floor((p.z-g.extension.z0)/CELL),x=g.extension.x0+(i+.5)*CELL,z=g.extension.z0+(j+.5)*CELL,k=(j*map.width+i)*4;
-   const [,colour]=grounds.cobble(x,z,COL.stone,.42,1,0x2a2430);
-   assert.deepEqual(Array.from(map.data.slice(k,k+4)),[(colour>>16)&255,(colour>>8)&255,colour&255,0],'same farm path palette/grout, no grass over road');
+   const i=Math.min(ground.w-1,Math.floor((p.x-g.extension.x0)*ground.perUnit)),j=Math.min(ground.h-1,Math.floor((p.z-g.extension.z0)*ground.perUnit)),k=(j*ground.w+i)*4;
+   const [path,grass,soil]=ground.zones.slice(k,k+3);assert.equal(LAYER.path,1);assert.ok(path>230&&grass<26&&soil===0,`the farm's own flagstones, no grass over the road: ${path},${grass},${soil}`);
   }
  }
  assert.equal(villageGateway(state(0,true)).extension.x0,COOKING_SITE.pavingBounds.x1,'no overlap with the truck apron');

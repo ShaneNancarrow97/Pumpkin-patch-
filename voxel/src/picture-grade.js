@@ -6,7 +6,7 @@ import * as THREE from "three";
 export const VILLAGE_GRADE = Object.freeze({ saturation: 1.1, contrast: 1.05, vignette: .24, shadows: [.004, .006, .03], lights: [.02, .008, -.014] });
 
 // The farm's: the same corners and warmth, a lighter hand on the colour, which the autumn trees already carry.
-export const FARM_GRADE = Object.freeze({ saturation: 1.04, contrast: 1.07, vignette: .3, shadows: [.006, .002, .02], lights: [.024, .01, -.016] });
+export const FARM_GRADE = Object.freeze({ saturation: 1, contrast: 1.05, vignette: .3, shadows: [.008, .001, .014], lights: [.02, .008, -.014] });
 
 export const GradeShader = {
   name: "GradeShader",

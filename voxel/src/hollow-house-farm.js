@@ -2,12 +2,13 @@ import * as THREE from "three";
 import { createEntranceGlow } from "./entrance-glow.js";
 import { createHollowExteriorEffects } from "./hollow-exterior-effects.js";
 import { buildHollowExterior, disposeHollowObject } from "./hollow-house-world.js";
+import { buildHollowGrounds, disposeHollowGrounds } from "./hollow-grounds.js";
 import { HOLLOW_PROPERTY } from "./content/hollow-house.js";
 
 // The same property and door survive every appearance; only rules restore it.
 export function createHollowFarm(scene, state, signBoard, lamps = []) {
   const root = new THREE.Group(); scene.add(root); root.position.set(HOLLOW_PROPERTY.x, 0, HOLLOW_PROPERTY.z);
-  let key = "", building = null, sign = null, effects = null, rebuilds = 0, disposed = false;
+  let key = "", building = null, grounds = null, sign = null, effects = null, rebuilds = 0, disposed = false, chimneys = [];
   const media = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)") ?? globalThis.window?.matchMedia?.("(prefers-reduced-motion: reduce)");
   let reduced = !!media?.matches;
   const entrance = createEntranceGlow({ width: 1.66, top: 2.83, reducedMotion: true });
@@ -30,13 +31,16 @@ export function createHollowFarm(scene, state, signBoard, lamps = []) {
     },
     get pickables() { return disposed ? [] : [hit, sign, ...(state.hollowHouse.status === "ready" ? [door] : [])].filter(Boolean); },
     get status() { let boxes = 0; building?.traverse(o => { if (o.isInstancedMesh) boxes += o.count; }); return { status: state.hollowHouse.status, tier: state.hollowHouse.tier, rebuilds, boxes, reducedMotion: reduced, doorReady: state.hollowHouse.status === "ready", pooledLamps: positions.length, effects: effects?.status ?? null, footprint: building?.userData.footprint ?? { w: 8, d: 5 } }; },
+    // Where smoke rises now that someone lives there, in the farm's own coordinates.
+    get chimneys() { return chimneys; },
     sync() {
       if (disposed) return;
       const h = state.hollowHouse, next = `${h.status}:${h.tier}`; positions.forEach(p => { p.active = h.status === "ready"; });
       if (next === key) return; key = next; rebuilds++;
       effects?.dispose(); effects = null;
-      if (building) { building.removeFromParent(); disposeHollowObject(building); }
-      releaseSign(); building = buildHollowExterior(h.status, h.tier); root.add(building);
+      if (building) { building.removeFromParent(); disposeHollowObject(building); } if (grounds) disposeHollowGrounds(grounds);
+      releaseSign(); building = buildHollowExterior(h.status, h.tier); grounds = buildHollowGrounds(h.status, h.tier); root.add(building, grounds);
+      const stack = building.userData.exteriorSockets.chimney; chimneys = h.status === "ready" && stack ? [{ x: root.position.x + stack.x, y: root.position.y + stack.y, z: root.position.z + stack.z, size: 1 }] : [];
       effects = createHollowExteriorEffects(building.userData.exteriorSockets, h.tier); root.add(effects.group);
       const subtitle = h.status === "ready" ? `Foyer ${h.tier} · Axel’s scare maze` : h.status === "restoring" ? "a haunting in the making" : "a forgotten property";
       sign = signBoard("The Hollow House", subtitle, 4.1); sign.position.set(0, 4.3, 2.7); sign.userData = { type: "hollow-house" }; root.add(sign);
@@ -44,7 +48,7 @@ export function createHollowFarm(scene, state, signBoard, lamps = []) {
     },
     dispose() {
       if (disposed) return; disposed = true; media?.removeEventListener?.("change", change);
-      effects?.dispose(); if (building) disposeHollowObject(building); releaseSign();
+      effects?.dispose(); if (building) disposeHollowObject(building); if (grounds) disposeHollowGrounds(grounds); releaseSign();
       entrance.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
       hit.geometry.dispose(); door.geometry.dispose(); material.dispose(); root.removeFromParent();
       for (const p of positions) { const i = lamps.indexOf(p); if (i >= 0) lamps.splice(i, 1); }

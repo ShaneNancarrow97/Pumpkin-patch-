@@ -24,7 +24,9 @@ import { cocoaProp, takeawayCup } from "./cocoa-props.js";
 import { customerBag, disposeCustomerBag } from "./customer-bag.js";
 import { pumpkinTemplate, pinataTemplate, sproutTemplate, bigPumpkin } from "./pumpkins.js";
 import { plotShape } from "./content/pumpkin-shapes.js";
-import { MAP, PLOTS, BIG_PUMPKIN, SHOP, HOMES, ROUTE_IN, ROUTE_OUT, PITCH, buildWorld, buildBackdrop, signBoard, postSign } from "./world.js";
+import { MAP, PLOTS, BIG_PUMPKIN, SHOP, HOMES, ROUTE_IN, ROUTE_OUT, PITCH, buildWorld, signBoard, postSign } from "./world.js";
+import { buildBackdrop } from "./farm-backdrop.js";
+import { createReadyGlow } from "./ready-glow.js";
 
 import { buildVisitor, animateWalk } from "./characters.js";
 import { loadSprites, spriteCharacter, animateSprite, animateSkyla } from "./sprite-voxels.js";
@@ -51,13 +53,15 @@ import { letterPage } from "./village-models.js";
 import { createCarvingView } from "./carving-view.js";
 import { HOLLOW_PROPERTY } from "./content/hollow-house.js";
 import { createFarmExpansion } from "./farm-expansion-world.js";
-import { createWilds } from "./wilds.js";
+import { createWilds, WILDS } from "./wilds.js";
+import { buildLake, buildJetty } from "./farm-lake.js";
+import { createFarmAir } from "./farm-air.js";
 import { createCookingWorld } from "./cooking-world.js";
 import { createCarvingStandWorld, STAND_SITE } from "./carving-stand-world.js";
 import { buildFoodProp } from "./food-props.js";
 import { COOKING_SITE } from "./content/cooking-layout.js";
 import { createActionFx } from "./action-fx.js";
-import { fieldDepth, extendFarmRoute, DROP, patchShape, COUNTER_GAP, PATCH } from "./content/farm-layout.js";
+import { fieldDepth, extendFarmRoute, DROP, patchShape, COUNTER_GAP, PATCH, FARM_FURNITURE } from "./content/farm-layout.js";
 import { createHollowFarm } from "./hollow-house-farm.js";
 import { createMazeRideView } from "./maze-ride-view.js";
 import { createHayrideView } from "./hayride-view.js";
@@ -82,6 +86,7 @@ function along(route, d) {
   const [x, z] = route[route.length - 1]; return { x, z, dx: 0, dz: 1 };
 }
 
+const FARM_EXPOSURE = 1.8;                                               // the farm's own; rooms, rides and the village set theirs
 export function createScene(canvas, state, hooks) {
   const lookListeners = new Set();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -98,14 +103,19 @@ export function createScene(canvas, state, hooks) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.45;
+  renderer.toneMappingExposure = FARM_EXPOSURE;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x150f24);
   scene.fog = new THREE.Fog(0x1a1330, 60, 110);
 
-  // Moonlight from the north-east, lilac and soft; a plum sky fill; warm lamps.
-  scene.add(new THREE.HemisphereLight(0x8a7ac8, 0x3a2830, 1.9));
-  const moon = new THREE.DirectionalLight(0xd2c6ff, 2.6);
+  // Night over the farm: a low violet sky, moonlight from the north-east, and a breath of warmth from the viewer's
+  // side so faces read. The lanterns own the rest (farm-atmosphere.js). Rooms borrow the three at their own strength
+  // (`indoors`, places.js), so the farm's evening can deepen without dimming a single room.
+  const sky = new THREE.HemisphereLight(0x716ac4, 0x4c3224, .66);
+  sky.userData.indoors = { intensity: .494, color: 0x8a7ac8, groundColor: 0x3a2830 };
+  scene.add(sky);
+  const moon = new THREE.DirectionalLight(0xd2c6ff, 1.4);
+  moon.userData.indoors = { intensity: .26 };
   moon.position.set(34, 32, -14); moon.target.position.set(20, 0, 13);
   moon.castShadow = true;
   moon.shadow.mapSize.set(touchDevice ? 1024 : 2048, touchDevice ? 1024 : 2048);
@@ -113,17 +123,16 @@ export function createScene(canvas, state, hooks) {
   moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.03;
   moon.shadow.autoUpdate = false;                                       // redrawn every other frame (tick)
   scene.add(moon, moon.target);
-  // A soft warm fill from the viewer's side, like lantern light, so faces read.
-  const fill = new THREE.DirectionalLight(0xffcf9a, 1.2);
+  const fill = new THREE.DirectionalLight(0xffcf9a, .32);
+  fill.userData.indoors = { intensity: .12 };
   fill.position.set(18, 20, 44); fill.target.position.set(20, 0, 13);
   scene.add(fill, fill.target);
 
   const world = buildWorld();
   scene.add(world.group);
-  // The farm's lamps light their surroundings through the same small pool of
-  // lights the rooms use (places.js), given to the lamps nearest the view
-  // each frame (lightLamps below). Every lamp still glows. Fewer lights in the
-  // shader is the biggest saving on a phone.
+  // Where the farm's lamps hang. Their light is baked over the ground and everything
+  // on it (farm-atmosphere.js), so the farm draws with no point light at all, the
+  // biggest saving on a phone.
   const lamps = world.lights.map((l) => ({ x: l.x, y: l.y, z: l.z }));
   // The far shore: sky, moon, castle, village and lake, with the mist drifting
   // over the farm and the lake and its lights alive (ambience.js).
@@ -143,9 +152,6 @@ export function createScene(canvas, state, hooks) {
   pumpkinTilt.add(pumpkinArt); big.add(pumpkinTilt);
   big.position.set(BIG_PUMPKIN.x, 0.5, BIG_PUMPKIN.z);
   scene.add(big);
-  const bigLight = new THREE.PointLight(0xffb36c, 2.2, 7, 1.6);
-  bigLight.position.set(BIG_PUMPKIN.x - 1, 3.6, BIG_PUMPKIN.z + 2.6);
-  scene.add(bigLight);
 
   // Plots: mound, sprout, a pumpkin per variety, a glow when ripe, a hit box.
   const pumpkins = VARIETIES.map((_, i) => pumpkinTemplate(i)), sprout = sproutTemplate(), pickables = [shopSign];
@@ -158,7 +164,7 @@ export function createScene(canvas, state, hooks) {
   const tapHalo = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6), new THREE.MeshBasicMaterial({ color: 0xffac59, map: glowTexture, transparent: true, opacity: .13, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending }));
   tapHalo.rotation.x = -Math.PI / 2; tapHalo.position.set(BIG_PUMPKIN.x, .51, BIG_PUMPKIN.z); scene.add(tapHalo);
   const plots = PLOTS.map((p, i) => {
-    const g = new THREE.Group(); g.position.set(p.x, 0.04, p.z);
+    const g = new THREE.Group(); g.position.set(p.x, 0.04, p.z); g.userData.moves = true;
     // The bed itself is part of the ground (ground.js); the plot holds what grows in it.
     const sp = sprout.clone(); sp.position.y = 0.18; g.add(sp);
     // Each plot grows its own shape (content/pumpkin-shapes.js), so the patch isn't all one pumpkin.
@@ -166,18 +172,17 @@ export function createScene(canvas, state, hooks) {
     const star=fountainStar();g.add(star);
     // A piñata grows in fiesta stripes instead (rules/pinata.js).
     const pinata = pinataTemplate(0.62, plotShape(i)).clone(); pinata.position.y = 0.18; pinata.visible = false; g.add(pinata);
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ color: 0xffffff, map: glowTexture, transparent: true, opacity: 0.0, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending }));
-    halo.rotation.x = -Math.PI / 2; halo.position.y = 0.2; g.add(halo);
     const locked = new Voxels(); for (let k = 0; k < 5; k++) locked.box(-0.6 + k * 0.28, 0.18, -0.1 + (k % 2) * 0.2, 0.18, 0.12, 0.18, 0x3d5a2a);
     const lockedVines = locked.build(); g.add(lockedVines);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.4, 1.6), new THREE.MeshBasicMaterial({ visible: false }));
     hit.position.y = 0.6; hit.userData = { type: "plot", index: i }; g.add(hit); pickables.push(hit);
     scene.add(g);
-    return { g, sp, pk, pinata, halo, lockedVines, star };
+    return { g, sp, pk, pinata, lockedVines, star };
   });
+  const readyGlow = createReadyGlow(scene, PLOTS);
   const fountainBursts=createFountainBursts(scene,pumpkinTemplate);
   const festivalWorld = createFestivalWorld({ scene, state, world, signBoard, createCashier: createSandy });
-  const farmExpansion = createFarmExpansion(state, world, lamps);
+  const farmExpansion = createFarmExpansion(state, world);
   // Hills, a treeline and the roads beyond, fading into the night (wilds.js).
   const wilds = createWilds(scene, state);
   const hollowFarm = createHollowFarm(scene, state, signBoard, lamps);
@@ -215,7 +220,8 @@ export function createScene(canvas, state, hooks) {
     return m;
   };
   // The lanterns' pools and halos, once everything that lights the farm stands (farm-atmosphere.js), and a last grade.
-  const farmAtmosphere = createFarmAtmosphere({ scene, lamps, still: () => !!hooks.villageReducedMotion?.() });
+  let litLamps = [], mothsTake = null;
+  const farmAtmosphere = createFarmAtmosphere({ scene, lamps, still: () => !!hooks.villageReducedMotion?.(), onLamps: (list) => { litLamps = list; mothsTake?.(list); } });
   scene.userData.grade = FARM_GRADE;
   const ownerTowardCamera = new THREE.Vector3();
   // Only owners receive travel data. Visitors, pets and home interaction poses
@@ -334,25 +340,6 @@ export function createScene(canvas, state, hooks) {
 
   // The cottage's rooms and the shop floor (places.js).
   const places = createPlaces({ scene, state, character, visitorModel, pumpkinTemplate, animate: animateFigure });
-  // Out on the farm, the pool's lights go to the lamps nearest the middle of
-  // the view. A lamp joining or leaving fades over a third of a second, and
-  // each keeps its light while it stays among the nearest.
-  const lampSlots = [];
-  function lightLamps(dt) {
-    const pool = places.lightPool;
-    if (view.place) { lampSlots.length = 0; return; }
-    const fresh = !lampSlots.length, want = new Set(lamps.flatMap((l, i) => l.active === false ? [] : [[i, (l.x - view.x) ** 2 + (l.z - view.z) ** 2]]).sort((a, b) => a[1] - b[1]).slice(0, pool.length).map(([i]) => i));
-    for (let k = 0; k < pool.length; k++) lampSlots[k] ??= { lamp: -1, level: 0 };
-    for (const slot of lampSlots) slot.target = want.has(slot.lamp) ? 1 : 0;
-    for (const i of want) if (!lampSlots.some((slot) => slot.lamp === i)) { const free = lampSlots.find((slot) => slot.lamp < 0); if (free) Object.assign(free, { lamp: i, level: 0, target: 1 }); }
-    lampSlots.forEach((slot, k) => {
-      slot.level = fresh ? slot.target : THREE.MathUtils.clamp(slot.level + Math.sign(slot.target - slot.level) * dt * 3, 0, 1);
-      if (!slot.level && !slot.target) slot.lamp = -1;
-      const light = pool[k], lamp = lamps[slot.lamp];
-      if (!lamp) { light.intensity = 0; return; }
-      light.position.set(lamp.x, lamp.y, lamp.z); light.color.setHex(0xffa04a); light.distance = 7.5; light.decay = 1.5; light.intensity = 9 * slot.level;
-    });
-  }
   // A picture goes to the graphics card the first time it's drawn, and a shader
   // compiles the first time something needs it; either holds up that frame.
   // Sandy's blink and serving poses, the horror guests' sheet and the Baron's
@@ -391,12 +378,9 @@ export function createScene(canvas, state, hooks) {
   const cleanlinessView = createCleanlinessView({ scene, state, warm });
   loadDecor().then(() => places.refresh()).catch(() => hooks.onSpriteError?.());
 
-  // Fireflies drifting over the field.
-  const flyCount = 70, flyGeo = new THREE.BufferGeometry(), flySeed = seeded(5), flyBase = new Float32Array(flyCount * 3);
-  for (let i = 0; i < flyCount; i++) flyBase.set([2 + flySeed() * 36, 0.6 + flySeed() * 2.6, 3 + flySeed() * (21 + DROP)], i * 3);
-  flyGeo.setAttribute("position", new THREE.BufferAttribute(flyBase.slice(), 3));
-  const flies = new THREE.Points(flyGeo, new THREE.PointsMaterial({ color: 0xffe08a, size: 0.12, transparent: true, opacity: 0.9, toneMapped: false }));
-  scene.add(flies);
+  // Leaves, fireflies, moths, the fire, smoke and bats (farm-air.js).
+  const farmAir = createFarmAir(scene, { fire: FARM_FURNITURE.fire, bounds: { x0: -8, x1: 42, z0: 1, z1: 25 + DROP } });
+  mothsTake = farmAir.lamps; mothsTake(litLamps);
 
   // Camera: orthographic, looking down at a gentle angle, pannable and zoomable.
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
@@ -424,17 +408,16 @@ export function createScene(canvas, state, hooks) {
   let followOn = false, farSides = false, farmCameraOn = false, farmCameraAdjusted = false;
   // The ground's far sides (ground.js) show only while the play camera can turn.
   function showFarSides(on) { farSides = on; scene.traverse((o) => { if (o.userData.groundFar) o.visible = on; }); }
-  const FOLLOW = { pitch: THREE.MathUtils.degToRad(27), near: 7.5, far: 19 };
-  const farmFollow = createFollowCameraRig({ pitch: FOLLOW.pitch, distance: 14, minDistance: FOLLOW.near, maxDistance: FOLLOW.far, minPitch: THREE.MathUtils.degToRad(22), maxPitch: THREE.MathUtils.degToRad(66) });
+  const FOLLOW = { pitch: THREE.MathUtils.degToRad(21), near: 7.5, far: 19 };
+  const farmFollow = createFollowCameraRig({ pitch: FOLLOW.pitch, distance: 14, minDistance: FOLLOW.near, maxDistance: FOLLOW.far, minPitch: THREE.MathUtils.degToRad(7), maxPitch: THREE.MathUtils.degToRad(66) });
   const active = () => view.place === "village" ? villageView.camera : view.place === "carving" ? carvingView.camera : view.place === "hayride" ? hayrideView.camera : view.place === "maze" ? mazeView.camera : view.place === "estate" ? estateView.camera : view.place === "foyer" ? foyerView.camera : view.place ? roomCam : followOn ? followCam : camera;
   const activeScene = () => view.place === "village" ? villageView.scene : view.place === "carving" ? carvingView.scene : view.place === "hayride" ? hayrideWorld.rideScene : view.place === "maze" ? mazeView.scene : view.place === "estate" ? estateView.scene : view.place === "foyer" ? foyerView.scene : scene;
   const view = { x: (fieldWidth(state) + HOLLOW_PROPERTY.westEdge) / 2, z: 8.4, zoom: 1, place: null, reach: { x: 0, z: 0 } };
   // The optional orbit follows the owner; the management view stays canonical.
   const playerOrbit = { yaw: 0, pitch: PITCH }, playerLook = { x: 0, z: 0 };
-  const orbitTarget = new THREE.Vector3(), orbitForward = new THREE.Vector3(), orbitUp = new THREE.Vector3();
-  const orbitGround = new THREE.Mesh(new THREE.PlaneGeometry(260,260), new THREE.MeshStandardMaterial({color:0x25291d,roughness:1}));
-  orbitGround.rotation.x=-Math.PI/2; orbitGround.position.set(20,-.55,15); orbitGround.visible=false; orbitGround.receiveShadow=true; scene.add(orbitGround);
-  const orbitBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(1,1), backdrop.material); orbitBackdrop.visible=false; orbitBackdrop.frustumCulled=false; scene.add(orbitBackdrop);
+  const orbitTarget = new THREE.Vector3();
+  const orbitGround = buildLake(backdrop, WILDS.haze); scene.add(orbitGround, buildJetty());     // the lake and its jetty, and past the wilds only night
+  const orbitBackdrop = backdrop.userData.drum; scene.add(orbitBackdrop);   // the same shore, all the way round the walker
   const billboards = new Map(); let nextBillboardScan = -1, hadOrbit = false;
   function orbiting(){return player.state().enabled && (!view.place || view.place==='room');}
   // Register flat cast as they arrive, then rotate only that small set per frame.
@@ -616,7 +599,7 @@ export function createScene(canvas, state, hooks) {
     if (followOn !== farSides) showFarSides(followOn);
     renderPass.camera = active();
     renderPass.scene = activeScene();
-    renderer.toneMappingExposure = view.place === "maze" ? 1.3 : view.place === "carving" ? 1.2 : 1.45;
+    renderer.toneMappingExposure = view.place === "maze" ? 1.3 : view.place === "carving" ? 1.2 : view.place ? 1.45 : FARM_EXPOSURE;
     if (view.place === "maze") { mazeView.resize(); return; }
     if (view.place === "hayride") { hayrideView.resize(); return; }
     if (view.place === "village") { villageView.resize(w, h); return; }
@@ -636,13 +619,11 @@ export function createScene(canvas, state, hooks) {
     if(control){
       // Zoomed in is close over the shoulder; zoomed out pulls back and up a little.
       const d = farmFollow.state.ready ? farmFollow.state.distance : farmFollowDistance();
-      followCam.aspect = aspect; followCam.fov = aspect < 1 ? 52 : 40; followCam.updateProjectionMatrix();
+      followCam.aspect = aspect; followCam.fov = aspect < 1 ? 56 : 45; followCam.updateProjectionMatrix();
       target.y = 1.3;
       followCam.position.set(target.x+Math.sin(yaw)*Math.cos(pitch)*d, target.y+Math.sin(pitch)*d, target.z+Math.cos(yaw)*Math.cos(pitch)*d);
       followCam.lookAt(target.x, target.y + .4, target.z); followCam.updateMatrixWorld();
-      followCam.getWorldDirection(orbitForward);orbitUp.set(0,1,0).applyQuaternion(followCam.quaternion);
-      const far = 120, hh = Math.tan(THREE.MathUtils.degToRad(followCam.fov / 2)) * far;
-      orbitBackdrop.position.copy(followCam.position).addScaledVector(orbitForward,far).addScaledVector(orbitUp,hh*.35);orbitBackdrop.quaternion.copy(followCam.quaternion);orbitBackdrop.scale.set(hh*2*aspect*1.4,hh*2.2,1);
+      backdrop.userData.stand(followCam.position,150);
     }
   }
   let firstResize = true, lastOverview = false;
@@ -940,7 +921,8 @@ export function createScene(canvas, state, hooks) {
     plots.forEach((p, i) => {
       const plot = state.plots[i], open = i < openPlots(state);
       p.g.visible = i < (state.upgrades.plots >= 4 ? 24 : state.upgrades.plots >= 3 ? 18 : 12);
-      p.star.visible=false;p.lockedVines.visible = !open; p.sp.visible = false; p.pk.forEach((m) => (m.visible = false)); p.pinata.visible = false; p.halo.material.opacity = 0;
+      p.star.visible=false;p.lockedVines.visible = !open; p.sp.visible = false; p.pk.forEach((m) => (m.visible = false)); p.pinata.visible = false;
+      readyGlow.set(i, open && p.g.visible && plot.phase === "ready" ? (plot.pinata ? 0xff5fb0 : VARIETIES[plot.variety].glow) : 0);
       if (!open || plot.phase === "empty") return;
       if (plot.phase === "growing" && plot.progress < 0.3) { p.sp.visible = true; p.sp.scale.setScalar(0.6 + plot.progress * 2); return; }
       const m = plot.pinata ? p.pinata : p.pk[plot.variety]; m.visible = true;
@@ -949,16 +931,13 @@ export function createScene(canvas, state, hooks) {
       if(plot.fountain){p.star.visible=true;p.star.position.set(0,.18+((m.userData.fountainTop??.8)-.18)*s+.18,0);p.star.quaternion.copy(active().quaternion);p.star.scale.setScalar(.9+Math.sin(time*3+i)*.1);}
       if (plot.phase === "ready") {
         m.position.y = 0.18 + Math.abs(Math.sin(time * 2 + i)) * 0.05;
-        p.halo.material.color.setHex(plot.pinata ? 0xff5fb0 : VARIETIES[plot.variety].glow);
-        p.halo.material.opacity = 0.35 + Math.sin(time * 3 + i) * 0.12;
       }
     });
 
-    fountainBursts.tick(state.paused?0:dt);
+    readyGlow.tick(time, !!hooks.villageReducedMotion?.()); fountainBursts.tick(state.paused?0:dt);
     // Big pumpkin: breathing glow, squash on tap.
     tapPulse = Math.max(0, tapPulse - dt * 4);
     big.scale.set(1 + tapPulse * 0.08, 1 - tapPulse * 0.1, 1 + tapPulse * 0.08);
-    bigLight.intensity = 2.2 + Math.sin(time * 1.8) * .2 + tapPulse * 1.6;
     tapHalo.material.opacity = .13 + Math.sin(time * 1.8) * .025 + tapPulse * .12;
     pumpkinTilt.rotation.x = -0.24 - tapPulse * .06;
 
@@ -985,7 +964,7 @@ export function createScene(canvas, state, hooks) {
     farmExpansion.sync(); wilds.sync(); villageRoad.sync();
     const land = `${farmViewWidth()}:${fieldDepth(state)}`;
     if (land !== framedLand) { framedLand = land; frame(); clearMist(); if (farSides) showFarSides(true); }
-    hollowFarm.sync(); hollowFarm.tick(time); carvingStand?.sync(time);
+    hollowFarm.sync(); hollowFarm.tick(time); farmAir.chimneys(hollowFarm.chimneys); farmAir.tick(!!hooks.villageReducedMotion?.()); carvingStand?.sync(time);
     hayrideWorld.tick(time);
     cookingWorld.tick(time);
 
@@ -1034,21 +1013,12 @@ export function createScene(canvas, state, hooks) {
       if (v.bought !== null && !entry.bag) { entry.bag = state.customerCare.bags && v.quantity > 1 ? customerBag() : carried[v.bought].clone(); entry.bag.position.set(entry.sprite ? 0.36 : 0.45, entry.sprite ? 0.45 : 0.6, entry.sprite ? 0.3 : 0.2); entry.m.add(entry.bag); }
     }
     syncChats();
-    lightLamps(dt); if (!view.place) farmAtmosphere.tick(time);
+    if (!view.place) farmAtmosphere.tick(time);
     // The farm's shadows redraw every third frame: a sprite's shadow trailing by two frames can't be seen, and the pass costs as much as the view.
     // At 30 frames a second or fewer, every other frame keeps them as fresh as every third at 60.
     if (!view.place && shadowFrame++ % (pacer.cap && pacer.cap <= 30 ? 2 : 3) === 0) moon.shadow.needsUpdate = true;
     for (const [id, entry] of visitorModels) if (!state.visitors.some((v) => v.id === id)) { scene.remove(entry.m); disposeCustomerBag(entry.bag); disposeCustomerBag(entry.cup); disposeCustomerBag(entry.snack); disposeCustomerBag(entry.dish); entry.m.userData.dispose?.(); visitorModels.delete(id); }
 
-    // Fireflies.
-    const fp = flies.geometry.attributes.position;
-    for (let i = 0; i < flyCount; i++) {
-      fp.array[i * 3] = flyBase[i * 3] + Math.sin(time * 0.6 + i) * 0.6;
-      fp.array[i * 3 + 1] = flyBase[i * 3 + 1] + Math.sin(time * 1.3 + i * 2) * 0.25;
-      fp.array[i * 3 + 2] = flyBase[i * 3 + 2] + Math.cos(time * 0.5 + i) * 0.6;
-    }
-    fp.needsUpdate = true;
-    flies.material.opacity = 0.6 + Math.sin(time * 4) * 0.3;
     paying = Math.max(0, paying - dt);
     if (skyla) animateSkyla(skyla, time, paying > 0);
     places.tick(dt, time, paying > 0);

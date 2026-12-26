@@ -39,3 +39,17 @@ export function inFarmPatch(x, z, plotsTier = 0) {
   const p = patchShape(plotsTier), nearest = Math.max(p.back, Math.min(p.front, z));
   return ((x - p.x) / p.rx) ** 2 + ((z - nearest) / p.rz) ** 2 < 1;
 }
+
+// The yard's furniture (farm-props.js builds it): where each piece stands and the ground it takes up, which
+// whoever walks the farm goes round. The heap and the lantern tree come with the grown field and stand back from
+// its front fence.
+export const FARM_FURNITURE = Object.freeze({
+  well: { x: .8, z: 23.2, w: 2.2, d: 2 }, cart: { x: 8.7, z: 24.3, w: 3, d: 1.9 }, scarecrow: { x: 11.4, z: 13.9, w: .5, d: .5 },
+  barrow: { x: 29.3, z: 25.4, w: 1.6, d: .9 }, fire: { x: 36.9, z: 22.9, w: 3, d: 1.5 },
+  graves: { x: 3.72, z: 9.4, w: 2.7, d: 1 }, graves2: { x: 9.1, z: 9.4, w: 2.4, d: 1 },                    // the beds before the Hollow House
+  heap: { x: 7.4, back: -3.4, w: 4.6, d: 2.6 }, tree: { x: 4, back: -6.6, w: 2.2, d: 2 },
+});
+export function farmFurniture(s) {
+  const { heap, tree, ...yard } = FARM_FURNITURE, front = fieldDepth(s) - 1.4, grown = farmExpansionTier(s) ? [heap, tree].map((p) => ({ ...p, z: front + p.back })) : [];
+  return [...Object.values(yard), ...grown].map(({ x, z, w, d }) => ({ x, z, w, d }));
+}

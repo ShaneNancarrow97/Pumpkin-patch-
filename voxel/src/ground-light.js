@@ -1,38 +1,78 @@
-// Lantern light on the farm's ground. Only seven real lights follow the view, so most lamps lit nothing: the
-// yard lay flat and grey between bright little boxes. This bakes every lamp's pool, the shop's spill and the big
-// pumpkin's candle into one small picture laid over the ground, with the soft shade that gathers under trees
-// and along walls. The shader multiplies it by the stones' own colour, so cobbles, soil and leaves all show in
-// the light. One texture read, no lights; repainted only when a lamp comes or goes.
+// Lantern light over the whole farm. Only a few real lights could follow the view, so most lamps lit nothing and
+// walls, fences and people stood dark beside bright ground. This bakes every lamp's pool, the shop's spill and
+// the big pumpkin's candle, with the shadows of what stands in the way, into one small picture of the farm seen
+// from above and a second that says which way the light comes. Every farm material reads it: a face looks a pace
+// out in front of itself, so the side that turns to a lamp is lit and the side that turns away is not. One
+// texture read, no lights; repainted only when something comes or goes.
 import * as THREE from "three";
 import { TEXEL, paintGroundLight } from "./content/ground-light.js";
 
-const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
-const map = { value: blank }, rect = { value: new THREE.Vector4(0, 0, 1, 1) }, glow = { value: 1 };
-export const groundLight = Object.freeze({ map, rect, glow });
+const pixel = (...c) => { const t = new THREE.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t; };
+const blank = pixel(0, 0, 0, 255), level = pixel(128, 128, 255, 255);
+const map = { value: blank }, aim = { value: level }, rect = { value: new THREE.Vector4(0, 0, 1, 1) }, glow = { value: 1 };
+// One lamp that travels (the hayride's wagon): where it is and how strongly it burns, nought when it rests.
+const mover = { value: new THREE.Vector4(0, 0, 0, 0) };
+// Seconds, for what stirs in the light: rain standing in the walks.
+const clock = { value: 0 };
+export const groundLight = Object.freeze({ map, aim, rect, glow, mover, clock });
+export const FARM_LIGHT_GAIN = 2.6;
 
-// Lets a farm ground material take the baked light. It borrows the grass detail's ground position.
-export function takeGroundLight(material, worldUnits = 2.2) {
+// A material's own world position, for the farm's shaders (farm-terrain.js reads it too).
+export const FARM_AT = {
+  vertexPars: "varying vec3 vFarmAt;",
+  vertex: `
+  { vec4 farmAt = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+    farmAt = instanceMatrix * farmAt;
+  #endif
+    vFarmAt = (modelMatrix * farmAt).xyz; }`,
+};
+export const FARM_LIGHT_PARS = `
+varying vec3 vFarmAt;
+uniform sampler2D farmLightMap; uniform sampler2D farmAimMap; uniform vec4 farmLightRect; uniform float farmLightGlow; uniform vec4 farmMover; uniform float farmClock;
+// Beside a flame the light levels off, so a pale thing standing there keeps its own colour.
+vec3 farmEase(vec3 l, float k) { return l / sqrt(1. + l.r * l.r * k); }
+vec3 farmMoving(vec3 n) { vec3 d = farmMover.xyz - vFarmAt; float r = 1. - dot(d, d) / 81.; return r <= 0. || farmMover.w <= 0. ? vec3(0.) : vec3(.74, .46, 1.) * farmMover.w * r * r * (.3 + .7 * max(0., dot(n, normalize(d)))); }`;
+export const farmLightUniforms = { farmLightMap: map, farmAimMap: aim, farmLightRect: rect, farmLightGlow: glow, farmMover: mover, farmClock: clock };
+
+// Lamps hang at about 2.2, so a wall is lit most at that height and less above it, a top above the lamps is not
+// lit by them at all, and an underside (an eave, a low branch) catches a little. The foot of a wall sits in the
+// shade the ground gathers there.
+const LIT = `
+{ vec3 farmN = inverseTransformDirection(normal, viewMatrix); float farmY = vFarmAt.y;
+  vec4 farmBaked = texture2D(farmLightMap, (vFarmAt.xz + farmN.xz * .8 - farmLightRect.xy) * farmLightRect.zw);
+  float farmFall = exp(-max(0., farmY - 2.5) * .62), farmSide = (.95 + .4 * smoothstep(.2, 2., farmY)) * farmFall;
+  float farmFace = farmN.y > 0. ? mix(farmSide, 1. - smoothstep(1.5, 2.6, farmY), farmN.y) : mix(farmSide, .6 * smoothstep(.5, 2.2, farmY) * farmFall, -farmN.y);
+  totalEmissiveRadiance += diffuseColor.rgb * (farmEase(farmBaked.rgb * farmBaked.rgb * ${FARM_LIGHT_GAIN.toFixed(2)} * farmLightGlow * farmFace, .75) + farmMoving(farmN));
+  diffuseColor.rgb *= mix(farmBaked.a, 1., smoothstep(.05, 1.3, farmY)); }`;
+
+// Lets a lit material take the farm's lamps. Whatever it already did to its shader stays.
+export function takeFarmLight(material) {
+  if (!material?.isMeshStandardMaterial || material.userData.farmLight) return material;
   const previous = material.onBeforeCompile.bind(material), key = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     previous(shader, renderer);
-    Object.assign(shader.uniforms, { groundLightMap: map, groundLightRect: rect, groundLightGlow: glow });
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D groundLightMap; uniform vec4 groundLightRect; uniform float groundLightGlow;")
-      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-        vec4 bakedLight = texture2D(groundLightMap, (vGrassDetailUv * ${worldUnits.toFixed(2)} - groundLightRect.xy) * groundLightRect.zw);
-        totalEmissiveRadiance += diffuseColor.rgb * bakedLight.rgb * bakedLight.rgb * 2.5 * groundLightGlow;
-        diffuseColor.rgb *= bakedLight.a;`);
+    Object.assign(shader.uniforms, farmLightUniforms);
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${FARM_AT.vertexPars}`).replace("#include <project_vertex>", `#include <project_vertex>${FARM_AT.vertex}`);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>${FARM_LIGHT_PARS}`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>${LIT}`);
   };
-  material.customProgramCacheKey = () => key() + "|ground-light-1";
+  material.customProgramCacheKey = () => key() + "|farm-light-2";
+  material.userData.farmLight = true; material.needsUpdate = true;
   return material;
 }
+// Every lit material under a group, once each. A group marked `ownLight` (the rooms) keeps its own light.
+export function dressFarm(root) {
+  if (root.userData.ownLight) return;
+  if (root.material) for (const m of Array.isArray(root.material) ? root.material : [root.material]) takeFarmLight(m);
+  for (const child of root.children) dressFarm(child);
+}
 
-// Repaints the picture for these pools and shades (content/ground-light.js) over a stretch of ground.
-export function bakeGroundLight(bounds, pools, shades) {
-  const { data, w, h } = paintGroundLight(bounds, pools, shades), old = map.value;
-  const texture = new THREE.DataTexture(data, w, h);
-  texture.magFilter = texture.minFilter = THREE.LinearFilter; texture.needsUpdate = true;
-  map.value = texture; rect.value.set(bounds.x0, bounds.z0, TEXEL / w, TEXEL / h);
-  if (old !== blank) old.dispose();
+// Repaints the pictures for these pools, shades and heights (content/ground-light.js) over a stretch of ground.
+export function bakeGroundLight(bounds, pools, shades, heights = null) {
+  const { data, aim: way, w, h } = paintGroundLight(bounds, pools, shades, heights), old = [map.value, aim.value];
+  const picture = (d) => { const t = new THREE.DataTexture(d, w, h); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
+  map.value = picture(data); aim.value = picture(way); rect.value.set(bounds.x0, bounds.z0, TEXEL / w, TEXEL / h);
+  if (old[0] !== blank) old.forEach((t) => t.dispose());
   return { w, h };
 }
 

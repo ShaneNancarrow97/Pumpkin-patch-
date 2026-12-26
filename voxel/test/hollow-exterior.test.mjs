@@ -72,12 +72,11 @@ test("state objects and legacy aliases keep the tier, doorway and front animatio
 
 test("high-tier dormer glass is visible in front of the slates",()=>{
   const ray=new THREE.Raycaster();
-  for(const tier of[4,5]){
+  for(const tier of[1,2,3,4,5]){
     const group=buildHollowExterior("ready",tier);group.updateMatrixWorld(true);
-    const h=hollowExteriorSpec("ready",tier).wallHeight;
-    for(const [x,z]of[[-1.52,1.03],[1.52,1.03],...(tier===5?[[0,.10]]:[])]){
-      const eye=h+(2.32-z)*.67+.02+.55;
-      ray.set(new THREE.Vector3(x+.13,eye,3),new THREE.Vector3(0,0,-1));
+    const dormers=group.userData.exteriorSockets.dormers;assert.equal(dormers.length,tier===5?2:0,"the grandest house alone has dormers");
+    for(const {x,y,z}of dormers){
+      ray.set(new THREE.Vector3(x+.13,y,z+3),new THREE.Vector3(0,0,-1));
       const first=ray.intersectObject(group,true)[0];
       assert.ok(first?.object.material.isMeshBasicMaterial,`dormer glass buried at tier ${tier}, x ${x}`);
     }

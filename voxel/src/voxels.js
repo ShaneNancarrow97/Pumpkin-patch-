@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { bakeVoxelAmbientOcclusion, createVoxelAOIndex } from "./rendering/voxel-ambient-occlusion.js";
 import { attachVoxelAO } from "./rendering/voxel-ao-material.js";
+import { Planting } from "./farm-foliage.js";
+import { BoxBatch, facedBox } from "./seen-faces.js";
 
-const BOX = new THREE.BoxGeometry(1, 1, 1);
+const BOX = facedBox();
 const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), scale = new THREE.Vector3(), quat = new THREE.Quaternion();
 
 // Collects boxes, then builds them as two instanced meshes: lit voxels that
@@ -29,6 +31,9 @@ export class Voxels {
   // coordinates as the boxes; the built group carries them as userData.marks[kind].
   mark(kind, x, y, z) { ((this.marks ??= {})[kind] ??= []).push([x, y, z]); return this; }
 
+  // Something that grows (farm-foliage.js KINDS), planted with the boxes and built into the same group.
+  plant(kind, x, z, options) { (this.planting ??= new Planting()).add(kind, x, z, options); return this; }
+
   // glow brightens the glowing voxels past white so the bloom catches them (1 leaves them as painted).
   // small: how big a box can be (its longest side) and still count as detail, kept out of the shadow pass.
   build({ shadows = true, detailShadows = true, glow = 1, small: smallSide = 0.16, ambientOcclusion = false, _voxelAOIndex = null } = {}) {
@@ -41,7 +46,7 @@ export class Voxels {
     let aoBytes = 0, aoMeshes = 0, aoBakeMs = 0;
     const make = (list, material, cast) => {
       if (!list.length) return;
-      const mesh = new THREE.InstancedMesh(BOX, material, list.length);
+      const mesh = new BoxBatch(BOX, material, list.length);
       const color = new THREE.Color();
       list.forEach(([x, y, z, w, h, d, c], i) => {
         mesh.setMatrixAt(i, matrix.compose(position.set(x, y, z), quat, scale.set(w, h, d)));
@@ -62,6 +67,7 @@ export class Voxels {
     if (detailShadows) make(this.solid, lit, true);
     else { make(this.solid.filter((b) => !small(b)), lit, true); make(this.solid.filter(small), lit, false); }
     make(this.glow, new THREE.MeshBasicMaterial({ toneMapped: false, color: new THREE.Color(glow, glow, glow) }), false);
+    this.planting?.build(group);
     group.userData.marks = this.marks ?? {};
     if (aoIndex) group.userData.voxelAOStats = { ...aoIndex.stats, bakeMs: aoBakeMs, totalBuildMs: (globalThis.performance?.now?.() ?? Date.now()) - started, bytes: aoBytes, meshes: aoMeshes, instances: this.solid.length, mode: "face-corner-indirect" };
     return group;

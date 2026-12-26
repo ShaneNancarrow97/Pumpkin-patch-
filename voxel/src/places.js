@@ -35,14 +35,12 @@ const LIGHTS = 7;                                                    // a fixed 
 // walls, where the camera can see them, and the light falls away into the
 // corners as in the paintings.
 const KEY = { at: { x: 1.2, y: 10, z: 7.5 }, aim: { x: 5.6, y: 0.5, z: 2.6 }, colour: 0xffd9ae, intensity: 2.8 };
-// The farm's sky and moonlight reach the rooms too, unshadowed. Indoors they are
-// turned down to a soft fill, so the lamp and the room's own lights carry it.
-const FARM_INDOORS = { hemisphere: 0.26, directional: 0.1 };
-
 export function createPlaces({ scene, state, character, visitorModel, pumpkinTemplate, animate }) {
   const root = new THREE.Group();
+  root.userData.ownLight = true;                                     // the farm's baked lamps (ground-light.js) stop at the door
   scene.add(root);
-  const pool = Array.from({ length: LIGHTS }, () => { const l = new THREE.PointLight(0xffb060, 0, 9, 1.4); scene.add(l); return l; });
+  // Lit indoors only: the farm bakes its lamps into its ground, and pays for no point light at all.
+  const pool = Array.from({ length: LIGHTS }, () => { const l = new THREE.PointLight(0xffb060, 0, 9, 1.4); l.visible = false; scene.add(l); return l; });
   // Added once and kept: only its place, brightness and shadow updates change.
   const keyLight = new THREE.SpotLight(KEY.colour, 0, 0, 0.9, 0.5, 0);
   keyLight.castShadow = true; keyLight.visible = false;              // switched on indoors only, so the farm never pays for it
@@ -82,17 +80,19 @@ export function createPlaces({ scene, state, character, visitorModel, pumpkinTem
     warmth.material.opacity = .24 + Math.sin(state.time * 5) * .05;
   }
 
-  // Light for inside (the key over this place, the farm turned down) or for the farm again.
+  const showIndoorLights = (on) => { keyLight.visible = on; for (const l of pool) l.visible = on; };
+  // Light for inside, or for the farm again. The farm's sky and moonlight reach the rooms too, unshadowed, turned
+  // down to a soft fill (each light's `userData.indoors`), so the lamp and the room's own lights carry it.
   function lightIndoors(origin) {
-    if (origin && !farm) farm = scene.children.filter((o) => (o.isHemisphereLight || o.isAmbientLight || o.isDirectionalLight) && o !== keyLight)
-      .map((l) => ({ l, intensity: l.intensity, update: l.shadow?.autoUpdate }));
-    if (!origin && farm) { for (const f of farm) { f.l.intensity = f.intensity; if (f.l.shadow) f.l.shadow.autoUpdate = f.update; } farm = null; }
-    if (origin) for (const f of farm) {
-      f.l.intensity = f.intensity * (f.l.isDirectionalLight ? FARM_INDOORS.directional : FARM_INDOORS.hemisphere);
-      if (f.l.shadow) f.l.shadow.autoUpdate = false;                 // the farm's shadows can wait until we're back out
+    if (origin && !farm) farm = scene.children.filter((l) => l.isLight && l.userData.indoors).map((l) => ({ l, intensity: l.intensity, color: l.color.getHex(), groundColor: l.groundColor?.getHex(), update: l.shadow?.autoUpdate }));
+    for (const f of farm ?? []) {
+      const now = origin ? { ...f, ...f.l.userData.indoors } : f;
+      f.l.intensity = now.intensity; f.l.color.setHex(now.color); f.l.groundColor?.setHex(now.groundColor);
+      if (f.l.shadow) f.l.shadow.autoUpdate = origin ? false : f.update;   // the farm's shadows can wait until we're back out
     }
+    if (!origin) farm = null;
     keyLight.intensity = origin ? KEY.intensity : 0;
-    keyLight.visible = !!origin;                                       // each shader variant compiles once, then switches
+    showIndoorLights(!!origin);                                        // each shader variant compiles once, then switches
     keyLight.shadow.autoUpdate = !!origin;
     if (!origin) return;
     keyLight.position.set(origin.x + KEY.at.x, KEY.at.y, origin.z + KEY.at.z);
@@ -490,11 +490,9 @@ export function createPlaces({ scene, state, character, visitorModel, pumpkinTem
       if(skyla)skyla.rotation.y=yaw;
       pets?.faceCamera(yaw);
     },
-    // Out on the farm the lamps borrow this pool (scene.js lightLamps).
-    get lightPool() { return pool; },
-    // Runs fn with the indoor key light on, so the indoor shader variants can
+    // Runs fn with the indoor lights on, so the indoor shader variants can
     // be compiled ahead while the farm is showing (scene.js warmShaders).
-    withKeyLight(fn) { const was = keyLight.visible; keyLight.visible = true; try { return fn(); } finally { keyLight.visible = was; } },
+    withKeyLight(fn) { const was = keyLight.visible; showIndoorLights(true); try { return fn(); } finally { showIndoorLights(was); } },
     get pickables() { return pickables; },
     enterRoom(id) { buildRoomPlace(id); },
     enterShop() { buildShopPlace(); },

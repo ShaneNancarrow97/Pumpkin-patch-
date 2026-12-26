@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { Voxels } from './voxels.js';
 import { villageGateway, villageRoadDistance } from './content/village-gateway.js';
-import { buildGround, grounds } from './ground.js';
-import { COL } from './world.js';
+import { buildTerrain, LAYER } from './farm-terrain.js';
 
 // A small grounded waymark beside the existing road. The public exit stays open.
 export function buildVillageGateway(signBoard,state={}) {
@@ -17,8 +16,8 @@ export function buildVillageGateway(signBoard,state={}) {
  function sync(){
   const g=villageGateway(state),next=`${g.x}:${g.extension.x0}`;if(next===key)return;key=next;
   marker.position.set(g.x,0,g.z);hit.position.set(g.x-.25,1.2,g.z+1.15);
-  if(extension){root.remove(extension);extension.traverse(o=>o.geometry?.dispose());extension.material.map?.dispose();extension.material.dispose();}
-  extension=buildGround(g.extension,(x,z)=>villageRoadDistance(x,z)<.95?grounds.cobble(x,z,COL.stone,.42,1,0x2a2430):grounds.grass(x,z),{farmView:true});
+  if(extension){root.remove(extension);extension.traverse(o=>o.geometry?.dispose());extension.material.dispose();}
+  extension=buildTerrain(g.extension,(x,z)=>villageRoadDistance(x,z)<.95?LAYER.path:LAYER.grass,{litter:()=>.45});
   extension.name='Existing public road continuation';root.add(extension);
   root.userData.gateway={x:g.x,z:g.z,approach:{...g.approach},clearance:{...g.clearance},lane:g.lane.map(p=>[...p]),extension:{...g.extension}};
  }

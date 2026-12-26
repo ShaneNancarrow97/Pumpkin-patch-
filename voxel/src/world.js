@@ -1,9 +1,11 @@
 import * as THREE from "three";
+import { well, harvestCart, scarecrow, barrow, fireRing, urn } from "./farm-props.js";
 import { Voxels, seeded, vary } from "./voxels.js";
 import { hollowPathDistance } from "./content/hollow-house.js";
 import { onVillageGatewayPath } from "./content/village-gateway.js";
 import { pumpkinBlock } from "./pumpkins.js";
-import { buildGround, grounds, leafAt } from "./ground.js";
+import { bed, wander } from "./ground.js";
+import { buildTerrain, LAYER } from "./farm-terrain.js";
 import { Face } from "./face.js";
 import { PLOT_POSITIONS, inFarmPatch, DROP, GATE_Z, patchShape, HEDGE_ARCH, ROUTE_IN, ROUTE_OUT } from "./content/farm-layout.js";
 
@@ -44,16 +46,10 @@ export const COL = {
   plaster: 0xe2d2b4, timber: 0x3b2618, roof: [0x4a2e2a, 0x553430, 0x3f2724],
   stoneWall: [0x6e6470, 0x5e5662, 0x7c7180],
   leaves: [0x8a2f1e, 0xc2552a, 0xe08a2e, 0x6a2a3a, 0xa8402a, 0x5a2a4a],
-  trunk: 0x2e1f1a, iron: 0x1c1418, fence: 0x4a2e1c, fenceLight: 0x6a4428, lantern: 0xffc46a, window: 0xffb85a,
+  trunk: 0x2e1f1a, iron: 0x1c1418, fence: 0x4a2e1c, fenceLight: 0x6a4428, lantern: 0xffac44, window: 0xffb85a,
   awning: [0xd9782a, 0x5b2a4a], flowers: [0x9d55e6, 0xe8862e, 0xc2552a, 0x7a3fb0, 0xc89cff],
   hay: 0xd9b45a, produce: [0xf0821e, 0xc2352a, 0x9d55e6, 0xe8b23a, 0xd9d2ff],
 };
-// Canopy palettes, dark (underside) to light (sunlit top): red, orange and plum trees.
-export const CANOPY = [
-  [0x5a1820, 0x8a2422, 0xb8361e, 0xdc5a22, 0xf28a34],
-  [0x7a2c16, 0xb0461a, 0xd8701e, 0xf29a30, 0xffc252],
-  [0x3e1634, 0x60204a, 0x88305a, 0xb24862, 0xdc7458],
-];
 
 // The stone path out through the arch at the back, down to the lake.
 const ARCH = HEDGE_ARCH;
@@ -69,114 +65,90 @@ const nearPath = (x, z, width) => {
   return best < width;
 };
 // The yard wears away into grass along a wandering line, never a ruled one.
-const edge = (x, z, width = MAP.w, depth = MAP.d, k = grounds.wander(x, z)) => x < -5.9 + k || x > width - 2.1 + k || z > depth - 2 + k || (z < 2.9 + k * .5 && !nearArchPath(x, z));
+const edge = (x, z, width = MAP.w, depth = MAP.d, k = wander(x, z)) => x < -5.9 + k || x > width - 2.1 + k || z > depth - 2 + k || (z < 2.9 + k * .5 && !nearArchPath(x, z));
 
 // Where leaves lie thickest: under the back row's trees, along the fences and round the big pumpkin, thinning to
 // the odd one in the open yard and none on the patch.
 export const leafDrift = (x, z, width = MAP.w, depth = MAP.d) => {
   const rim = Math.min(x + 7.6, width - .4 - x, depth - 1.4 - z, (z - 2.4) * 1.3);
-  return .045 + .3 * Math.max(0, 1 - Math.max(0, rim) / 4.2) + .12 * Math.max(0, 1 - Math.abs(Math.hypot(x - BIG_PUMPKIN.x, z - BIG_PUMPKIN.z) - 4.2) / 1.6);
+  return .07 + .5 * Math.max(0, 1 - Math.max(0, rim) / 4.2) + .2 * Math.max(0, 1 - Math.abs(Math.hypot(x - BIG_PUMPKIN.x, z - BIG_PUMPKIN.z) - 4.2) / 1.6);
 };
+// Rain that stands in the low places of the walks: [x, z, half-width, half-depth].
+const PUDDLES = [[17.6, 11.5, 1.35, .7], [29.5, 11.3, 1.15, .62], [34.1, 13.7, .8, .75], [5.6, 12.4, 1.1, .6], [-2.7, 21.8, .72, 1.05], [12.3, 26.6, 1.25, .75], [25.8, 26.4, 1.1, .62], [37.4, 9.2, .95, .5], [-2.9, 31.4, .7, 1], [32.8, 34.6, .72, 1.05], [10.8, 35.2, 1.1, .7]];
+const puddle = (x, z) => { let deep = 0; for (const [px, pz, w, d] of PUDDLES) { const r = Math.hypot((x - px) / w, (z - pz) / d) - wander(x * 1.5, z * 1.5) * .3; if (r < 1.25) deep = Math.max(deep, Math.min(1, (1.25 - r) * 1.7)); } return deep; };
 
-// The yard's ground, as a dense height field (ground.js): stone paths, the
-// cobbled yard, grass and leaves round the edges, and the tilled patch with a
-// raised bed under each plot.
+// The yard's ground (farm-terrain.js): flagged paths, the cobbled yard, grass creeping in round the edges, and the
+// tilled patch with a raised, watered bed under each plot.
 export function yardGround({ width = MAP.w, depth = MAP.d, plotsTier = 0, pathEnd = GATE_Z, extraPath = () => false } = {}) {
-  const pad = (x, z) => x > 31 && x < 32.6 && z > 8.6 && z < 10.6;
-  const beds = PLOTS.slice(0, plotsTier >= 4 ? 24 : plotsTier >= 3 ? 18 : 12);
-  return buildGround({ x0: -8, x1: width, z0: -1, z1: depth + 5 }, (x, z) => {
-    if (nearPath(x, z, 0.95) || nearArchPath(x, z) || onVillageGatewayPath(x,z) || pad(x, z) || hollowPathDistance(x, z) < .85 || plotsTier >= 3 && z >= 24 + DROP && z <= pathEnd + .8 && (Math.abs(x - 33) < .95 || Math.abs(x + 3) < .85) || extraPath(x, z)) return littered(x, z, grounds.cobble(x, z, COL.stone, 0.42, 1, 0x2a2430), .5);
-    if (inFarmPatch(x, z, plotsTier)) {
-      for (const p of beds) { const b = grounds.bed(x, z, p); if (b) return b; }
-      return grounds.soil(x, z);
-    }
-    if (edge(x, z, z > MAP.d ? MAP.w : width, x > MAP.w ? MAP.d : depth)) return grounds.grass(x, z);
-    return littered(x, z, grounds.cobble(x, z, COL.yard, 0.34, 2, 0x2a2430), 1);
-  }, { farmView: true });
-  function littered(x, z, cell, k) { const leaf = leafAt(x, z, leafDrift(x, z, width, depth) * k); return leaf === null ? cell : [cell[0], leaf]; }
+  const pad = (x, z) => x > 31 && x < 32.6 && z > 8.6 && z < 10.6, bounds = { x0: -8, x1: width, z0: -1, z1: depth + 5 };
+  const beds = PLOTS.slice(0, plotsTier >= 4 ? 24 : plotsTier >= 3 ? 18 : 12), bx = [Math.min(...beds.map((p) => p.x)) - 1, Math.max(...beds.map((p) => p.x)) + 1], bz = [Math.min(...beds.map((p) => p.z)) - 1, Math.max(...beds.map((p) => p.z)) + 1];
+  // Flags stop where the stones ran out, not along a ruler.
+  const path = (px, pz) => { const x = px + (noise(px * .8, pz * .8, 51) - .5) * .7 + (noise(px * 2.3, pz * 2.3, 53) - .5) * .3, z = pz + (noise(px * .8, pz * .8, 52) - .5) * .6; return laid(x, z); };
+  const laid = (x, z) => nearPath(x, z, .95) || nearArchPath(x, z) || onVillageGatewayPath(x, z) || pad(x, z) || hollowPathDistance(x, z) < .85 || plotsTier >= 3 && z >= 24 + DROP && z <= pathEnd + .8 && (Math.abs(x - 33) < .95 || Math.abs(x + 3) < .85) || extraPath(x, z);
+  const zone = (x, z) => (path(x, z) ? LAYER.path : inFarmPatch(x, z, plotsTier) ? LAYER.soil : edge(x, z, z > MAP.d ? MAP.w : width, x > MAP.w ? MAP.d : depth) ? LAYER.grass : LAYER.yard);
+  const heap = (x, z) => { if (x < bx[0] || x > bx[1] || z < bz[0] || z > bz[1]) return 0; let h = 0; for (const p of beds) if (Math.abs(p.x - x) < .9 && Math.abs(p.z - z) < .7) h = Math.max(h, bed(x, z, p)); return h; };
+  return buildTerrain(bounds, zone, { height: heap,
+    litter: (x, z) => { const k = zone(x, z); return k === LAYER.soil ? 0 : leafDrift(x, z, width, depth) * (k === LAYER.path ? .5 : k === LAYER.grass ? 1.3 : 1); },
+    wet: (x, z) => (heap(x, z) > .1 ? .62 : inFarmPatch(x, z, plotsTier) ? 0 : puddle(x, z)) });
 }
-// The meadow grass beyond the map's edges. It is flat, so its detail is all in its texture and it costs a few
-// quads; it runs under the yard's rim, so no strip of night shows between them.
+// The meadow beyond the map's edges, under the trees: the same grass, thicker with leaves the nearer it lies. It
+// runs under the yard's rim, so no strip of night shows between them.
 function outskirts() {
-  const mesh = buildGround({ x0: -16, x1: MAP.w + 16, z0: -1, z1: MAP.d + 12 }, (x, z) => (x > -7.6 && x < MAP.w - .4 && z < MAP.d + 4.6 ? null : grounds.grass(x, z, .3 + .3 * Math.max(0, 1 - Math.max(-8 - x, x - MAP.w, z - MAP.d - 5, 0) / 5), true)), { farmView: true });
+  const mesh = buildTerrain({ x0: -16, x1: MAP.w + 16, z0: -1, z1: MAP.d + 12 }, () => LAYER.grass, {
+    hole: (x, z) => x > -7.6 && x < MAP.w - .4 && z < MAP.d + 4.6, litter: (x, z) => .4 + .4 * Math.max(0, 1 - Math.max(-8 - x, x - MAP.w, z - MAP.d - 5, 0) / 6) });
   mesh.position.y = -.02; mesh.name = "Outskirts";
   return mesh;
 }
 
-// Autumn trees: a flared, forking trunk under a crown of overlapping leaf clumps, dark in its hollows and
-// underneath and catching the light on top, with loose leaves breaking its outline. Only cells with open air
-// beside them are built.
+// Autumn trees, grown from seed (content/foliage.js): red, orange and plum, with a rust or a gold among them. A
+// size of 1 stands about five and a half units tall.
+const LEAFY = [["crimson", "crimson", "rust"], ["amber", "amber", "gold"], ["plum", "plum", "crimson"]];
 export function tree(v, r, x, z, size, kind = (r() * 3) | 0) {
-  const pal = CANOPY[kind], g = .36, R = 1.95 * size, cy = 3.55 * size, lean = (r() - .5) * .3 * size;
-  for (const [y, h, w, k] of [[0, .5, .72, 0], [.5, 1.1, .5, .3], [1.6, 1.5, .4, 1]]) v.block(x + lean * k, y * size, z, w * size, h * size, w * size * .9, y ? COL.trunk : shade(COL.trunk, .15));
-  for (const [dx, dz] of [[-.42, .1], [.4, .16], [.08, .42], [-.1, -.38]]) v.block(x + dx * size, 0, z + dz * size, .3 * size, .2 * size, .26 * size, COL.trunk);
-  for (const side of [-1, 1]) for (let i = 1; i < 4; i++) v.block(x + lean + side * i * .24 * size, (2.1 + i * .3) * size, z + side * .06, .28 * size, .3 * size, .22 * size, COL.trunk);
-  // The clumps: a heart, a crown and a ring round them, each a little out of round.
-  const clumps = [[0, .02, 0, .66], [(r() - .5) * .3, .5, -.05, .5]], n = 5 + (size > 1 ? 1 : 0), turn = r() * 6.28;
-  for (let i = 0; i < n; i++) { const a = turn + i * 6.283 / n + (r() - .5) * .4, d = .5 + r() * .12; clumps.push([Math.cos(a) * d, -.12 + (r() - .5) * .34, Math.sin(a) * d * .92, .4 + r() * .12]); }
+  v.plant("tree", x, z, { size: size * .92, shape: (r() * 6) | 0, turn: ((r() * 4) | 0) * Math.PI / 2, ramp: LEAFY[kind][(r() * 3) | 0], light: .3 + r() * .4, warm: r() });
   v.mark("shade", x, size, z);
-  const N = Math.ceil(R * 1.12 / g), W = 2 * N + 1, leaf = new Int8Array(W * W * W), at = (i, j, k) => (i < 0 || j < 0 || k < 0 || i >= W || j >= W || k >= W ? 0 : leaf[(i * W + j) * W + k]);
-  const heart = [];
-  for (let i = 0; i < W; i++) for (let j = 0; j < W; j++) for (let k = 0; k < W; k++) {
-    const a = (i - N) * g / R, b = (j - N) * g / R, c = (k - N) * g / R; let best = 9, from = 0;
-    clumps.forEach(([p, q, s, m], id) => { const d = Math.hypot(a - p, (b - q) * 1.12, c - s) / m; if (d < best) { best = d; from = id; } });
-    if (best < 1 - r() * .13) { leaf[(i * W + j) * W + k] = 1; heart.push(i, j, k, from); }
-  }
-  for (let q = 0; q < heart.length; q += 4) {
-    const [i, j, k, from] = heart.slice(q, q + 4), open = !at(i, j + 1, k) * 2 + !at(i, j, k + 1) + !at(i + 1, j, k) * .5 + !at(i - 1, j, k) * .5;
-    if (!open && at(i, j - 1, k) && at(i, j, k - 1)) continue;
-    // Light falls on what faces up and out of each clump, not on the crown as one ball.
-    const [, qy, qz, m] = clumps[from], up = ((j - N) * g / R - qy) / m, out = ((k - N) * g / R - qz) / m, high = (j - N) * g / R;
-    const tone = 1.35 + up * 1.35 + out * .55 + high * .75 + (r() - .5) * .9 + (r() < .05 ? 1 : 0), c = vary(pal[Math.max(0, Math.min(4, Math.round(tone)))], .06, r);
-    const px = x + lean + (i - N) * g, py = cy + (j - N) * g, pz = z + (k - N) * g;
-    v.block(px, py, pz, g, g, g, c);
-    if (open >= 2 && r() < .3) { const f = g * (.45 + r() * .2); v.block(px + (r() - .5) * g, py + (at(i, j + 1, k) ? 0 : g), pz + (at(i, j, k + 1) ? 0 : g * .7), f, f, f, vary(pal[Math.min(4, Math.max(1, Math.round(tone + .6)))], .06, r)); }
-  }
 }
-
 // A round bush of small leaves: green, rust, plum, or green in flower.
-const BUSH = [[0x24331f, 0x33472a, 0x465e34, 0x5e7a40], [0x4a2018, 0x7a3420, 0xa8502a, 0xc87a34], [0x2e1838, 0x4c2656, 0x6e3a78, 0x9458a0], [0x22301f, 0x30432a, 0x415834, 0x567040]];
 export function bush(v, r, x, z, s, kind) {
-  const g = .24, R = .85 * s, lobes = [[0, 0, 1], [-.62, .1, .74], [.6, -.06, .8]];
+  v.plant(kind === 3 ? "blooming" : "bush", x, z, { size: s, shape: (r() * 4) | 0, turn: ((r() * 4) | 0) * Math.PI / 2, ramp: ["green", "rust", "plum", "green"][kind], light: .3 + r() * .4, warm: r() * .7 });
   v.mark("shade", x, s * .55, z);
-  for (let a = -R * 1.7; a <= R * 1.7; a += g) for (let c = -R * 1.1; c <= R * 1.1; c += g) for (let y = 0; y < R * 1.15; y += g) {
-    let best = 9; for (const [p, q, m] of lobes) best = Math.min(best, Math.hypot(a / R - p, (y / R) * .95, c / R - q) / m);
-    if (best > 1 - r() * .16 || best < .66) continue;
-    const tone = Math.max(0, Math.min(3, Math.round(y / R * 2 + c / R * .7 + (r() - .3) * 1.2)));
-    v.block(x + a, y, z + c, g, g, g, vary(BUSH[kind][tone], .07, r));
-    if (kind === 3 && tone > 1 && r() < .2) v.block(x + a, y + g, z + c + .06, .13, .11, .13, COL.flowers[(r() * 5) | 0]);
-  }
 }
+// A swag of leaves from a to b, and leaves blown about: `n` over a disc of `reach`.
+export function garland(v, r, ax, az, bx, bz, y, size = 1) {
+  const long = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(long / (1.02 * size))), turn = -Math.atan2(bz - az, bx - ax);
+  for (let i = 0; i < n; i++) { const t = (i + .5) / n; v.plant("garland", ax + (bx - ax) * t, az + (bz - az) * t, { y, size: long / n / 1.05, shape: (r() * 3) | 0, turn, light: .4 + r() * .3 }); }
+}
+const LEAF_RAMPS = ["crimson", "amber", "rust", "amber", "gold", "crimson"];
+export function fallenLeaf(v, r, x, z, y = .02) { v.plant("leaf", x, z, { y, size: .5 + r() * .42, shape: (r() * 3) | 0, turn: r() * 6.28, tilt: (r() - .5) * .3, ramp: LEAF_RAMPS[(r() * 6) | 0], light: .35 + r() * .5, warm: r() }); }
 
-// A clipped hedge of small leaves along z, lit on top, with a few late flowers.
-function hedge(v, r, x, z0, z1, h = 1) {
-  const g = .2;
-  for (let a = -.36; a < .37; a += g) for (let z = z0; z < z1; z += g) {
-    const top = h - Math.abs(a) * .35 + Math.sin(z * 2.1) * .05;
-    for (let y = 0; y < top; y += g) {
-      const face = y + g >= top || Math.abs(a) > .28 || z < z0 + g || z + g >= z1; if (!face || r() < .05) continue;
-      const lit = y + g >= top; v.block(x + a + (r() - .5) * .05, y, z + (r() - .5) * .05, g, g, g, vary(lit ? [0x5e7436, 0x6c843e, 0x4f652f][(r() * 3) | 0] : [0x33432a, 0x3c4d2c, 0x2b3a26][(r() * 3) | 0], .08, r));
-      if (lit && r() < .07) v.block(x + a, y + g, z, .13, .11, .13, COL.flowers[(r() * 5) | 0]);
-    }
-  }
+// What grows round the farm under its trees, crowding thicker the further from the yard: bushes at the trees' feet,
+// tussocks, late flowers, toadstools. `open(x, z)` says where nothing may stand.
+export function undergrowth(v, r, { x0, x1, z0, z1 }, open, { bushes = 1, tufts = 1 } = {}) {
+  const taken = [], free = (x, z, gap) => !open(x, z, gap) && taken.every(([a, b, g]) => Math.hypot(a - x, b - z) > g + gap), area = (x1 - x0) * (z1 - z0), at = () => [x0 + r() * (x1 - x0), z0 + r() * (z1 - z0)];
+  for (let i = 0; i < area * .34 * bushes; i++) { const [x, z] = at(), s = .7 + r() * .6; if (!free(x, z, s * .75)) continue; taken.push([x, z, s * .75]); bush(v, r, x, z, s, [0, 0, 3, 1, 2, 0, 1][(r() * 7) | 0]); }
+  for (let i = 0; i < area * 1.7 * tufts; i++) { const [x, z] = at(); if (noise(x * .35, z * .35, 31) + r() * .5 < .62 || !free(x, z, .25)) continue; v.plant("tuft", x, z, { size: .8 + r() * .7, shape: (r() * 4) | 0, turn: r() * 6.28, ramp: r() < .82 ? "green" : "straw", light: .25 + r() * .5, warm: r() * .6 }); }
+  for (let i = 0; i < area * .2 * tufts; i++) { const [x, z] = at(); if (!free(x, z, .3)) continue; const k = r(); if (k < .72) v.plant("flowers", x, z, { size: .9 + r() * .5, shape: (r() * 3) | 0, turn: r() * 6.28, ramp: "green", light: .4 + r() * .4 }); else v.plant("toadstools", x, z, { size: .9 + r() * .6, shape: (r() * 2) | 0, turn: r() * 6.28 }); }
 }
 
 // A lantern: an iron cage of four bars round warm glass with the flame's hot heart, a stepped cap and a ring.
 // Every one marks its glow for the ground and the air (farm-atmosphere.js); only some ask for a real light.
-function lantern(v, x, y, z, lights, light = true) {
-  v.block(x, y, z, .44, .07, .44, COL.iron);
-  v.block(x, y + .07, z, .28, .42, .28, COL.lantern, true);
-  v.block(x, y + .13, z + .02, .13, .22, .28, 0xffeab8, true);
-  for (const dx of [-.17, .17]) for (const dz of [-.17, .17]) v.block(x + dx, y + .07, z + dz, .05, .42, .05, COL.iron);
-  v.block(x, y + .49, z, .46, .06, .46, COL.iron); v.block(x, y + .55, z, .3, .08, .3, COL.iron); v.block(x, y + .63, z, .1, .1, .1, COL.iron);
+export function lantern(v, x, y, z, lights, light = true) {
+  v.block(x, y, z, .54, .08, .54, COL.iron); v.block(x, y + .08, z, .42, .04, .42, 0x4a3a34);
+  v.block(x, y + .12, z, .36, .48, .36, COL.lantern, true);
+  v.block(x, y + .2, z + .02, .15, .24, .36, 0xffdc8e, true);
+  for (const dx of [-.21, .21]) for (const dz of [-.21, .21]) v.block(x + dx, y + .08, z + dz, .065, .52, .065, COL.iron);
+  for (const [dx, dz] of [[0, .205], [.205, 0], [-.205, 0]]) v.block(x + dx, y + .34, z + dz, dx ? .03 : .36, .035, dx ? .36 : .03, COL.iron);
+  v.block(x, y + .6, z, .58, .07, .58, COL.iron); v.block(x, y + .67, z, .42, .08, .42, 0x3a3038); v.block(x, y + .75, z, .24, .08, .24, COL.iron); v.block(x, y + .83, z, .09, .12, .09, COL.iron);
   if (light) lights.push({ x, y: y + 0.3, z });
   v.mark("glow", x, y + .3, z);
 }
 
+// A lantern on its post: a stone footing, a chamfered oak post bound in iron, and brackets under the lamp.
 export function lanternPost(v, x, z, lights, light = true) {
-  v.block(x, 0, z, .38, .16, .38, COL.woodDark); v.block(x, .16, z, .3, .1, .3, COL.fence);
-  v.block(x, .26, z, .22, 1.44, .22, COL.fence);
-  v.block(x, 1.7, z, .28, .1, .28, COL.fenceLight); v.block(x, 1.8, z, .38, .1, .38, COL.fence);
+  v.block(x, 0, z, .5, .12, .5, 0x4c4452); v.block(x, .12, z, .4, .1, .4, 0x5e5564);
+  v.block(x, .22, z, .28, .16, .28, COL.woodDark); v.block(x, .38, z, .22, 1.3, .22, COL.fence); v.block(x, .4, z + .06, .1, 1.26, .12, COL.fenceLight);
+  for (const y of [.62, 1.4]) v.block(x, y, z, .25, .06, .25, COL.iron);
+  for (const d of [-1, 1]) { v.block(x + d * .17, 1.56, z, .1, .12, .1, COL.fence); v.block(x, 1.56, z + d * .17, .1, .12, .1, COL.fence); }
+  v.block(x, 1.68, z, .46, .1, .46, COL.fenceLight); v.block(x, 1.78, z, .36, .12, .36, COL.fence);
   lantern(v, x, 1.9, z, lights, light);
 }
 
@@ -197,11 +169,8 @@ function bench(v, x, z) {
 }
 
 function flowers(v, r, x, z, n = 6) {
-  for (let i = 0; i < n; i++) {
-    const fx = x + (r() - 0.5) * 0.9, fz = z + (r() - 0.5) * 0.7;
-    v.box(fx, 0, fz, 0.05, 0.22, 0.05, 0x3d5a2a);
-    v.box(fx - 0.06, 0.22, fz - 0.06, 0.17, 0.12, 0.17, COL.flowers[(r() * 5) | 0]);
-  }
+  for (let i = 0; i < Math.ceil(n / 3); i++) v.plant("flowers", x + (r() - .5) * .8, z + (r() - .5) * .5, { size: 1 + r() * .4, shape: (r() * 3) | 0, turn: r() * 6.28, ramp: "green", light: .5 + r() * .3 });
+  v.plant("tuft", x + (r() - .5) * .6, z - .1, { size: .7 + r() * .3, shape: (r() * 4) | 0, ramp: "green", light: .4 });
 }
 
 // The cottage and the shop are built finer than the rest of the farm, at the
@@ -275,17 +244,16 @@ export function wallLantern(v, x, y, z) {
   v.box(x - 0.14, y, z + 0.08, 0.28, 0.06, 0.28, iron);
 }
 
-// A little pumpkin, ribbed in a few boxes: the middle lobe catches the light,
-// creases either side, and the lobes round away into shade at the sides, under
-// a stem that curls over at the tip.
+// A little pumpkin in a few boxes: ribs that run over its crown from front to back and side to side, standing out of
+// a darker body so each crease reads from above, a dimple, and a stem that curls over at the tip. Its colour is
+// taken down a little, since small things stand close to lamps.
 export function gourd(v, x, y, z, s, colour) {
-  v.box(x - s / 2, y + s * 0.12, z - s * 0.3, s, s * 0.4, s * 0.6, shade(colour, 0.26));
-  v.box(x - s * 0.42, y + s * 0.04, z - s * 0.42, s * 0.84, s * 0.56, s * 0.84, shade(colour, 0.08));
-  v.box(x - s * 0.3, y, z - s / 2, s * 0.6, s * 0.62, s, colour);
-  v.box(x - s * 0.13, y + s * 0.04, z + s / 2, s * 0.26, s * 0.54, 0.006, tint(colour, 0.14));
-  for (const dx of [-0.3, 0.25]) v.box(x + dx * s, y + s * 0.1, z + s / 2, s * 0.05, s * 0.44, 0.006, shade(colour, 0.38));
-  v.box(x - s * 0.05, y + s * 0.56, z - s * 0.05, s * 0.1, s * 0.22, s * 0.1, 0x5e5a26);
-  v.box(x - s * 0.01, y + s * 0.72, z - s * 0.05, s * 0.14, s * 0.06, s * 0.1, 0x7a7430);
+  const lobe = (w, h, d, dx, dy, c) => v.box(x + (dx - w / 2) * s, y + dy * s, z - d * s / 2, w * s, h * s, d * s, c), crease = shade(colour, .52);
+  lobe(.82, .54, .8, 0, .04, crease);
+  lobe(1, .36, .3, 0, .13, shade(colour, .3)); lobe(.92, .5, .2, 0, .07, shade(colour, .24));
+  lobe(.24, .62, .98, 0, .02, shade(colour, .06)); for (const side of [-1, 1]) lobe(.19, .57, .92, side * .27, .035, shade(colour, side < 0 ? .16 : .22));
+  lobe(.2, .06, .2, 0, .61, crease);
+  v.box(x - s * .05, y + s * .6, z - s * .06, s * .11, s * .2, s * .11, 0x55602a); v.box(x - s * .02, y + s * .76, z - s * .06, s * .17, s * .07, s * .1, 0x77803a);
 }
 
 // The yard in front of the cottage: stone steps up to the door with pumpkins
@@ -322,26 +290,46 @@ function cottageYard(v, r, lights) {
   return { door: { x, z: front + 1.2 } };
 }
 
-function bigPumpkinStage(v, r) {
-  const { x, z } = BIG_PUMPKIN;
-  for (let a = 0; a < Math.PI * 2; a += Math.PI / 18) for (let rr = 0; rr < 2.6; rr += 0.5)
-    v.block(x + Math.cos(a) * rr, 0, z + Math.sin(a) * rr * 0.9, 0.55, 0.5, 0.55, rr > 2.2 ? 0x4a1e1a : vary(0x6a2a20, 0.1, r)); // round wine-red dais
-  for (let a = 0.3; a < Math.PI * 2; a += Math.PI / 6) {
-    const cx = x + Math.cos(a) * 2.9, cz = z + Math.sin(a) * 2.6, h = 0.22 + ((a * 7) % 3) * 0.08;
-    v.block(cx, 0, cz, 0.14, h, 0.14, 0xe8dcc8);                                       // candles
-    v.block(cx, h, cz, 0.07, 0.12, 0.07, 0xffd36a, true);
+// A round step laid in runs along x: `tone(d, a, i)` gives each cell its colour by its distance out and its angle.
+function roundStep(v, x, z, y, h, rx, rz, tone, cell = .16) {
+  const n = Math.ceil(rx / cell), m = Math.ceil(rz / cell);
+  for (let k = -m; k <= m; k++) {
+    let from = null, c0 = 0; const zz = z + k * cell, flush = (i) => { if (from !== null) v.box(x + (from - .5) * cell, y, zz - cell / 2, (i - from) * cell, h, cell, c0); from = null; };
+    for (let i = -n; i <= n + 1; i++) { const d = Math.hypot(i * cell / rx, k * cell / rz), c = d <= 1 ? tone(d, Math.atan2(k, i), i) : null; if (from !== null && c !== c0) flush(i); if (c !== null && from === null) { from = i; c0 = c; } }
   }
-  flowers(v, r, x - 3.2, z + 2.2, 5); flowers(v, r, x + 3, z - 2.4, 4);
+}
+// The big pumpkin's dais: a kerb of old stones, two rounds of plum-stained boards laid like a wheel, a brass band,
+// and candles that have burnt all evening, among leaves, little pumpkins and vines.
+function bigPumpkinStage(v, r) {
+  const { x, z } = BIG_PUMPKIN, wood = [0x5a2430, 0x662a34, 0x4e1f2c, 0x5f2632], spoke = (a, n) => Math.floor((a / 6.2832 + 1) * n);
+  roundStep(v, x, z, 0, .16, 3.2, 2.9, (d, a) => (d > .9 ? [0x6b6272, 0x5a5262, 0x786f80, 0x625a6a][spoke(a, 26) % 4] : 0x2c1a20));
+  roundStep(v, x, z, .16, .14, 2.86, 2.58, (d, a) => (d > .93 ? 0x3a1620 : wood[(spoke(a, 34) * 7) % 4]));
+  roundStep(v, x, z, .3, .2, 2.42, 2.16, (d, a) => (d > .93 ? 0x9a6a34 : d > .86 ? 0x3a1620 : wood[(spoke(a, 28) * 5 + (d > .5 ? 1 : 0)) % 4]));
+  for (let i = 0; i < 13; i++) {
+    const a = .35 + i * 6.283 / 13, out = i % 2 ? 1 : .88, cx = x + Math.cos(a) * 2.66 * out, cz = z + Math.sin(a) * 2.4 * out, y = out < 1 ? .5 : .3, h = .16 + ((i * 5) % 4) * .07; if (Math.sin(a) < -.75) continue;
+    v.block(cx, y, cz, .2, .03, .2, 0x7a5228); v.block(cx, y + .03, cz, .13, h, .13, 0xe8dcc8); v.block(cx + .05, y + .03, cz + .05, .05, h * .55, .05, 0xf6eedc);
+    v.block(cx, y + h + .03, cz, .02, .04, .02, 0x2a1a14); v.block(cx, y + h + .06, cz, .06, .12, .06, 0xffd36a, true); v.mark("candle", cx, y + h + .1, cz);
+  }
+  for (const [a, s, c] of [[.95, .3, 0xf0821e], [1.2, .22, 0xd9d2ff], [2.35, .28, 0xe8b23a], [2.6, .2, 0x9d55e6], [3.5, .26, 0xf0821e], [-.2, .24, 0xe8862e]]) gourd(v, x + Math.cos(a) * 3.42, 0, z + Math.sin(a) * 3.12, s, c);
+  for (let i = 0; i < 54; i++) { const a = r() * 6.28, d = 1.02 + r() * .35; fallenLeaf(v, r, x + Math.cos(a) * 3.2 * d, z + Math.sin(a) * 2.9 * d); }
+  flowers(v, r, x - 3.6, z + 1.9, 6); flowers(v, r, x + 3.5, z - 1.8, 5);
+  for (const a of [.5, 1.7, 2.9, 3.8]) v.plant("tuft", x + Math.cos(a) * 3.35, z + Math.sin(a) * 3.05, { size: .8, shape: (a * 3) | 0, ramp: "green", light: .4 });
 }
 
-// Pale stones edging the patch, each a little rounded and set at its own height.
-function patchBorder(v, r) {
-  const p = patchShape(0);
-  for (let a = 0; a < Math.PI * 2; a += 0.05) {
-    const x = p.x + Math.cos(a) * (p.rx + 0.3), z = p.back + Math.sin(a) * (p.rz + 0.3), h = 0.14 + r() * 0.08, c = vary(0xa89cb0, 0.12, r);
-    if (nearPath(x, z, 1.2)) continue;
-    v.block(x, 0, z, 0.26, h, 0.26, c);
-    v.block(x, h, z, 0.18, 0.05, 0.18, vary(c, 0.06, r));
+// Pale stones edging the patch, each cut square and set by hand: a wide foot, a worn top, moss in the odd joint.
+export function patchBorder(v, r, tier = 0) {
+  const p = patchShape(tier), rx = p.rx + .32, rz = p.rz + .32, stone = (x, z) => {
+    if (!tier && nearPath(x, z, 1.2)) return;
+    const w = .3 + r() * .06, h = .2 + r() * .09, c = vary([0x8f8498, 0x82788e, 0x9a8ea2, 0x776e82][(r() * 4) | 0], .06, r);
+    v.block(x, 0, z, w, h, w, c); v.block(x + (r() - .5) * .04, h, z, w * .74, .05, w * .74, vary(c, .05, r)); if (r() < .22) v.block(x + .1, 0, z + w / 2, .14, .09 + r() * .06, .06, 0x4a5a2a);
+  };
+  for (const [cz, side] of [[p.back, -1], [p.front, 1]]) for (let a = 0; a < Math.PI - .02; a += .4 / Math.hypot(Math.sin(a) * rx, Math.cos(a) * rz)) stone(p.x + Math.cos(a) * rx, cz + side * Math.sin(a) * rz);
+  for (const x of [p.x - rx, p.x + rx]) for (let z = p.back + .4; z < p.front - .2; z += .4) stone(x, z);
+  // Vines run out from every bed towards its neighbours, leaves up, and leave the pumpkins in view.
+  const beds = PLOTS.slice(0, tier >= 4 ? 24 : tier >= 3 ? 18 : 12); for (const bed of beds) for (const side of [-1, 1]) {
+    const x = bed.x + side * (1.42 + r() * .12), z = bed.z + (r() - .5) * .5, lean = (r() - .5) * .9; if (!inFarmPatch(x + side * .8, z, tier)) continue;
+    v.plant("vine", x, z, { size: .92 + r() * .16, shape: (r() * 3) | 0, turn: (side < 0 ? Math.PI : 0) + lean, ramp: r() < .16 ? "rust" : "green", light: .36 + r() * .3, warm: r() * .5 });
+    if (r() < .6) v.plant("vine", bed.x + side * (.9 + r() * .7), bed.z + 1.25 + r() * .15, { size: .8 + r() * .16, shape: (r() * 3) | 0, turn: r() * .8 - .4 + (r() < .5 ? Math.PI : 0), ramp: "green", light: .32 + r() * .3, warm: r() * .5 });
   }
 }
 
@@ -413,6 +401,7 @@ function produceCrate(v, r, x, z, w = 1.1) {
   const d = 0.7, x0 = x - w / 2, z0 = z - d / 2;
   v.box(x0 + 0.04, 0.02, z0 + 0.04, w - 0.08, 0.42, d - 0.08, COL.hay);
   for (const [y, h] of [[0, 0.14], [0.18, 0.13], [0.35, 0.13]]) for (const sz of [z0, z0 + d - 0.04]) v.box(x0, y, sz, w, h, 0.04, vary(COL.woodLight, 0.08, r));
+  for (const [y, h] of [[0, 0.14], [0.18, 0.13], [0.35, 0.13]]) for (const sx of [x0, x0 + w - 0.04]) v.box(sx, y, z0 + 0.04, 0.04, h, d - 0.08, vary(COL.woodLight, 0.08, r));
   for (const sx of [x0, x0 + w - 0.06]) v.box(sx, 0, z0 + d - 0.06, 0.06, 0.5, 0.07, COL.woodDark);
   v.box(x - 0.13, 0.2, z0 + d, 0.26, 0.08, 0.005, 0x3a2418);                          // the farm's stencilled mark
   // Two rows of little pumpkins with a gap between each, so they read as pumpkins rather than a heap.
@@ -476,6 +465,18 @@ function shop(v, r, lights) {
   // The shell: back and side walls, mostly hidden under the awning but solid for shadows.
   v.box(x0, 0, z0, w, 4.6, 0.4, COL.woodDark);
   for (const sx of [x0, x1 - 0.4]) v.box(sx, 0, z0, 0.4, 3.6, d, COL.wood);
+  // Its sides and back, for whoever walks round: weatherboards in a timber frame, a lit window, herbs hung to dry.
+  for (const s of [-1, 1]) {
+    const sx = s < 0 ? x0 : x1, on = (t) => sx + s * t;
+    for (let j = 0; j < 15; j++) for (let q = 0; q < 3; q++) v.block(on(.03 + (j % 2) * .012), .14 + j * .228, z0 + .88 + q * 1.62, .06, .21, 1.6, vary((j + q) % 5 === 2 ? 0x6a4630 : 0x7c5338, .06, r));
+    v.block(on(.07), 0, z0 + d / 2, .16, .2, d + .06, 0x5e5564); v.block(on(.08), 1.74, z0 + d / 2, .1, .15, d, COL.timber); v.block(on(.08), 3.44, z0 + d / 2, .12, .18, d + .06, COL.timber);
+    for (const dz of [.1, 2.5, 4.9]) v.block(on(.09), .16, z0 + dz, .12, 3.3, .2, COL.timber);
+    for (let k = 0; k < 11; k++) v.block(on(.085), .24 + k * .14, z0 + 2.76 + k * .19, .09, .17, .22, 0x5a3826);
+    v.block(on(.09), 2.02, z0 + 1.3, .1, 1.16, 1.1, COL.timber); v.box(on(.11) - .03, 2.12, z0 + .85, .06, .96, .9, 0xffb95a, true); for (const dz of [-.15, .15]) v.block(on(.16), 2.12, z0 + 1.3 + dz, .04, .96, .05, COL.timber); v.block(on(.16), 2.56, z0 + 1.3, .04, .06, .9, COL.timber);
+    v.block(on(.2), 1.94, z0 + 1.3, .3, .08, 1.24, 0x8a5e3c); v.plant("flowers", on(.24), z0 + 1.3, { y: 2.02, size: .8, shape: s < 0 ? 0 : 2, light: .6 });
+    for (let k = 0; k < 4; k++) { const dz = 3.0 + k * .46; v.block(on(.2), 3.08, z0 + dz, .03, .34, .03, 0xb59a68); v.block(on(.2), 2.62 + (k % 2) * .06, z0 + dz, .16, .48, .2, [0x6a7a3a, 0x9a4a8a, 0xb8862e, 0x5a6e34][k]); v.block(on(.2), 3.02, z0 + dz, .09, .07, .11, 0x8a6a3a); }
+  }
+  for (let j = 0; j < 19; j++) for (let q = 0; q < 5; q++) v.block(x0 + .9 + q * 1.8, .14 + j * .228, z0 - .03 - (j % 2) * .012, 1.78, .21, .06, vary((j * 2 + q) % 7 === 2 ? 0x5e3e2b : 0x70492f, .06, r));
   // The gable: boards and battens inside carved bargeboards, a fascia under
   // the sign carved with pumpkins and moons, and moon windows lit from within.
   const G = new Face(96, 24, B), edge = (i, j) => 48 - (j + 0.5) * 1.07 - Math.abs(i + 0.5 - 48);
@@ -503,7 +504,7 @@ function shop(v, r, lights) {
   for (let j = 1, k = 0; j < 23; j += 3) for (const side of [-1, 1]) {
     const bx = x + side * ((48 - 1.07 * (j + 0.5)) * B - 0.13), by = 4.6 + j * B;
     v.box(bx - 0.02, by + 0.05, z0 + 0.52, 0.04, 0.04, 0.05, COL.iron);
-    v.box(bx - 0.045, by - 0.05, z0 + 0.55, 0.09, 0.1, 0.08, [0xffc46a, 0xffd894, 0xff9a4a, 0xc89cff][k++ % 4], true);
+    v.box(bx - 0.045, by - 0.05, z0 + 0.55, 0.09, 0.1, 0.08, [0xffa63c, 0xffc65c, 0xff8630, 0xb87cff][k++ % 4], true);
   }
   // A roof of small shingles from under the gable out to mid-stall, with
   // moss in patches and an iron stovepipe under a coolie hat.
@@ -623,47 +624,82 @@ function shop(v, r, lights) {
   produceCrate(v, r, x1 + 0.6, z); cask(v, r, x1 + 0.6, z - 1.5);
   chalkboard(v, x0 - 1.1, counterZ - 1.2);
   banner(v, x1 - 0.175, counterZ - 0.35, true);
+  // Dressed for the harvest: leaves up both bargeboards, two lanterns hung under the awning, and casks at its feet.
+  for (let j = 1; j < 22; j += 3) for (const side of [-1, 1]) v.plant("garland", x + side * ((48 - 1.07 * j) * B - .02), z0 + .62, { y: 4.62 + j * B, size: .62 + (j % 2) * .1, shape: j % 3, turn: side * -.55, light: .5, warm: .4 });
+  for (const dx of [-3.1, 3.1]) { v.block(x + dx, 3.42, counterZ - .52, .03, .5, .03, COL.iron); lantern(v, x + dx, 2.62, counterZ - .52, [], false); }
+  for (const [px, pz, k] of [[x0 - .75, counterZ - .9, 0], [x1 + .75, counterZ - 2, 1]]) { cask(v, r, px, pz); v.plant(k ? "blooming" : "bush", px, pz - .85, { size: .62, shape: k, ramp: k ? "green" : "crimson", light: .5 }); }
   return { lights: [{ x: x - 2, y: 3, z: counterZ - 1.5 }, { x: x + 2.4, y: 3, z: counterZ - 1.5 }] };
 }
 
-// Shared picket detail for the original boundary and purchased land.
+// Shared picket detail for the original boundary and purchased land: stout capped posts on stone every couple of
+// paces, two heavy rails, and pickets between them, cut to a point, none quite true, with moss at the foot. Autumn
+// leaves wind along it here and there.
 export function fenceRun(v, r, ax, az, bx, bz, skip = () => false) {
-  const len = Math.hypot(bx - ax, bz - az), n = Math.round(len / 0.4), ux = (bx - ax) / len, uz = (bz - az) / len;
+  const len = Math.hypot(bx - ax, bz - az), n = Math.round(len / .4), ux = (bx - ax) / len, uz = (bz - az) / len, along = !!ux, tones = [0x6d452a, 0x7a5032, 0x623c24, 0x75492c];
+  const plank = (x, y, z, l, h, t, c) => v.block(x, y, z, along ? l : t, h, along ? t : l, c);
   for (let i = 0; i <= n; i++) {
-    const x = ax + ux * i * 0.4, z = az + uz * i * 0.4;
+    const x = ax + ux * i * .4, z = az + uz * i * .4;
     if (skip(x, z)) continue;
-    if (i % 4 === 0) { v.block(x, 0, z, 0.24, 1.25, 0.24, COL.fence); v.block(x, 1.25, z, 0.3, 0.08, 0.3, COL.fenceLight); }
-    else v.block(x, 0, z, ux ? 0.16 : 0.08, 0.95 + (i % 2) * 0.06, uz ? 0.16 : 0.08, vary(COL.fenceLight, 0.12, r));
-    if (i < n && !skip(x + ux * 0.4, z + uz * 0.4)) for (const y of [0.3, 0.75]) v.box(Math.min(x, x + ux * 0.4), y, Math.min(z, z + uz * 0.4), Math.abs(ux) * 0.4 + 0.08, 0.1, Math.abs(uz) * 0.4 + 0.08, COL.fence);
+    if (i % 5 === 0 || i === n) {
+      v.block(x, 0, z, .42, .12, .42, vary(0x5a5262, .08, r)); v.block(x, .12, z, .3, 1.12, .3, vary(COL.fence, .06, r)); v.block(x, .2, z + (along ? .1 : 0), .16, .96, along ? .12 : .16, COL.fenceLight);
+      v.block(x, 1.24, z, .4, .08, .4, 0x7d5433); v.block(x, 1.32, z, .28, .08, .28, COL.fenceLight); v.block(x, 1.4, z, .14, .06, .14, 0x7d5433);
+      if (r() < .3) v.block(x + .08, .12, z + .16, .2, .1 + r() * .1, .04, 0x4a5a2a);
+      if (r() < .26 && i < n - 5 && !skip(x + ux * 2, z + uz * 2)) garland(v, r, x + ux * .1, z + uz * .1 + (along ? .1 : 0), x + ux * 1.9, z + uz * 1.9 + (along ? .1 : 0), 1.12, .95);
+    } else {
+      const h = .86 + (i % 2) * .07 + (r() - .5) * .08, c = vary(tones[(r() * 4) | 0], .08, r), off = (r() - .5) * .05;
+      plank(x + ux * off, .06, z + uz * off, .19, h, .08, c); plank(x + ux * off, .06 + h, z + uz * off, .11, .08, .08, vary(c, .05, r));
+      if (r() < .12) plank(x, .02, z + (along ? .06 : 0), .16, .14, .05, 0x46552a);
+    }
+    if (i < n && !skip(x + ux * .4, z + uz * .4)) for (const y of [.26, .68]) v.box(Math.min(x, x + ux * .4), y, Math.min(z, z + uz * .4) - (along ? .09 : 0), Math.abs(ux) * .4 + .07, .12, Math.abs(uz) * .4 + .07, y > .5 ? 0x5e3a24 : COL.fence);
   }
 }
 
 
-// Wooden picket fences: round the front and sides, and across the back to the arch.
-function fence(v, r, lights, front = v) {
-  const run = (...args) => fenceRun(v, r, ...args);
-  const f = 24.6 + DROP;
-  fenceRun(front, r, -7.6, f, MAP.w - 0.4, f, (x) => x > 31.2 && x < 34.8 || x > -4.4 && x < -1.6);
+// A long planter of oak boards, brimming.
+function planter(v, r, x, z, w, bloom) {
+  v.block(x, 0, z, w, .06, .56, COL.woodDark);
+  for (const [y, c] of [[.06, 0x6d452a], [.22, 0x7a5032]]) v.block(x, y, z, w, .15, .6, vary(c, .05, r));
+  v.block(x, .37, z, w + .06, .05, .66, 0x8a5e3c); for (const d of [-1, 1]) v.block(x + d * (w / 2 - .06), 0, z, .12, .4, .64, COL.woodDark);
+  v.block(x, .36, z, w - .1, .05, .5, 0x2e1f16);
+  for (let i = 0, n = Math.round(w / .5); i < n; i++) { const at = x - w / 2 + (i + .5) * w / n; v.plant(i % 2 ? "flowers" : "blooming", at, z + (r() - .5) * .12, { y: .38, size: i % 2 ? 1.25 : .34, shape: bloom, ramp: "green", light: .55 + r() * .2, turn: r() * 6.28 }); }
+}
+// Straw bales stacked two and one, for the corner by the lane.
+function baleStack(v, r, x, z) { bale(v, r, x - .62, z, 1.2); bale(v, r, x + .64, z + .05, 1.2); const high = new Voxels(); bale(high, r, x + .05, z - .02, 1.15); for (const b of high.solid) v.solid.push([b[0], b[1] + .62, ...b.slice(2)]); }
+
+// The farm's front: its fence and gates, lanterns on their posts, and what the crew has set out along it. The
+// purchased south field moves the lot down to its own edge (farm-expansion-world.js).
+export function farmFront(v, r, f, lights) {
+  fenceRun(v, r, -7.6, f, MAP.w - .4, f, (x) => x > 31.2 && x < 34.8 || x > -4.4 && x < -1.6);
+  for (const x of [-4.5, -1.5]) lanternPost(v, x, f, lights);
+  for (const x of [4, 10, 16, 24, 30.6, 35.4]) lanternPost(v, x, f + .5, lights);
+  planter(v, r, 7, f + .62, 2.4, 0); planter(v, r, 20, f + .62, 3, 2); planter(v, r, 27.3, f + .62, 2.2, 1);
+  bench(v, 13, f + .85); baleStack(v, r, 37.6, f + 1.1); cask(v, r, 1.6, f + .75); produceCrate(v, r, 2.7, f + .8, 1.1);
+  for (const [x, s, c] of [[11.4, .5, 0xf0821e], [11.95, .34, 0xd9d2ff], [18, .42, 0xe8b23a], [22.1, .5, 0xf0821e], [29.2, .4, 0x9d55e6], [36, .46, 0xf0821e], [36.35, .3, 0xd9d2ff]]) pumpkinBlock(v, x, 0, f + .75 + (s < .4 ? .3 : 0), s, c, r);
+  for (const [x, s, k] of [[-6.4, 1, 0], [.2, .9, 2], [5, .8, 3], [9.4, 1, 1], [15, .85, 3], [17.2, 1.05, 0], [23.6, .95, 2], [25.4, .8, 0], [29.6, 1.05, 1], [39.4, 1, 3]]) bush(v, r, x, f + 1.9 + r() * .5, s, k);
+  undergrowth(v, r, { x0: -7.4, x1: 41, z0: f + 1.5, z1: f + 6.4 }, (x, z, gap) => Math.abs(x - 33) < 1.4 + gap || Math.abs(x + 3) < 1.3 + gap, { bushes: .55 });
+  for (let i = 0; i < 170; i++) { const x = -7 + r() * 47, z = f - 1.6 + r() * 5; fallenLeaf(v, r, x, z); }
+}
+
+// Wooden picket fences round the sides, and across the back to the arch.
+function fence(v, r, lights) {
+  const run = (...args) => fenceRun(v, r, ...args), f = 24.6 + DROP;
   run(-7.6, 2.9, -7.6, f);
   run(-7.6, 2.9, 1, 2.9);
-  for (const x of [-4.5, -1.5]) lanternPost(front, x, f, lights, false);
   run(39.6, 12.4, 39.6, f, (x, z) => nearPath(x, z, 1.2));
   run(11.2, 2.9, 27.4, 2.9, (x) => x > ARCH.x - 1.6 && x < ARCH.x + 1.6);
-  for (const x of [4, 10, 16, 24, 30.6, 35.4]) lanternPost(front, x, f + 0.5, lights, x !== 10 && x !== 24);
-  for (const z of [14, 20]) lanternPost(v, -6.9, z + DROP, lights, z === 20);
-  for (const z of [16, 21.6]) lanternPost(v, 39.1, z + DROP, lights, false);
+  for (const z of [14, 20]) lanternPost(v, -6.9, z + DROP, lights);
+  for (const z of [16, 21.6]) lanternPost(v, 39.1, z + DROP, lights);
 }
 
 // The leafy arch over the back gate, with lanterns on its posts.
 function arch(v, r, lights) {
   const { x, z } = ARCH;
-  for (const dx of [-1.5, 1.5]) { v.block(x + dx, 0, z, 0.32, 2.9, 0.32, COL.fence); lantern(v, x + dx, 2.9, z + 0.3, lights, dx < 0); }
-  // Leaves in clumps along the bow, small and lit from above, spilling a little down each post.
-  for (let a = -.32; a <= Math.PI + .32; a += .05) for (let rr = 1.38; rr < 2.35; rr += .2) for (let dz = -.44; dz < .5; dz += .22) {
-    const lump = Math.sin(a * 7) * .16 + Math.sin(a * 13 + 1) * .08; if (rr > 2.1 + lump || r() < .22 || (rr < 2 + lump && Math.abs(dz) < .3 && rr > 1.5)) continue;
-    const tone = Math.max(0, Math.min(4, Math.round(1.1 + (rr - 1.4) * 1.6 * Math.max(.2, Math.sin(a)) + dz * .9 + (r() - .4) * 1.4)));
-    v.block(x + Math.cos(a) * rr * 1.05, 2.4 + Math.sin(a) * rr * .95, z + dz, .23, .23, .23, vary(CANOPY[Math.sin(a * 5 + 2) > -.1 ? 0 : 1][tone], .07, r));
+  for (const dx of [-1.5, 1.5]) {
+    v.block(x + dx, 0, z, .56, .2, .56, 0x5a5262); v.block(x + dx, .2, z, .44, .12, .44, 0x6b6272); v.block(x + dx, .32, z, .32, 2.3, .32, COL.fence); v.block(x + dx, .4, z + .1, .16, 2.1, .14, COL.fenceLight);
+    lantern(v, x + dx, 2.9, z + .55, lights, dx < 0); v.block(x + dx, 2.62, z + .3, .1, .1, .6, COL.iron);
+    v.plant("ivy", x + dx * 1.02, z + .17, { size: .62, shape: dx < 0 ? 0 : 2, ramp: "crimson", light: .5 });
   }
+  v.plant("arch", x, z, { light: .55, warm: .4 });
 }
 
 // String lights draped along the back fence either side of the arch.
@@ -673,164 +709,69 @@ function stringLights(v) {
       const px = x + t * 1.6, y = 1.55 - Math.sin(t * Math.PI) * 0.35;
       if (px > bx) break;
       v.block(px, y + 0.14, 2.9, 0.06, 0.04, 0.06, COL.iron);
-      v.block(px, y, 2.9, 0.13, 0.15, 0.13, [0xffc46a, 0xffd894, 0xff9a4a, 0xc89cff][Math.round(px * 3) % 4], true);
+      v.block(px, y, 2.9, 0.13, 0.15, 0.13, [0xffa63c, 0xffc65c, 0xff8630, 0xb87cff][Math.round(px * 3) % 4], true);
     }
   }
-}
-
-// The far shore, painted as pixel art on a backdrop that leans back to face the
-// camera: night sky, crescent moon, mountains, the castle on its hill, a lakeside
-// village and its reflections. One pixel is an eighth of a world unit, the same
-// grain as the finest voxels, so it reads as part of the voxel world.
-export function buildBackdrop(pitch) {
-  // The far shore sits just above the back row of trees (about 6 tall, a unit in
-  // front of it) as the camera sees them, so the lake and the village lights show
-  // over them at any tilt. The sky runs on up, darkest, for a zoomed-out tall phone.
-  const shore = 6 * Math.cos(pitch) - 1.6 * Math.sin(pitch) + 0.4;
-  // Wide enough to sit behind the wilds' hills on both sides (wilds.js).
-  const U = 8, X0 = -70, W = 170 * U, H = 42 * U, horizon = H - Math.round(shore * U), top = horizon - 27.5 * U;
-  const canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
-  const g = canvas.getContext("2d"), r = seeded(77), high = seeded(78);
-  // A second canvas marks what twinkles, texel by texel, for the shader below:
-  // lamps and lit windows, their reflections in the lake, and stars. Every paint
-  // marks its texels, so whatever is painted over a light stops twinkling.
-  const marks = document.createElement("canvas"); marks.width = W; marks.height = H;
-  const mg = marks.getContext("2d"), LAMP = 255, GLINT = 160, STAR = 80;
-  const hex = (c) => "#" + c.toString(16).padStart(6, "0");
-  const px = (x, y, c, w = 1, h = 1, k = 0) => { g.fillStyle = hex(c); g.fillRect(x, y, w, h); mg.fillStyle = `rgb(${k},0,0)`; mg.fillRect(x, y, w, h); };
-  const X = (wx) => Math.round((wx - X0) * U);
-  const mix = (a, b, t) => { const ca = new THREE.Color(a), cb = new THREE.Color(b); return ca.lerp(cb, t).getHex(); };
-  const lerp3 = (stops, t) => { for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) return mix(stops[i - 1][1], stops[i][1], (t - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0])); return stops[stops.length - 1][1]; };
-  // Sky in pixel bands: midnight overhead, violet, then a last rose of dusk along the hills.
-  const SKY = [[0, 0x0e0822], [.42, 0x1c1046], [.72, 0x3a2070], [.9, 0x61338a], [1, 0x8c4a8c]];
-  for (let y = 0; y < horizon; y += 2) px(0, y, lerp3(SKY, Math.max(0, (y - top) / (horizon - top))), W, 2);
-  for (let i = 0; i < 560; i++) { const x = (r() * W) | 0, y = top + ((r() ** 1.5 * (horizon - top) * .92) | 0), c = r() < .7 ? 0xfff2c8 : 0xc8b8ff; px(x, y, c, 1, 1, STAR); if (r() < .06) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) px(x + dx, y + dy, 0x7a62b8, 1, 1, STAR); }
-  for (let i = 0; i < top * 2.3; i++) px((high() * W) | 0, (high() * top) | 0, high() < 0.7 ? 0xfff2c8 : 0xc8b8ff, 1, 1, STAR);
-  // The crescent moon, big and warm, in a halo that thins ring by ring.
-  const mx = X(32.5), my = horizon - 50, MR = 15;
-  for (let y = -58; y <= 58; y++) for (let x = -58; x <= 58; x++) {
-    const d = Math.hypot(x, y); if (d > 58) continue;
-    const base = lerp3(SKY, Math.max(0, (my + y - top) / (horizon - top))), k = Math.round((1 - d / 58) ** 2 * 7) / 7 * .42;
-    if (d <= MR && Math.hypot(x - 7.5, y + 4) > 12.8) { const edge = d > MR - 1.6, inner = Math.hypot(x - 7.5, y + 4) < 14.4, spot = hash(x >> 1, y >> 1, 91) < .1; px(mx + x, my + y, edge ? 0xffd27e : inner ? 0xf0c070 : spot ? 0xf6d898 : 0xffeebc); }
-    else if (d <= MR) px(mx + x, my + y, mix(base, 0x8a5aa0, .3));                          // earthshine on the dark side
-    else if (k > 0) px(mx + x, my + y, mix(base, 0xc07aa8, k));
-  }
-  // Clouds: long banks built of puffs, lit from the moon's side, their bellies dark.
-  const cloud = (cx, cy, len, n) => {
-    const puffs = Array.from({ length: n }, (_, i) => { const t = i / (n - 1); return [cx + t * len, cy - Math.sin(t * Math.PI) * (4 + r() * 5), 4 + Math.sin(t * Math.PI) * (6 + r() * 4)]; });
-    for (let y = cy - 24; y <= cy + 5; y++) for (let x = cx - 14; x <= cx + len + 14; x++) {
-      let best = 9; for (const [a, b, m] of puffs) best = Math.min(best, Math.hypot((x - a) / 1.7, y - b) / m);
-      if (best > 1 || y > cy + 2 - Math.abs(hash(x >> 2, 5, 92) * 3)) continue;
-      const rise = (cy - y) / 15, lit = rise * .95 + (hash(x >> 1, y >> 1, 98) - .5) * .22 + (Math.abs(x - mx) < 190 ? .12 : 0);
-      px(x, y, lit > .95 ? 0x9a62a8 : lit > .66 ? 0x7a4a98 : lit > .36 ? 0x563888 : 0x3c2870);
-    }
-  };
-  for (const [wx, up, len, n] of [[-52, 60, 130, 7], [-30, 34, 90, 6], [-6, 74, 150, 8], [2, 30, 84, 5], [14, 56, 92, 6], [44, 70, 140, 8], [40, 34, 90, 6], [66, 52, 130, 7], [84, 30, 80, 5]]) cloud(X(wx), horizon - up, len, n);
-  // Three ranges, each nearer one darker, with mist lying between them.
-  const range = (base, amp, seed, fill, rim, mist) => { for (let x = 0; x < W; x++) {
-    const h = Math.round(base + amp * (Math.sin(x / 71 + seed) * .5 + Math.sin(x / 29 + seed * 2.3) * .3 + Math.abs(Math.sin(x / 47 + seed * 1.7)) * .6 + Math.sin(x / 9 + seed) * .08));
-    for (let y = 0; y < h; y++) px(x, horizon - h + y, y < 2 ? rim : mix(fill, mist, Math.max(0, (y / h) * 1.15 - .35)), 1, 1);
-  } };
-  range(26, 17, 1.2, 0x412a78, 0x5d3f94, 0x7a4690); range(15, 11, 4.1, 0x2c1e58, 0x40306f, 0x4e3478); range(7, 6, 7.7, 0x1a1438, 0x2a2150, 0x2c2152);
-  // Pines along the far bank, in two depths.
-  for (const [n, c, lo, hi] of [[260, 0x1c1840, 5, 10], [200, 0x120f28, 4, 13]]) for (let i = 0; i < n; i++) { const x = (r() * W) | 0, h = lo + ((r() * (hi - lo)) | 0); for (let k = 0; k < h; k++) { const w = 1 + 2 * Math.floor((h - 1 - k) / 2.4) - (k % 3 === 0 ? 2 : 0); if (w > 0) px(x - (w >> 1), horizon - 1 - k, c, w, 1); } }
-  // The castle on its hill, to the right: a keep and towers with spires, lit from within.
-  const cx = X(40.5), castle = 0x140d24, edge = 0x2c1f48;
-  for (let x = -74; x < 74; x++) { const h = 25 - (x * x) / 215; if (h > 0) { px(cx + x, horizon - h, 0x1e1536, 1, h); px(cx + x, horizon - h, 0x32244f, 1, 1); } }
-  px(cx - 17, horizon - 34, castle, 35, 12); for (let i = 0; i < 9; i++) px(cx - 17 + i * 4, horizon - 36, castle, 2, 2);
-  for (const [dx, h, w] of [[-20, 17, 6], [-10, 27, 6], [-2, 35, 7], [8, 24, 5], [15, 15, 5]]) {
-    const y0 = horizon - 23 - h; px(cx + dx, y0, castle, w, h); px(cx + dx, y0, edge, 1, h);
-    for (let k = 0; k <= w + 5; k++) { const q = Math.max(1, Math.round((w + 2) * (1 - k / (w + 5)))); px(cx + dx + Math.round((w - q) / 2), y0 - k, k ? castle : edge, q, 1); }
-    for (let y = y0 + 4, n = 0; y < horizon - 27; y += 6, n++) if (r() < .8) { const c = r() < .8 ? 0xffc46a : 0xff9a50; px(cx + dx + (w >> 1), y, c, 1, 2, LAMP); if (w > 5 && n % 2) px(cx + dx + (w >> 1) - 2, y, 0xffb85a, 1, 2, LAMP); }
-  }
-  for (let i = 0; i < 7; i++) px(cx - 14 + i * 5, horizon - 30, 0xffb85a, 2, 3, LAMP);
-  for (let i = 0; i < 26; i++) { const x = ((r() * 100) | 0) - 50, y = 2 + ((r() * Math.max(1, 21 - (x * x) / 170)) | 0); px(cx + x, horizon - y, 0xffb85a, 1, 1, LAMP); }
-  // The village on the far bank: gabled houses in clusters, chimneys smoking, windows lit.
-  const lit = [];
-  for (let x = 4; x < W; x += 5 + ((r() * 7) | 0)) {
-    if (Math.abs(x - cx) < 44 || hash(x >> 5, 3, 93) < .28) continue;
-    const w = 7 + ((r() * 5) | 0), hh = 4 + ((r() * 4) | 0), wall = [0x2a1c38, 0x32203a, 0x241a34][(r() * 3) | 0], roof = [0x4a2636, 0x3a2242, 0x54302e][(r() * 3) | 0], y0 = horizon - hh, rise = Math.ceil(w / 2) + 1;
-    px(x, y0, wall, w, hh); px(x, y0, tint(wall, .08), 1, hh);
-    for (let k = 0; k < rise; k++) { const q = w + 2 - k * 2; if (q > 0) { px(x - 1 + k, y0 - 1 - k, roof, q, 1); px(x - 1 + k, y0 - 1 - k, tint(roof, .16), 1, 1); } }
-    if (r() < .6) { const cxx = x + w - 3; px(cxx, y0 - rise - 1, 0x1c1428, 2, 3); for (let k = 0; k < 9; k++) px(cxx + Math.round(Math.sin(k * .7) * 1.4 + k * .4), y0 - rise - 3 - k, mix(0x6a4a8c, 0x8c5a92, k / 9), k < 4 ? 1 : 2, 1); }
-    for (let k = 1; k < w - 1; k += 3) if (r() < .82) { px(x + k, y0 + 1, r() < .8 ? 0xffbe62 : 0xff9446, 2, 2, LAMP); lit.push(x + k); }
-    if (r() < .3) px(x + (w >> 1), y0 - 3, 0xffcf80, 1, 1, LAMP);
-  }
-  px(0, horizon - 1, 0x181230, W, 1);
-  // The lake: the sky turned over, with ripples, the village's lights drawn out down the water and the moon's road.
-  const LAKE = [[0, 0x6a3a80], [.18, 0x43296f], [.55, 0x251a50], [1, 0x140f30]], deep = H - U - horizon;
-  for (let y = horizon; y < H - U; y++) px(0, y, lerp3(LAKE, (y - horizon) / deep), W, 1);
-  for (let i = 0; i < 620; i++) { const q = r(), y = horizon + 1 + ((q * (deep - 2)) | 0); px((r() * W) | 0, y, lerp3([[0, 0x8a4e92], [.4, 0x4e3684], [1, 0x2a2056]], q), 2 + ((r() * (3 + q * 8)) | 0), 1); }
-  for (const x of lit) for (let y = horizon + 1; y < H - U - 1; y += 1) { const q = (y - horizon) / deep; if (r() > q * .7 + .45) px(x + Math.round(Math.sin(y * 1.1 + x) * (.5 + q * 1.6)), y, q < .3 ? 0xe89a4a : 0xb8683e, 1 + (r() < .4), 1, GLINT); }
-  for (let y = horizon + 1; y < H - U - 1; y++) { const q = (y - horizon) / deep, half = 2 + q * 9; for (let k = 0; k < 3; k++) if (r() < .72) px(mx + Math.round((r() * 2 - 1) * half), y, r() < .5 ? 0xffe2a4 : 0xd89a7c, 1 + ((r() * (2 + q * 4)) | 0), 1, GLINT); }
-  // The near bank in silhouette: a soft uneven rim of grass and reeds instead of a ruled line.
-  for (let x = 0; x < W; x++) { const h = Math.round(U + 2 + Math.sin(x / 19) * 1.6 + Math.sin(x / 6.3) * 1.2 + hash(x, 1, 94) * 2.4); px(x, H - h, 0x171a24, 1, h); px(x, H - h, 0x2a3038, 1, 1); if (hash(x, 2, 95) < .16) { const t = 4 + ((hash(x, 3, 96) * 7) | 0); px(x, H - h - t, 0x1d222c, 1, t); if (hash(x, 4, 97) < .4) px(x, H - h - t - 3, 0x3a2626, 1, 3); } }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.NearestFilter; texture.minFilter = THREE.NearestFilter; texture.generateMipmaps = false;
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(W / U, H / U), new THREE.MeshBasicMaterial({ map: texture, fog: false, toneMapped: false }));
-  plane.geometry.translate(X0 + W / U / 2, H / U / 2, 0);
-  plane.position.set(0, 0, -0.6);
-  plane.rotation.x = -pitch;                                                          // lean back to face the camera
-  // For ambience.js: which texels twinkle, and the lake's rows (top to bottom of the canvas).
-  const lights = new THREE.CanvasTexture(marks);
-  lights.colorSpace = THREE.NoColorSpace;
-  lights.magFilter = THREE.NearestFilter; lights.minFilter = THREE.NearestFilter; lights.generateMipmaps = false;
-  plane.userData = { marks: lights, size: [W, H], lake: [horizon, H - U] };
-  return plane;
 }
 
 // Builds every static voxel and returns the scene group plus the light points
 // the renderer turns into warm lamps.
 export function buildWorld() {
   const r = seeded(20261017), v = new Voxels(), front = new Voxels(), patch = new Voxels(), lights = [], serviceTrees = [];
-  // Trees crowd every edge, leaving the arch open onto the lake.
+  // Trees crowd every edge, the greatest at the corners to frame the farm, leaving the arch open onto the lake.
   for (const [x, z, s, k] of [
-    [-8.5, 1.2, 1.2, 0], [3.2, 0.2, 1.1, 1], [10.6, 0.8, 1.15, 0], [13.6, 1.2, 1.0, 2], [16.4, 0.6, 0.9, 1],
-    [23.8, 0.6, 0.95, 0], [26.6, 1.0, 1.05, 2], [29.4, 0.4, 0.9, 1], [36.2, 0.2, 1.15, 0], [40, 1.6, 1.2, 1],
-    [-8.4, 6.8, 1.1, 1], [-8.2, 11.5 + DROP, 0.9, 0], [-8.6, 16.4 + DROP, 1.1, 2], [-8.4, 21.8 + DROP, 0.9, 1], [-8.2, 26 + DROP, 1.2, 0], [4.4, 27.2 + DROP, 1.1, 2],
-    [37.6, 27 + DROP, 1.1, 1], [41.4, 24 + DROP, 1.2, 0],
+    [-8.9, 1.2, 1.35, 0], [2.6, 0.1, 1.05, 1], [10.4, 0.6, 1.1, 0], [13.6, 1.1, .95, 2], [16.2, 0.5, 0.8, 1],
+    [23.8, 0.5, 0.85, 0], [26.5, .9, 1.0, 2], [29.4, 0.3, 0.9, 1], [36.4, 0.2, 1.15, 0], [40, 1.6, 1.2, 1],
+    [-9.2, 6.8, 1.15, 1], [-9, 11.5 + DROP, 0.95, 0], [-9.3, 16.4 + DROP, 1.2, 2], [-9, 21.8 + DROP, 1, 1], [-9.2, 26 + DROP, 1.35, 0],
+    [42.2, 24 + DROP, 1.3, 0],
     // The lantern-road forecourt stays clear of the former east-edge crowns.
-    [42.8, 22, 1.0, 2], [45.8, 13, 1.1, 0], [40.6, 8, 1.0, 1], [6.8, 1.2, 0.8, 2],
-    [-8.3, 9.4, 0.8, 2],                                                                   // filling the west edge the yard grew into
-    [-12.6, 4.2, 1.15, 1], [-13.4, 17.4, 1.05, 0], [-12.2, 29, 1.1, 1],                    // and a second row beyond it
+    [42.8, 21.4, 1.05, 2], [45.4, 12.6, 1.15, 0], [40.6, 8, 1.0, 1], [6.8, .8, 0.75, 2],
+    [-8.6, 10, 0.8, 2],                                                                    // filling the west edge the yard grew into
+    [-13.2, 4.2, 1.25, 1], [-13.8, 11.8, 1.1, 2], [-13.6, 18.4, 1.15, 0], [-13, 25.4, 1.05, 1], [-13.4, 31.4, 1.3, 2],   // and a second row beyond it
+    [47, 17.4, 1.2, 1], [48.4, 23.2, 1.1, 0], [47.2, 29.2, 1.25, 2], [51.4, 13, 1.15, 2], [45.6, 2.2, 1.1, 0], [49.8, 1.2, 1.2, 2], [54, 2.6, 1.15, 1],
   ]) {
-    const from = v.solid.length;
-    // Keep the public exit visible through the same natural treeline. Retain
-    // the service tree's source identity so buying Maisie's plot removes it.
-    tree(v, r, x, x === 40.6 && z === 8 ? 3.8 : z, s, k);
-    // Exact source ranges let a purchased service plot replace its two trees
-    // without heuristically clipping nearby buildings, paths or foliage.
-    if ((x === 40 && z === 1.6) || (x === 40.6 && z === 8)) serviceTrees.push({ from, to: v.solid.length, x, z, boxes: v.solid.slice(from) });
+    const service = (x === 40 && z === 1.6) || (x === 40.6 && z === 8), at = x === 40.6 && z === 8 ? 3.8 : z;
+    tree(v, r, x, at, s, k);
+    // Buying the service plot takes away the two trees that stood on it, and nothing beside them.
+    if (service) serviceTrees.push({ x, z: at });
   }
-  // Low bushes knit the trees' feet together along both sides and the front, plum and rust among the green.
-  for (const [x, z, s, k] of [[-9.6, 4.6, 1, 0], [-7.9, 9, .8, 2], [-10.4, 13.2, 1.1, 1], [-8.8, 18.4, .9, 0], [-10.6, 22.4, 1, 2], [-9, 27.4, .9, 3], [40.8, 20.2, 1, 2], [42.4, 27.4, 1.1, 3], [44.6, 17.6, .9, 0], [45.4, 24.6, 1, 1], [43.6, 10.4, .9, 3], [47.4, 9.8, 1, 0], [-14.6, 10.8, 1.1, 3], [-14.8, 23.6, 1, 0]]) bush(v, r, x, z, s, k);
-  for (const [x, z, s, k] of [[-6.6, 31.2, 1, 0], [1.2, 31, .9, 2], [10.4, 31.6, 1, 1], [24.6, 31.4, 1.05, 0], [30, 31.2, .8, 2]]) bush(front, r, x, z, s, k);
+  tree(front, r, 4.4, 27.2 + DROP, 1.1, 2); tree(front, r, 37.8, 27.4 + DROP, 1.1, 1);   // these two stand where the field will grow
+  for (const [x, z, s] of [[-15.4, 7.8, 1], [-11.4, 21.6, .9], [-15, 28.6, 1.1], [43.8, 32.6, 1], [50.6, 26.2, 1.1], [44.4, 15.6, .8], [53, 8.9, 1]]) { v.plant("pine", x, z, { size: s, shape: (r() * 2) | 0, ramp: "pine", light: .4 + r() * .3 }); v.mark("shade", x, s, z); }
+  // Low growth knits the trees' feet together along both sides and the lake's bank, plum and rust among the green.
+  for (const [x, z, s, k] of [[-9.6, 4.6, 1, 0], [-8.7, 8.4, .8, 2], [-10.8, 13.2, 1.1, 1], [-9.2, 17.6, .9, 0], [-11, 23, 1, 2], [-9, 27.6, .9, 3], [40.8, 19.8, 1, 2], [41.6, 28.6, 1.1, 3], [44.6, 18.6, .9, 0], [45.4, 25.4, 1, 1], [43.6, 10.6, .9, 3], [47.4, 10, 1, 0]]) bush(v, r, x, z, s, k);
+  const road = (x, z, gap) => z > 4.9 - gap && z < 8.8 + gap;
+  undergrowth(v, r, { x0: -15.6, x1: -8.2, z0: -.6, z1: 34 }, () => false);
+  undergrowth(v, r, { x0: 40.4, x1: 53, z0: -.6, z1: 35 }, road, { bushes: .9, tufts: .8 });
+  undergrowth(v, r, { x0: -7.4, x1: 39.6, z0: -.7, z1: 2.3 }, (x, z, gap) => Math.abs(x - ARCH.x) < 1.3 + gap || x > 37.6 && x < 40, { bushes: .9, tufts: 1.3 });
+  undergrowth(v, r, { x0: -15.8, x1: -7.7, z0: 33.4, z1: 40.4 }, () => false, { bushes: 1.1 }); undergrowth(v, r, { x0: 39.8, x1: 55.4, z0: 34, z1: 40.4 }, () => false, { bushes: 1.1 });
+  for (const [x, z, s, k] of [[-12.4, 37.8, 1.2, 0], [-15.2, 35.2, 1.05, 1], [43.6, 38.2, 1.2, 1], [48.6, 36.4, 1.1, 0], [53.2, 38.6, 1.15, 2]]) tree(v, r, x, z, s, k);
   const home = { door: { x: 6.5, y: 1.3, z: 9.5 } };
   bigPumpkinStage(v, r);
   patchBorder(patch, r);
   const stall = shop(v, r, lights);
-  fence(v, r, lights, front);
-  arch(v, r, lights);
+  // Every lantern marks its own light where it hangs (`v.mark`); only the shop's front is told apart.
+  farmFront(front, r, 24.6 + DROP, []); fence(v, r, []);
+  arch(v, r, []);
   stringLights(v);
-  // A hedge-lined private entrance, deliberately distinct from the maze gate.
-  for (const x of [18.2, 21.8]) hedge(v, r, x, 4.1, 8.4, 1.05);
-  for (const [x, z] of [[29.2, 18.2 + DROP], [33.4, 13.2 + DROP], [35.3, 14.2], [10.8, 9.4]]) lanternPost(v, x, z, lights);
+  // Urns line the private way in from the arch, deliberately distinct from the maze gate.
+  for (const [z, ramp] of [[4.6, "green"], [6.2, "crimson"], [7.8, "green"]]) for (const x of [18.05, 21.95]) urn(v, r, x, z, ramp);
+  for (const [x, z] of [[29.14, 18.2 + DROP], [33.4, 13.2 + DROP], [35.3, 14.2], [10.8, 9.4]]) lanternPost(v, x, z, []);
   // Lamps along the lantern walk, between the buildings and the patch.
-  for (const x of [16, 25]) lanternPost(v, x, 9.7, lights, x === 16);
+  for (const x of [16, 25]) lanternPost(v, x, 9.7, []);
   // Props round the yard: crates along the back fence, hay and a bench by the front, pumpkins everywhere.
   for (const x of [12.9, 14.3, 15.7, 24.5]) produceCrate(v, r, x, 3.8, 1.2);
   cask(v, r, 17, 3.8); cask(v, r, 23.3, 3.8); cask(v, r, 25.8, 3.9);
-  bale(v, r, 5, 22.6 + DROP, 1.4); bale(v, r, 36.4, 23.2 + DROP, 1.4); bale(v, r, 36.8, 22.2 + DROP, 1.1);
+  well(v, r); harvestCart(v, r); scarecrow(v, r); barrow(v, r); fireRing(v, r);
+  bale(v, r, 4.6, 25.8, 1.3); bale(v, r, 36.4, 23.2 + DROP, 1.4); bale(v, r, 37.6, 25.9, 1.1);
   bench(front, 26.6, 23.6 + DROP); produceCrate(v, r, 37.2, 18.8 + DROP); produceCrate(v, r, 2.6, 23.2 + DROP, 0.95);
   for (const [x, z] of [[2.4, 17.6], [35.2, 16], [11.6, 23.4], [21.2, 23.6]].map(([x, z]) => [x, z + DROP])) jackOLantern(z > 23 + DROP ? front : v, r, x, z, 0.6, null);
-  for (const [x, z, c] of [[3.4, 18.4 + DROP, 0xd9d2ff], [27.8, 22.5 + DROP, 0x9d55e6], [36.8, 21.4 + DROP, 0xf0821e], [26.8, 5.5, 0xf0821e], [8.6, 21.8 + DROP, 0xf0821e]]) pumpkinBlock(v, x, 0, z, 0.55, c, r);
+  for (const [x, z, c] of [[3.4, 18.4 + DROP, 0xd9d2ff], [27.8, 22.5 + DROP, 0x9d55e6], [26.8, 5.5, 0xf0821e], [5.7, 26.1, 0xf0821e]]) pumpkinBlock(v, x, 0, z, 0.55, c, r);
   for (const [x, z] of [[2.2, 12.4 + DROP], [12.4, 23.8 + DROP], [19, 23.8 + DROP], [30, 21 + DROP], [38, 16.6 + DROP], [11.8, 4.2], [28, 4.4], [3.2, 9.4]]) flowers(z > 23 + DROP ? front : v, r, x, z);
-  for (let x = 8; x < 31; x += 1.3) for (let k = 0; k < 7; k++)                           // low autumn hedging beyond the front fence
-    front.block(x + (r() - 0.5) * 1.2, (r() * 0.5), 25.9 + DROP + r() * 1.4, 0.42, 0.42, 0.42, vary(CANOPY[(r() * 3) | 0][1 + ((r() * 3) | 0)], 0.08, r));
+  // Leaves the wind has left about the yard, thickest along its edges and never on the patch.
+  for (let i = 0; i < 3400; i++) { const x = -7.4 + r() * 47, z = 3 + r() * 24.4; if (r() > leafDrift(x, z) * .62 || inFarmPatch(x, z, 4) || Math.hypot(x - BIG_PUMPKIN.x, z - BIG_PUMPKIN.z) < 3.4 || x > 3 && x < 10 && z < 9.4 || x > 27.6 && x < 36.6 && z < 9) continue; fallenLeaf(v, r, x, z); }
   const group = v.build({ detailShadows: false }), frontBoundary = front.build(), patchBoundary = patch.build(); frontBoundary.name = "Original farm front"; patchBoundary.name = "Original patch rim"; group.add(frontBoundary, patchBoundary);
   const terrain = yardGround(); group.add(terrain, outskirts());
-  return { group, serviceTrees, serviceTreeMesh: group.children.find(m => m.isInstancedMesh), ground: terrain, frontBoundary, patchBoundary, lights: [...lights, ...stall.lights], door: home.door };
+  return { group, serviceTrees, ground: terrain, frontBoundary, patchBoundary, lights: [...lights, ...stall.lights], door: home.door };
 }
 
 // Signs carry their lettering on a canvas texture, in the game's display font.
@@ -854,7 +795,7 @@ export function signBoard(text, sub, width) {
   const board = new THREE.Mesh(new THREE.BoxGeometry(width, width * 160 / 512, 0.12), [
     new THREE.MeshStandardMaterial({ color: 0x3b2618 }), new THREE.MeshStandardMaterial({ color: 0x3b2618 }),
     new THREE.MeshStandardMaterial({ color: 0x3b2618 }), new THREE.MeshStandardMaterial({ color: 0x3b2618 }),
-    new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0x3b2618 }),
+    new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9, emissive: 0xffd9a8, emissiveMap: texture, emissiveIntensity: .3 }), new THREE.MeshStandardMaterial({ color: 0x3b2618 }),   // readable by night
   ]);
   board.castShadow = true;
   return board;

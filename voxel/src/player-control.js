@@ -1,7 +1,7 @@
 import { villageGateway, onVillageExitCorridor } from './content/village-gateway.js';
 import * as THREE from "three";
 import { PLOTS, BIG_PUMPKIN, SHOP, HOMES, PITCH } from "./world.js";
-import { fieldDepth } from "./content/farm-layout.js";
+import { fieldDepth, farmFurniture } from "./content/farm-layout.js";
 import { COOKING_SITE } from "./content/cooking-layout.js";
 import { HOLLOW_PROPERTY } from "./content/hollow-house.js";
 import { MEADOW, cocoaKioskWidth } from "./content/festival-meadow.js";
@@ -37,6 +37,7 @@ export function farmPlayerGeometry(state) {
     { x: SHOP.x, z: 5.6, w: 9.7, d: 6.7 },
     { x: HOLLOW_PROPERTY.x, z: 5.2, w: 8.8, d: 7.3 },
     { x: BIG_PUMPKIN.x, z: BIG_PUMPKIN.z, w: 3.4, d: 3.2 },
+    ...farmFurniture(state),
   ];
   if (state.carvingStand?.built) obstacles.push({ x: STAND_SITE.x, z: STAND_SITE.z, w: STAND_SITE.w, d: STAND_SITE.d });
   if (kitchen) obstacles.push({ x: COOKING_SITE.truck.x, z: COOKING_SITE.truck.z, w: COOKING_SITE.truck.w, d: COOKING_SITE.truck.d });

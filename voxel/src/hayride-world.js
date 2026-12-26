@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Voxels, seeded, vary, chunkedVoxels } from "./voxels.js";
 import { lanternPost, postSign } from "./world.js";
+import { clearPlanting } from './farm-foliage.js';
 import { buildHayrideVehicle } from "./hayride-vehicle.js";
 import { createHayrideForest } from "./hayride-forest.js";
 import { buildHayrideStation, buildRideHill, HAYRIDE_STATION_LAMP } from "./hayride-station.js";
@@ -103,7 +104,7 @@ function buildRideLand(state){
   return{root,sets,lanterns,rigs,brood,halos,moon,glows,glowLevel:1,sign:tunnel.sign};
 }
 function makeVehicle(capacity){
-  const vehicle=buildHayrideVehicle({capacity}),driver=new Voxels();block(driver,0,1.43,-.3,.55,.56,.36,0x4a354b);block(driver,0,2.0,-.36,.43,.4,.38,0x929b70);block(driver,0,2.4,-.36,.7,.08,.58,C.dark);block(driver,0,2.48,-.36,.44,.18,.4,C.dark);for(const x of [-.2,.2])block(driver,x,1.6,-.62,.15,.14,.42,0x4a354b);vehicle.tractor.add(driver.build());return vehicle;
+  const vehicle=buildHayrideVehicle({capacity}),driver=new Voxels();block(driver,0,1.43,-.3,.55,.56,.36,0x4a354b);block(driver,0,2.0,-.36,.43,.4,.38,0x929b70);block(driver,0,2.4,-.36,.7,.08,.58,C.dark);block(driver,0,2.48,-.36,.44,.18,.4,C.dark);for(const x of [-.2,.2])block(driver,x,1.6,-.62,.15,.14,.42,0x4a354b);vehicle.tractor.add(driver.build());vehicle.group.userData.moves=true;return vehicle;
 }
 // View-only controller: clocks, spending and dispatch are owned by the rules.
 export function createHayrideWorld({scene: farmScene,state,world,signBoard,createScares}){
@@ -116,6 +117,8 @@ export function createHayrideWorld({scene: farmScene,state,world,signBoard,creat
   const atmosphere=createRideAtmosphere(rideScene);let airTime=null;const airForward=new THREE.Vector3();
   const reducedDefault=typeof window!=="undefined"&&window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;let gentle=!!reducedDefault;
   const stationLamp=new THREE.PointLight(0xffbd77,0,11,1.6),convoyLamp=new THREE.PointLight(0xdfb4ff,0,9,1.6);stationLamp.position.set(HAYRIDE_STATION_LAMP.x,HAYRIDE_STATION_LAMP.y,HAYRIDE_STATION_LAMP.z);farmScene.add(stationLamp,convoyLamp);
+  // Kept as places and strengths only: the farm bakes its lamps and follows one moving one in its own shader (farm-atmosphere.js).
+  for(const[light,how]of[[stationLamp,"still"],[convoyLamp,"moving"]]){light.visible=false;light.userData.farmLamp=how;}
   // Moonlight through thin fog, so the trees read as shapes; the tractor's lamps
   // light the lane ahead; a lantern hangs over the wagon; the lane's lanterns
   // light their stretch; and each set has its own coloured light as you near it.
@@ -178,7 +181,7 @@ export function createHayrideWorld({scene: farmScene,state,world,signBoard,creat
   function sync(){
     const h=state.hayride;if(!h?.purchased){marker.visible=true;hit.visible=false;return;}
     marker.visible=false;hit.visible=true;
-    if(!built){built=true;cleared=openWestGate(world.group??world);station=buildHayrideStation(signBoard,h.fleet===1);fleet=h.fleet??0;root.add(station.root);rebuildRide();}
+    if(!built){built=true;cleared=openWestGate(world.group??world)+clearPlanting(world.group??world,[{x0:-24,x1:-9.8,z0:2.6,z1:50},{x0:-9.8,x1:-6.4,z0:14.2,z1:19.8}]);station=buildHayrideStation(signBoard,h.fleet===1);fleet=h.fleet??0;root.add(station.root);rebuildRide();}
     if(fleet!==(h.fleet??0)){fleet=h.fleet??0;station.root.removeFromParent();dispose(station.root);station=buildHayrideStation(signBoard,fleet===1);root.add(station.root);}
     fleetHit.visible=fleet===1;
     if(tier!==h.tier){tier=h.tier;vehicle?.dispose();fleetVehicle?.dispose();fleetVehicle=null;rideVehicle?.dispose();const capacity=HAYRIDE_TIERS[Math.max(0,tier-1)].seats;vehicle=makeVehicle(capacity);rideVehicle=makeVehicle(capacity);rideGlows=[];rideVehicle.group.traverse(m=>{if(m.isInstancedMesh&&m.material?.isMeshBasicMaterial)rideGlows.push(m.material);});root.add(vehicle.group);rideScene.add(rideVehicle.group);riders?.dispose();riders=createRiders({wagon:rideVehicle.wagon,seats:rideVehicle.seatAnchors,eye:rideVehicle.cameraAnchor,scene:rideScene});}

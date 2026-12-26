@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { Voxels, seeded, vary } from "./voxels.js";
-import { buildGround, grounds } from "./ground.js";
+import { buildTerrain, LAYER } from "./farm-terrain.js";
 import { cocoaProp, takeawayCup } from "./cocoa-props.js";
 import { yardGround, fenceRun, tree, lanternPost, postSign } from "./world.js";
 import { MEADOW, MEADOW_PATHS, CHAT_SPOTS, pathDistance, cocoaKioskWidth } from "./content/festival-meadow.js";
@@ -257,8 +257,8 @@ export function createFestivalWorld({ scene, state, world, signBoard, createCash
   let builtLand = false, tier = -1, booth = null, cups = [], specials = [], pickables = [], marker = null, courier = null, sandy = null, barista = null, crate = null, chatProps = null, dressed = "";
   const makeHit = (x, y, z, w, h, d, type) => { const hit = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(x, y, z); hit.userData = { type }; root.add(hit); pickables.push(hit); };
   const preview = new Voxels();
-  preview.block(37, 0, 20, .14, 1.8, .14, 0x423020); preview.block(37, 1.1, 20, 1.4, .75, .12, 0x68452f);
-  marker = preview.build(); root.add(marker);
+  for (const x of [36.35, 37.65]) { preview.block(x, 0, 19.95, .13, 1.95, .13, 0x5a3a26); preview.block(x, 1.95, 19.95, .2, .07, .2, 0x7a5236); preview.block(x, 0, 19.95, .3, .1, .3, 0x5e5564); }
+  marker = preview.build(); const forSale = signBoard("The Far Meadow", "land for sale", 1.75); forSale.position.set(37, 1.42, 20.06); marker.add(forSale); root.add(marker);
   makeHit(37, 1.2, 20, 2.8, 2.4, .6, "meadow-land");
   function buildLand() {
     builtLand = true; openMeadowEdge(world.group); root.remove(marker); disposeObject(marker);
@@ -289,7 +289,7 @@ export function createFestivalWorld({ scene, state, world, signBoard, createCash
     }
     for (const x of [42, 44]) { for (const dx of [-.6, .6]) v.block(x + dx, 0, 21.6, .13, .55, .5, 0x392b27); v.block(x, .55, 21.6, 1.8, .12, .6, 0x795039); v.block(x, .85, 21.35, 1.8, .38, .1, 0x795039); }
     root.add(v.build());
-    const exitPath = buildGround({ x0: 54, x1: 58, z0: 5.5, z1: 7.7 }, (x, z) => grounds.cobble(x, z, [0x8c8094, 0x7a6f84, 0x9a8d9e, 0x6c6276], .42, 1, 0x2a2430), { farmView: true }); root.add(exitPath);
+    const exitPath = buildTerrain({ x0: 54, x1: 58, z0: 5.5, z1: 7.7 }, () => LAYER.path, { litter: () => .3 }); root.add(exitPath);
     makeHit(47, 1.4, 17.9, 5.5, 3, 4, "cocoa-stand");
   }
   function sync() {
