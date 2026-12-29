@@ -11,7 +11,7 @@ const around = (n, r, start = 0, skip = () => false) => Array.from({ length: n }
 export const TOWN = Object.freeze({
   cx: 58, cz: 58, r: 16,
   // The Lantern Fountain: a stone basin, two bowls and the Lamplighter raising a lantern over the square.
-  fountain: Object.freeze({ x: 58, z: 58, r: 4.4, lantern: Object.freeze({ x: 58.9, z: 58, y: 8.15 }) }),
+  fountain: Object.freeze({ x: 58, z: 58, r: 4.4, lantern: Object.freeze({ x: 59.03, z: 57.74, y: 7.35 }) }),
   // The Moonclock: a gatehouse over the Quarry road, its clock facing the square and the Quarry.
   gate: Object.freeze({ x: 58, z: 76.7, w: 13, d: 4.2, open: 7.2, clock: 10.6 }),
   // The bandstand, its steps towards the fountain.

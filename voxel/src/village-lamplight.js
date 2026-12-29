@@ -28,6 +28,8 @@ export function gatherLamplight(group, plants = null, scale = 1.5) {
   group.updateWorldMatrix(true, true);
   const walk = (o) => {
     if (o.userData.lampless || o.userData.voxelAOMovable) return;
+    // Cut crystal shines too, more softly than a flame.
+    if (o.userData.slabs === "gems") for (let i = 0; i < o.count; i++) { const e = world.multiplyMatrices(o.matrixWorld, local.fromArray(o.instanceMatrix.array, i * 16)).elements; tint.fromArray(o.instanceColor.array, i * 3); glows.push({ x: e[12], y: e[13], z: e[14], area: Math.hypot(e[0], e[1], e[2]) * Math.hypot(e[4], e[5], e[6]) * .2, colour: deep([tint.r, tint.g, tint.b]), thin: false, ax: 0, az: 0, half: 0 }); }
     if (isVoxelBatch(o)) {
       const glowing = o.material.isMeshBasicMaterial; if (!o.material.visible || (glowing && o.material.transparent)) return;
       for (let i = 0; i < o.count; i++) {
@@ -71,12 +73,14 @@ export function clusterGlows(glows, named = [], reach = REACH) {
   return lamps;
 }
 
-export function createVillageLamplight({ bounds, groundAt, lamps: named = [], scale = 1.5 }) {
+// base: the height the pictures count from (0 in the valley; a cave's own floor, for they can tell only so far down).
+export function createVillageLamplight({ bounds, groundAt: ground, lamps = [], scale = 1.5, base = 0 }) {
+  const groundAt = base ? (x, z) => ground(x, z) - base : ground, lower = (l) => base ? { ...l, y: l.y - base } : l, named = lamps.map(lower);
   const field = createLampField(bounds, groundAt), owners = new Map(), tiles = new Map(), T = LAMP_FIELD.texel;
   const picture = (data) => { const t = new THREE.DataTexture(data, field.w, field.h); t.magFilter = t.minFilter = THREE.LinearFilter; return t; }, light = picture(field.light), way = picture(field.way);
   let fall = BLANK_LAMPS.fall, shedding = "";
   const all = { x0: bounds.x0, z0: bounds.z0, x1: bounds.x1, z1: bounds.z1 }, stats = { lamps: 0, crowns: 0, boxes: 0, tiles: 0, painted: 0, uploads: 0, milliseconds: 0 };
-  let stale = [], lamps = [], crowns = [], fresh = false, lit = false, sorted = null, keep = named, complete = false; const from = { x: Infinity, z: 0 };
+  let stale = [], shining = [], crowns = [], fresh = false, lit = false, sorted = null, keep = named, complete = false; const from = { x: Infinity, z: 0 };
   const boundsOf = (list) => { const b = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity }; for (let o = 0; o < list.boxes.length; o += BOX) { const r = Math.max(list.boxes[o + 2], list.boxes[o + 3]) + 1; b.x0 = Math.min(b.x0, list.boxes[o] - r); b.x1 = Math.max(b.x1, list.boxes[o] + r); b.z0 = Math.min(b.z0, list.boxes[o + 1] - r); b.z1 = Math.max(b.z1, list.boxes[o + 1] + r); } for (const l of [...list.shines, ...list.glows, ...list.crowns]) { b.x0 = Math.min(b.x0, l.x - 2); b.x1 = Math.max(b.x1, l.x + 2); b.z0 = Math.min(b.z0, l.z - 2); b.z1 = Math.max(b.z1, l.z + 2); } return b.x0 < b.x1 ? b : null; };
   // A pane shines to the side where there is open ground; one that stands free shines all round.
   function aim(l) {
@@ -96,7 +100,7 @@ export function createVillageLamplight({ bounds, groundAt, lamps: named = [], sc
     if (!stale.length) return; const lists = [...owners.values()], whole = stale.includes(all) || stale.length > 24;
     field.highest = Math.max(...lists.map((l) => l.highest), 1); stats.boxes = lists.reduce((n, l) => n + l.boxes.length / BOX, 0);
     for (const b of whole ? [all] : stale) standBoxes(field, lists.map((l) => l.boxes), b === all ? null : b);
-    lamps = [...clusterGlows(lists.flatMap((l) => l.glows), keep).map(aim).filter(Boolean), ...lists.flatMap((l) => l.shines)]; crowns = lists.flatMap((l) => l.crowns); stats.lamps = lamps.length; stats.crowns = crowns.length; drop();
+    shining = [...clusterGlows(lists.flatMap((l) => l.glows), keep).map(aim).filter(Boolean), ...lists.flatMap((l) => l.shines)]; crowns = lists.flatMap((l) => l.crowns); stats.lamps = shining.length; stats.crowns = crowns.length; drop();
     for (const b of whole ? [null] : stale) for (const tile of lampTiles(field, b && { x0: b.x0 - REACH, x1: b.x1 + REACH, z0: b.z0 - REACH, z1: b.z1 + REACH })) tiles.set(tile.key, tile);
     stale = []; sorted = null;
   }
@@ -105,7 +109,7 @@ export function createVillageLamplight({ bounds, groundAt, lamps: named = [], sc
     if (eye && Math.hypot(eye.x - from.x, eye.z - from.z) > 12) { sorted = null; from.x = eye.x; from.z = eye.z; }
     if (!sorted) { const off = (t) => eye ? Math.hypot(field.x0 + t.i0 / T + S / 2 - eye.x, field.z0 + t.j0 / T + S / 2 - eye.z) : 0; sorted = [...tiles.values()].map((t) => [off(t), t]).sort((a, b) => b[0] - a[0]); }
     while (sorted.length) {
-      const [far, tile] = sorted.pop(); paintLampTile(field, tile, lamps, crowns); tiles.delete(tile.key); stats.painted++; fresh = true;
+      const [far, tile] = sorted.pop(); paintLampTile(field, tile, shining, crowns); tiles.delete(tile.key); stats.painted++; fresh = true;
       // Shown when everything near enough to see is done, and again when all of it is.
       if (sorted.length && far < 90 && sorted.at(-1)[0] >= 90) { show(); }
       if (performance.now() - began > limit) break;
@@ -120,15 +124,15 @@ export function createVillageLamplight({ bounds, groundAt, lamps: named = [], sc
     light.needsUpdate = way.needsUpdate = true; stats.uploads++;
   }
   return {
-    field, tone: lampLight.lampTone.value, get lamps() { return lamps; },
+    field, tone: lampLight.lampTone.value, get lamps() { return shining; },
     // What an owner (a part of the village, a home, a piece of furniture) has standing and glowing, in place of what it had.
     set(owner, group, plants = group?.userData.plants) {
       const old = owners.get(owner); if (old?.bounds) stale.push(old.bounds); if (!group) { owners.delete(owner); return; }
-      const next = gatherLamplight(group, plants, scale); next.bounds = boundsOf(next); next.highest = 1; for (let o = 7; o < next.boxes.length; o += BOX) if (next.boxes[o] > next.highest) next.highest = next.boxes[o];
+      const next = gatherLamplight(group, plants, scale); if (base) { for (let o = 0; o < next.boxes.length; o += BOX) { next.boxes[o + 6] -= base; next.boxes[o + 7] -= base; } for (const l of [...next.glows, ...next.shines, ...next.crowns]) l.y -= base; for (const c of next.crowns) c.top -= base; } next.bounds = boundsOf(next); next.highest = 1; for (let o = 7; o < next.boxes.length; o += BOX) if (next.boxes[o] > next.highest) next.highest = next.boxes[o];
       owners.set(owner, next); if (next.bounds) stale.push(next.bounds);
     },
     // The lamps that are known by name, whatever their glass looks like.
-    setNamed(list) { keep = list; stale.push(...list.map((l) => ({ x0: l.x - 2, x1: l.x + 2, z0: l.z - 2, z1: l.z + 2 }))); },
+    setNamed(list) { keep = list.map(lower); stale.push(...list.map((l) => ({ x0: l.x - 2, x1: l.x + 2, z0: l.z - 2, z1: l.z + 2 }))); },
     has: (owner) => owners.has(owner),
     // Whether every lamp has been painted at least once since the village was built.
     get complete() { return complete; },
@@ -139,6 +143,7 @@ export function createVillageLamplight({ bounds, groundAt, lamps: named = [], sc
     // The pictures are read only while the village is drawn: the farm's people and tools share some of its materials.
     show(on) {
       if (lit === on) return; lit = on; lampLight.lampMap.value = on ? light : BLANK_LAMPS.light; lampLight.lampWay.value = on ? way : BLANK_LAMPS.way; lampLight.lampFall.value = on ? fall : BLANK_LAMPS.fall;
+      lampLight.lampTone.value.w = on ? base : 0;
       if (on) lampLight.lampRect.value.set(field.x0, field.z0, T / field.w, T / field.h); else lampLight.lampRect.value.set(0, 0, 0, 0);
     },
     stats: () => ({ ...stats, width: field.w, height: field.h }),

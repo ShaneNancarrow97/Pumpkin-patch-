@@ -53,7 +53,7 @@ void fallenLeaves(inout vec3 paint) {
   vec4 leaf = textureGrad(villageTiles, vec3(uv, 3.), dx, dy); float cut = .87 - min(thick, .8) * .7 - max(0., thick - .8) * 1.6, on = smoothstep(cut - .02, cut + .02, leaf.a);
   if (on <= 0.) return; paint = mix(paint, mix(leaf.rgb, leaf.rgb / villageMean[3] * fall.rgb, .7), on); vec4 rel = textureGrad(villageRelief, vec3(uv, 3.), dx, dy); groundRel = mix(groundRel, rel, on); groundWet *= 1. - on * .7; groundPool *= 1. - on; }`;
 const TURF = `
-{ vec3 gUp = normalize(vGroundUp); float gSteep = step(gUp.y, .74 + (groundDot(floor(vGroundAt.xz * 3.)) - .5) * .06); vec2 gSide = vec2(abs(gUp.x) > abs(gUp.z) ? vGroundAt.z : vGroundAt.x, vGroundAt.y);
+{ vec3 gUp = normalize(cross(dFdx(vGroundAt), dFdy(vGroundAt))); float gSteep = step(abs(gUp.y), .56); vec2 gSide = vec2(abs(gUp.x) > abs(gUp.z) ? vGroundAt.z : vGroundAt.x, vGroundAt.y);
   vec2 gUv = mix(vGroundAt.xz, gSide, gSteep) / ${f(TILE_UNITS)}, gDx = dFdx(gUv), gDy = dFdy(gUv); gUv = crispTexel(gUv, vec2(${f(TILE)}), abs(gDx) + abs(gDy));
   vec4 gBase = texture2D(groundMap, (vGroundAt.xz - groundRect.xy) * groundRect.zw), gC0 = vec4(0.), gC1 = gC0, gC2 = gC0;
   float gGrown = clamp(gBase.a * 2. - 1., 0., 1.), gStone = clamp(1. - gBase.a * 2., 0., 1.), gBare = 1. - gGrown - gStone, gW0 = -9., gW1 = -9., gW2 = -9.;
@@ -69,7 +69,9 @@ const TURF = `
   if (gSteep > .5) { // a bank too steep for earth to lie on
     vec2 gBlock = gSide / vec2(.74, .46); gBlock.x += .5 * mod(floor(gBlock.y), 2.) + .18 * groundDot(vec2(floor(gBlock.y), 3.)); vec2 gCell = floor(gBlock), gEdge = (.5 - abs(gBlock - gCell - .5)) * vec2(.74, .46);
     float gGrit = dot(gPaint, vec3(.4)) / max(.02, dot(gBase.rgb, vec3(.4))); gPaint = mix(gBase.rgb * .5, vec3(.118, .1, .142), .8) * (.62 + .62 * groundDot(gCell)) * (.6 + .4 * gGrit) * mix(.34, 1., smoothstep(.0, .045, min(gEdge.x, gEdge.y))) * (1. + .5 * smoothstep(.1, .0, (.5 - (gBlock.y - gCell.y - .5)) * .46)); }
-  else fallenLeaves(gPaint); diffuseColor.rgb = gPaint * groundRel.a; }`;
+  else fallenLeaves(gPaint);
+  float gDamp = (1. - smoothstep(-1.62, -.86, vGroundAt.y + (groundCloud(vGroundAt.xz * 1.7) - .5) * .5)) * (1. - gSteep); groundWet = max(groundWet, gDamp); gPaint *= mix(vec3(1.), vec3(.4, .43, .47), gDamp);
+  diffuseColor.rgb = gPaint * groundRel.a; }`;
 const TURF_NORMAL = `
 { vec2 gSlope = (groundRel.xy - .50196) * 3.; normal = normalize((viewMatrix * vec4(normalize(normalize(vGroundUp) + vec3(gSlope.x, 0., gSlope.y)), 0.)).xyz); }`;
 const SETTS = `
@@ -92,9 +94,9 @@ export function villageGroundMaterial() {
     Object.assign(shader.uniforms, villageGround, villageGroundTiles());
     for (const [from, to] of VERTEX) shader.vertexShader = shader.vertexShader.replace(from, to);
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform sampler2D groundMap; uniform vec4 groundRect;`)
-      .replace("#include <map_fragment>", TURF).replace("#include <roughnessmap_fragment>", "float roughnessFactor = groundRel.b;").replace("#include <normal_fragment_maps>", TURF_NORMAL);
+      .replace("#include <map_fragment>", TURF).replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(groundRel.b, .46, groundWet);").replace("#include <normal_fragment_maps>", TURF_NORMAL);
   };
-  material.customProgramCacheKey = () => "village-ground-2"; material.userData.villageGround = "land";
+  material.customProgramCacheKey = () => "village-ground-4"; material.userData.villageGround = "land";
   return takeVillageLamp(material, "ground", GROUND_PARS);
 }
 // Paving over the land. `picture`: { colour, relief, w, h } from content/village-paving.js, laid by the mesh's own uv.
@@ -106,7 +108,7 @@ export function villagePavingMaterial({ colour, relief, w, h }, { repeat = false
     Object.assign(shader.uniforms, own, villageGroundTiles(), { groundClock: villageGround.groundClock });
     for (const [from, to] of VERTEX) shader.vertexShader = shader.vertexShader.replace(from, to + (from.includes("common") ? " varying vec2 vPaveUv;" : " vPaveUv = uv;"));
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vPaveUv; uniform sampler2D paveColour; uniform sampler2D paveRelief; uniform vec2 paveSize;`)
-      .replace("#include <map_fragment>", SETTS).replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(mix(groundRel.b, .34, groundWet), .1, groundPool);").replace("#include <normal_fragment_maps>", SETTS_NORMAL);
+      .replace("#include <map_fragment>", SETTS).replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(mix(groundRel.b, .42, groundWet), .24, groundPool);").replace("#include <normal_fragment_maps>", SETTS_NORMAL);
   };
   material.customProgramCacheKey = () => "village-paving-1"; material.userData.villageGround = "paving"; material.userData.paving = own;
   material.addEventListener("dispose", () => { own.paveColour.value.dispose(); own.paveRelief.value.dispose(); });

@@ -10,6 +10,7 @@
 import * as THREE from "three";
 import { dressVoxelAOMaterial } from "./rendering/voxel-ao-material.js";
 import { lampFragment, lampLight } from "./village-lamp-shader.js";
+import { dressCloth } from "./cloth.js";
 
 export const VOXEL_FINISH = Object.freeze({
   pitch: .1875,   // one block, in world units: an eighth of the design grid, twelve to an owner's height
@@ -96,7 +97,10 @@ const GLOWING = `
     float finGlass = max(finRoom, finLong), finShow = (1. - smoothstep(.2, .55, finPx)) * finGlass;
     float finLead = 1. - finJoint * ${VOXEL_FINISH.pane.toFixed(3)} * finShow;
     float finDeep = 1. - ${VOXEL_FINISH.frame.toFixed(3)} * (1. - smoothstep(0., 1.7, finRim)) * finRoom;
-    diffuseColor.rgb *= mix(1., finLead * finDeep * (1. + (finH - .5) * .2 * finShow), finGlass); }`;
+    // A lantern's glass has no room for panes: a flame burns in the middle of it and it cools to amber round the edge.
+    vec2 finAt = finA.y > .5 ? vFinL.xz : vec2(finA.x > .5 ? vFinL.z : vFinL.x, vFinL.y + .07); float finCool = smoothstep(.06, .58, length(finAt * vec2(1.15, .92)));
+    vec3 finFlame = mix(vec3(1.22), diffuseColor.r > diffuseColor.b * 1.15 ? vec3(.78, .5, .3) : vec3(.62), finCool);
+    diffuseColor.rgb *= mix(finFlame, vec3(finLead * finDeep * (1. + (finH - .5) * .2 * finShow)), finGlass); }`;
 
 function patch(material, body, key) {
   const lit = body === LIT;
@@ -125,10 +129,11 @@ export function isVoxelBatch(mesh, slabs = false) {
 export function finishVoxels(root) {
   let count = 0; const seen = new Set();
   root.traverse((mesh) => {
+    if (mesh.userData.cloth && !mesh.material.userData.clothDressed) { dressCloth(mesh.material, { lights: SOFT_LIGHTS, near }); count++; return; }
     if (!isVoxelBatch(mesh, true)) return;
     const material = mesh.material; if (!material || material.userData.voxelFinish || seen.has(material)) return; seen.add(material);
     if (material.isMeshStandardMaterial) patch(material, LIT, "voxel-finish-lit-lamps-3");
-    else if (material.isMeshBasicMaterial && !material.transparent) patch(material, GLOWING, "voxel-finish-glow");
+    else if (material.isMeshBasicMaterial && !material.transparent) patch(material, GLOWING, "voxel-finish-glow-2");
     else return;
     count++;
   });

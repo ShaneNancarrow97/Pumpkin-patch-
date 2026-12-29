@@ -8,13 +8,14 @@ export const GRANITE = Object.freeze([0x9b97a0, 0xaaa6ad, 0x8b8792, 0xb4afb3, 0x
 
 // Paints w by h texels. stone(x, y, hit) fills `hit` for a spot in texels: id (which stone), gap (how far it lies from
 // the joint, in texels), u and v (where it sits on its stone, -1 to 1) and tones (its palette). `wrap`: repeats.
-export function paintSetts(w, h, stone, { wrap = false, steep = 1.15, joint = .85, inlaid = null } = {}) {
+// grout: what lies in the joints, bare and mossed.
+export function paintSetts(w, h, stone, { wrap = false, steep = 1.15, joint = .85, inlaid = null, grout = [[106, 99, 103], [82, 92, 64]] } = {}) {
   const n = w * h, colour = new Uint8Array(n * 4), relief = new Uint8Array(n * 4), high = new Float32Array(n), rough = new Float32Array(n), hit = { id: 0, gap: 0, u: 0, v: 0, tones: GRANITE };
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
     stone(i + .5, j + .5, hit); const { id, gap, u, v } = hit, grain = hash(i, j, 31), chip = hash(i >> 1, j >> 1, 32), o = k * 4;
     // Corners are knocked off a little, each stone its own way.
     const corner = Math.max(0, Math.abs(u) + Math.abs(v) - 1.62 - hash(id, 7, 33) * .3) * 9, into = gap - corner - (chip > .9 ? 1.1 : 0);
-    if (into < joint) { const moss = hash(i >> 2, j >> 2, 34) * .6 + hash(id, 2, 35) * .5; high[k] = .1 + grain * .08; rough[k] = .97; const c = moss > .62 ? [70, 80, 50] : [82, 76, 82], l = .8 + grain * .35; colour[o] = c[0] * l; colour[o + 1] = c[1] * l; colour[o + 2] = c[2] * l; colour[o + 3] = high[k] * 255; continue; }
+    if (into < joint) { const moss = hash(i >> 2, j >> 2, 34) * .6 + hash(id, 2, 35) * .5; high[k] = .1 + grain * .08; rough[k] = .97; const c = grout[moss > .62 ? 1 : 0], l = .82 + grain * .32; colour[o] = c[0] * l; colour[o + 1] = c[1] * l; colour[o + 2] = c[2] * l; colour[o + 3] = high[k] * 255; continue; }
     const base = rgb(hit.tones[Math.floor(hash(id, 1, 36) * hit.tones.length)]), rim = clamp((into - joint) / 2.4), dome = 1 - (1 - rim) * (1 - rim), crack = hash(id, 8, 37) < .06 && Math.abs(u * (hash(id, 9, 37) - .5) * 2 + v + (hash(i >> 2, 5, id) - .5) * .3) < .09;
     high[k] = clamp(.42 + dome * (.26 + hash(id, 5, 38) * .16) + u * (hash(id, 3, 38) - .5) * .16 + v * (hash(id, 4, 38) - .5) * .16 + (grain - .5) * .04 - (crack ? .22 : 0)); rough[k] = .5 + grain * .16 + (1 - dome) * .2;
     const light = (.9 + hash(id, 6, 39) * .2) * (.93 + grain * .1 + (chip - .5) * .07) * (crack ? .66 : 1) * (.86 + dome * .14);
@@ -29,7 +30,7 @@ export function slopes(high, rough, w, h, relief, wrap = false, steep = 1.15) {
   const at = wrap ? (i, j) => high[((j + h) % h) * w + (i + w) % w] : (i, j) => high[clamp(j, 0, h - 1) * w + clamp(i, 0, w - 1)];
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
     const here = high[k], e = at(i + 1, j), g = at(i - 1, j), n = at(i, j + 1), s = at(i, j - 1), up = (v) => v > here ? v - here : 0, o = k * 4;
-    relief[o] = clamp(.5 + (g - e) * steep * .5) * 255; relief[o + 1] = clamp(.5 + (s - n) * steep * .5) * 255; relief[o + 2] = clamp(rough[k]) * 255; relief[o + 3] = clamp(1 - (up(e) + up(g) + up(n) + up(s)) * .62) * 255;
+    relief[o] = clamp(.5 + (g - e) * steep * .5) * 255; relief[o + 1] = clamp(.5 + (s - n) * steep * .5) * 255; relief[o + 2] = clamp(rough[k]) * 255; relief[o + 3] = clamp(1 - (up(e) + up(g) + up(n) + up(s)) * .4) * 255;
   }
 }
 
@@ -65,6 +66,19 @@ export function paintFlags(S = 256) {
     const r = Math.min(rows - 1, Math.floor(y / deep)), c = courses[r]; let along = ((x - c.from) % S + S) % S, i = 0; while (i < c.widths.length - 1 && along >= c.widths[i]) along -= c.widths[i++];
     const w = c.widths[i], dy = y - r * deep; hit.id = 7000 + r * 64 + i; hit.gap = Math.min(along, w - along, dy, deep - dy); hit.u = along / w * 2 - 1; hit.v = dy / deep * 2 - 1; hit.tones = tones;
   }, { wrap: true, joint: 1.4 });
+}
+
+// Bedrock that has cracked into plates, no two alike, for a floor nobody laid: S texels square, repeating, n plates across.
+export function paintPlates(S, { n = 9, tones = GRANITE, grout, seed = 61 } = {}) {
+  const cell = S / n, at = Array.from({ length: n * n }, (_, k) => { const i = k % n, j = (k / n) | 0; return [(i + .5 + (hash(i, j, seed) - .5) * .92) * cell, (j + .5 + (hash(i, j, seed + 1) - .5) * .92) * cell]; });
+  return paintSetts(S, S, (x, y, hit) => {
+    const i = Math.floor(x / cell), j = Math.floor(y / cell); let first = 1e9, second = 1e9, a = null, b = null, id = 0;
+    for (let q = j - 2; q <= j + 2; q++) for (let p = i - 2; p <= i + 2; p++) {
+      const u = (p + n) % n, v = (q + n) % n, c = at[v * n + u], cx = c[0] + (p - u) * cell, cz = c[1] + (q - v) * cell, d = (cx - x) ** 2 + (cz - y) ** 2;
+      if (d < first) { second = first; b = a; first = d; a = [cx, cz]; id = v * n + u; } else if (d < second) { second = d; b = [cx, cz]; }
+    }
+    hit.id = 9000 + id; hit.gap = (second - first) / 2 / Math.hypot(b[0] - a[0], b[1] - a[1]); hit.u = Math.max(-1, Math.min(1, (x - a[0]) / cell * 1.1)); hit.v = Math.max(-1, Math.min(1, (y - a[1]) / cell * 1.1)); hit.tones = tones;
+  }, { wrap: true, joint: 1.1, steep: 1.3, ...(grout && { grout }) });
 }
 
 // ---- What is set into the stone ------------------------------------------------------------------------------------

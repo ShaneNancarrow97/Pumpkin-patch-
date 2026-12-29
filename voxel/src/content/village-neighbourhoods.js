@@ -23,7 +23,10 @@ function furniture(c) {
   const out = [];
   if (c.kind === 'pergola') {
     const w = Math.min(10, c.w), d = Math.min(8, c.d), length = Math.min(4.6, w - 3);
-    if (c.roof !== false) for (const x of [-1, 1]) for (const z of [-1, 1]) out.push(localBox(c, x * (w / 2 - .7), z * (d / 2 - .65), .52, .52));
+    if (c.roof !== false) {
+      for (const x of [-1, 1]) for (const z of [-1, 1]) out.push(localBox(c, x * (w / 2 - .7), z * (d / 2 - .65), .52, .52));
+      for (const x of [-1, 1]) out.push(localBox(c, x * (w / 2 - .7 - c.trellis / 2), -(d / 2 - .65), c.trellis, .16));
+    }
     out.push(localBox(c, 0, -.1, length, 1.12));
     for (const side of [-1, 1]) out.push(localBox(c, 0, -.1 + side * 1.08, length + .15, .49));
   }
@@ -73,34 +76,34 @@ export const VILLAGE_NEIGHBOURHOODS = freeze([
     paths: [
       { points: [[-21, 51], [0, 51], [23, 51], [35, 54], [39, 58]], width: 2.6 },
       { points: [[0, 51], [0, 68], [1, 70], [11, 72], [19, 72]], width: 2.2 },
-    ], lanterns: [{ x: -20, z: 53 }, { x: -1, z: 70 }, { x: 34, z: 51 }] }),
+    ], lanterns: [{ x: -20, z: 53, turn: 3.14 }, { x: -1, z: 70, turn: 1.57 }, { x: 34, z: 51, turn: .3 }] }),
   cluster({ id: 'orchard-loop', kind: 'path', x: 0, z: 0, w: 0, d: 0, seed: 7809,
     paths: [{ points: [[-21, 51], [-18, 51], [-18, 56], [-21, 61], [-21, 66], [-12, 76], [11, 76], [17, 76], [17, 72], [19, 72]], width: 2.4 }] }),
   // The east is a lantern common: supper under a vine pergola, an open picnic and a florist's seasonal beds.
-  cluster({ id: 'lantern-pergola', kind: 'pergola', x: 124, z: 64, w: 10, d: 8, seed: 7811,
+  cluster({ id: 'lantern-pergola', kind: 'pergola', x: 124, z: 64, w: 10, d: 8, trellis: 1.3, seed: 7811,
     hedges: [{ x: 124, z: 70, w: 14, d: .55, h: .65 }, { x: 131, z: 66, w: .55, d: 8, h: .65 }] }),
   cluster({ id: 'lantern-picnic', kind: 'pergola', x: 95, z: 66, w: 8, d: 6, roof: false, seed: 7812 }),
   cluster({ id: 'lantern-flower-garden', kind: 'garden', x: 105, z: 51, w: 8, d: 6, seed: 7813 }),
   cluster({ id: 'lantern-meadow', kind: 'meadow', x: 128, z: 44, w: 24, d: 11, soil: true, count: 22, seed: 7814 }),
   cluster({ id: 'lantern-south-border', kind: 'meadow', x: 91, z: 45, w: 19, d: 12, soil: true, count: 24, seed: 7817 }),
   cluster({ id: 'lantern-north-border', kind: 'meadow', x: 109, z: 74, w: 20, d: 6, soil: true, count: 22, seed: 7818 }),
-  cluster({ id: 'lantern-grove', kind: 'orchard', x: 134, z: 60, w: 14, d: 36, seed: 7816,
+  cluster({ id: 'lantern-grove', kind: 'orchard', x: 134, z: 60, w: 14, d: 36, hung: true, seed: 7816,
     trees: [{ x: 132, z: 44 }, { x: 138, z: 64 }, { x: 130, z: 73 }, { x: 88, z: 42 }, { x: 100, z: 42 }, { x: 112, z: 47 }, { x: 124, z: 47 }, { x: 88, z: 63 }, { x: 106, z: 63 }, { x: 112, z: 69 }] }),
   cluster({ id: 'lantern-walk', kind: 'path', x: 0, z: 0, w: 0, d: 0, seed: 7815,
     paths: [
       { points: [[77, 58], [100, 58], [124, 58], [141, 49], [141, 37]], width: 2.6 },
       { points: [[95, 58], [95, 62]], width: 2.2 },
       { points: [[124, 58], [124, 59.5]], width: 2.2 },
-    ], lanterns: [{ x: 82, z: 61 }, { x: 110, z: 60 }, { x: 136, z: 54 }] }),
+    ], lanterns: [{ x: 82, z: 60.1, turn: 3 }, { x: 92, z: 55.9 }, { x: 101, z: 60.1, turn: 3.2 }, { x: 110, z: 55.9 }, { x: 118.5, z: 60.1, turn: 3.1 }, { x: 131, z: 52 , turn: .5 }, { x: 143.2, z: 44, turn: -1.57 }] }),
   cluster({ id: 'lantern-loop', kind: 'path', x: 0, z: 0, w: 0, d: 0, seed: 7819,
     // The northern bow and eastern bend keep existing fruit-tree trunks at (130,73) and (138,64)
     // outside the paving, including its full walkable width, while keeping existing resource sites in place.
     paths: [{ points: [[78, 58], [83, 72], [106, 74], [124, 74], [128, 76], [134, 76], [139, 72], [141, 67], [141, 61], [139, 56], [139, 53], [139, 50]], width: 2.4 }] }),
   // Small courts extend the residents' trades into the Green, clear of the door spurs and all chapter anchors.
   cluster({ id: 'library-reading-court', kind: 'reading', x: 33, z: 27, w: 8, d: 6, seed: 7821,
-    paths: [{ points: [[33, 22.2], [33, 24]], width: 2.2 }], lanterns: [{ x: 37.4, z: 29.2 }] }),
+    paths: [{ points: [[33, 22.2], [33, 24]], width: 2.2 }], lanterns: [{ x: 37.4, z: 29.2, turn: -2.2 }] }),
   cluster({ id: 'rowan-workyard', kind: 'workyard', x: 82, z: 12, w: 8, d: 7, seed: 7822,
-    paths: [{ points: [[82, 16], [82, 17.5]], width: 2.2 }], lanterns: [{ x: 86.5, z: 9 }] }),
+    paths: [{ points: [[82, 16], [82, 17.5]], width: 2.2 }], lanterns: [{ x: 86.5, z: 9, turn: -.8 }] }),
   // Flowers and low brush turn the bare arrival strips into a transition from tended gardens to forage clearings.
   cluster({ id: 'flax-edge-meadow', kind: 'meadow', x: 47, z: -16, w: 8, d: 7, soil: true, count: 22, seed: 7823 }),
   cluster({ id: 'moonflower-edge-meadow', kind: 'meadow', x: 78, z: -15, w: 12, d: 8, soil: true, count: 24, seed: 7824 }),

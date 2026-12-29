@@ -6,7 +6,8 @@ import { vary } from "./voxels.js";
 
 const pick = (list, r) => list[(r() * list.length) | 0];
 const dim = (hex, k) => ((Math.min(255, ((hex >> 16) & 255) * k) | 0) << 16) | ((Math.min(255, ((hex >> 8) & 255) * k) | 0) << 8) | (Math.min(255, (hex & 255) * k) | 0);
-const TIMBER = 0x3e2a20, GILT = 0xd9a441, SHADE = 0x1d1622, MOSS = [0x5d6f3c, 0x70803f, 0x4c6038];
+const TIMBER = 0x3e2a20, GILT = 0xd9a441, SHADE = 0x1d1622, MOSS = [0x46563a, 0x525f3c, 0x3a4a36];
+const blend = (a, b, t) => { let c = 0; for (const s of [16, 8, 0]) c |= Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s; return c; };
 
 // How high a roof stands a share t of the way in from its eaves (0 to 1 of its rise). kick: how gently it starts.
 export const sweep = (t, kick = .46) => t * kick + t * t * (1 - kick);
@@ -24,7 +25,7 @@ const laying = (f) => f.slab ? f : { block: (...a) => f.block(...a), slab(x, y, 
 // One slope of slates. It faces `yaw` (0 is the writer's front); its eaves stand `out` from (x, z) and it runs `run` in
 // from there. half: half its width at the eaves, losing `shrink` by the top. lift: how much its corners rise.
 function slope(f, r, { x, y, z, yaw = 0, run, out = run, rise, kick, half, shrink = 0, cut = 1, lift = 0, far = .42, course = .36, thick = .06, slates, band = null, accent = null, moss = .03, worn = 0 }) {
-  const sn = Math.sin(yaw), cs = Math.cos(yaw), ts = courses(run, rise, kick, course, cut), n = ts.length - 1, holes = [];
+  const sn = Math.sin(yaw), cs = Math.cos(yaw), ts = courses(run, rise, kick, course, cut), n = ts.length - 1, holes = [], from = r() * 6;
   if (worn) for (let i = 0; i < 3; i++) holes.push([(r() * 1.6 - .8) * half, 1 + r() * (n - 3), .45 + r() * .5]);
   for (let k = 0; k < n; k++) {
     const t0 = ts[k], t1 = ts[k + 1], dy = rise * (sweep(t1, kick) - sweep(t0, kick)), dz = run * (t1 - t0), long = Math.hypot(dz, dy), steep = Math.atan2(dy, dz), tm = t0 + (t1 - t0) * .62;
@@ -33,7 +34,7 @@ function slope(f, r, { x, y, z, yaw = 0, run, out = run, rise, kick, half, shrin
       const a = Math.max(-wide, -wide + (i + (k % 2 ? .5 : 0)) * w), b = Math.min(wide, -wide + (i + (k % 2 ? 1.5 : 1)) * w); if (b - a < w * .2) continue;
       const s = (a + b) / 2, u = s / half, slip = (r() - .5) * .035 * (worn ? 2.4 : 1), prop = .1 + (r() - .5) * .03, o = out - run * tm - slip * Math.cos(steep), up = lift * u * u;
       if (worn && holes.some(([hs, hk, size]) => Math.hypot(s - hs, (k - hk) * course) < size)) { f.slab(x + s * cs + o * sn, high + up - .01, z - s * sn + o * cs, b - a, .04, .07, 0x7e604a, { yaw, pitch: steep }); continue; }
-      const green = r() < moss * (k < n * .35 ? 1.8 : .6), c = green ? pick(MOSS, r) : special && accent ? accent[(i + k & 1) % accent.length] : pick(slates, r);
+      const grown = Math.sin(s * 1.9 + from) * Math.cos(k * .8 - from * 1.7 + s * .6), own = special && accent ? accent[(i + k & 1) % accent.length] : pick(slates, r), c = r() < moss * (k < n * .4 ? 2.6 : .7) * (grown > .1 ? 1.9 : .15) ? blend(own, pick(MOSS, r), .5 + r() * .4) : own;
       const proud = thick / 2 + .03; f.slab(x + s * cs + (o + Math.sin(steep) * proud) * sn, high + slip * Math.sin(steep) + up + Math.cos(steep) * proud, z - s * sn + (o + Math.sin(steep) * proud) * cs,
         b - a - .018, thick, long * 1.32, vary(c, .085, r), { yaw, pitch: steep - prop, roll: Math.atan(2 * lift * u / half) });
     }

@@ -1,6 +1,10 @@
 // The first playable district: measured building bodies, water and furniture,
 // rather than the larger garden/decoration reserves round the houses.
-import { PLAN_SCALE as K, DISTRICT_BY_ID, ARRIVAL, FIXTURES, SCENERY, ROADS, PLOTS } from "../content/village.js";
+import { FAIR, FAIR_BODIES } from "../content/village-fair.js";
+import { VILLAGE_GATES, GATE_PIER } from "../content/village-gates.js";
+import { VILLAGE_SCENES, OBSERVATORY } from "../content/village-scenes.js";
+import { MARSH_BODIES, MARSH_HUTS } from "../content/village-marsh.js";
+import { PLAN_SCALE as K, DISTRICT_SHIFT, DISTRICT_BY_ID, ARRIVAL, FIXTURES, SCENERY, ROADS, PLOTS } from "../content/village.js";
 import { VILLAGE_DECOR_BY_ID } from "../content/village-decor.js";
 import { villageDecorBounds, villageDecorContains } from "./village-decor-geometry.js";
 import { groundIsWater as isWater } from "../village-terrain.js";
@@ -8,7 +12,7 @@ import { groundIsWater as isWater } from "../village-terrain.js";
 import { expansionAreaInfo } from './village-expansion-access.js';
 import { EXPANSION_AREAS } from '../content/village-expansion.js';
 import { acreCellFree, onExpansionApproach } from '../village-expansion-spatial.js';
-import { spreadRect, gatherWorld, TOWN_SQUARE } from './village-spread.js';
+import { spread, spreadRect, gatherWorld, TOWN_SQUARE } from './village-spread.js';
 import { townSquareObstacles, townSquareBlockers } from '../content/village-town-square.js';
 import { villageNeighbourhoodObstacles } from '../content/village-neighbourhoods.js';
 
@@ -43,6 +47,15 @@ const buildings=[
   modelRect(102,24.4,"north",6.65,-3.95,10.15,-.45), // Belfry tower.
   modelRect(102,24.4,"north",-9.5,-8.9,-7.3,-6.2), // Gated crypt stair.
 ];
+// Everything that stands at the Carnival, set out from the same plan as its models. The camera looks over all but the tents.
+const fairAt=b=>{const [x,z]=spread(b.x+DISTRICT_SHIFT.moor[0],b.z+DISTRICT_SHIFT.moor[1]);return b.r?{x:x*K,z:z*K,r:b.r*K}:{x0:(x-b.w/2)*K,z0:(z-b.d/2)*K,x1:(x+b.w/2)*K,z1:(z+b.d/2)*K};};
+const fair=FAIR_BODIES.map(fairAt),gatePiers=VILLAGE_GATES.flatMap(g=>{const [x,z]=spread(g.x,g.z);return[-1,1].map(s=>({x:(x+(g.into[1]?s*GATE_PIER.out:0))*K,z:(z+(g.into[1]?0:s*GATE_PIER.out))*K,r:GATE_PIER.r*K}));}),tents=FAIR.tents.map(t=>fairAt({x:t.x,z:t.z,w:t.R*1.6,d:t.R*1.6}));
+// What the story leaves standing in each district, and the Marsh's tower.
+const turnedAt=(x,z,facing)=>{const [c,q]={south:[1,0],east:[0,1],north:[-1,0],west:[0,-1]}[facing];return(a,b)=>[(x+a*c+b*q)*K,(z+a*q-b*c)*K];};
+const scenes=VILLAGE_SCENES.map(p=>{const at=turnedAt(...spread(p.x,p.z),p.facing);return[p.id,p.solids.map(b=>{const [x,z]=at(b.x,b.z);if(b.r)return{x,z,r:b.r*K};const side=p.facing==="east"||p.facing==="west",w=(side?b.d:b.w)*K/2,d=(side?b.w:b.d)*K/2;return{x0:x-w,z0:z-d,x1:x+w,z1:z+d};})];});
+const marsh=MARSH_BODIES.map(b=>{const [x,z]=spread(b.x,b.z);return b.r?{x:x*K,z:z*K,r:b.r*K}:{x0:(x-b.w/2)*K,z0:(z-b.d/2)*K,x1:(x+b.w/2)*K,z1:(z+b.d/2)*K};});
+const huts=MARSH_HUTS.map(h=>{const [x,z]=spread(h.x,h.z);return body({x:x*K,z:z*K,w:2.6*K,d:2.6*K});});
+const tower=(([x,z])=>({x:x*K,z:z*K,r:OBSERVATORY.r*K+.08}))(spread(OBSERVATORY.x+DISTRICT_SHIFT.marsh[0],OBSERVATORY.z+DISTRICT_SHIFT.marsh[1]));
 // Solid fences and the tavern's furniture leave each actual doorway and gate
 // clear. Thin walls matter here: movement is stepped so a jog cannot skip one.
 const walls=[
@@ -65,20 +78,17 @@ const green=DISTRICT_BY_ID.green.polygon.map(([x,z])=>gatherWorld(x,z)),limits={
 const townLimits = scaled(TOWN_SQUARE);
 export function villageWalkObstacles(s) {
   const boxes=[...scenery,...buildings,...walls,...tavern,
-    ...homes(), GRANNY, ...townSquareObstacles(), ...villageNeighbourhoodObstacles(s)
+    ...homes(), GRANNY, ...fair, tower, ...marsh, ...gatePiers, ...townSquareObstacles(), ...villageNeighbourhoodObstacles(s)
   ];
   boxes.push(body(FIXTURES.stall),body(FIXTURES.noticeboard),body(FIXTURES.bench),body(FIXTURES.pond),{x:FIXTURES.tree.x,z:FIXTURES.tree.z,r:3.4*K},{x:FIXTURES.well.x,z:FIXTURES.well.z,r:FIXTURES.well.r});
-  for(const[flag,x,z]of[['restaurant-opening',64,74],['lantern-night',52,34]])if(s?.village?.expansion?.effects?.includes(flag)){
-    boxes.push(rect(x-1.7,z-.85,x+1.7,z+.85));for(const[dx,dz]of[[-1,-1.7],[1,1.7]])boxes.push(rect(x+dx-.42,z+dz-.4,x+dx+.42,z+dz+.4));
-  }
-  if(s?.village?.expansion?.effects?.includes('moor-restored'))boxes.push(rect(156,46,162,50));
+  for(const [id,solids] of scenes)if(s?.village?.expansion?.effects?.includes(id))boxes.push(...solids);
   for(const p of s?.village?.decor?.placed??[]){const bounds=villageDecorBounds(p.id,p.x,p.z,p.rotation??0);if(bounds)boxes.push({...bounds,decor:p});}
   return boxes;
 }
 // What the play camera can't see through: building bodies only. Railings, hedges, stalls and furniture are
 // low enough to look over, and the great tree clears itself (village-visibility.js).
 export function villageCameraBlockers() {
-  return [...buildings, ...homes(), GRANNY, ...townSquareBlockers()];
+  return [...buildings, ...homes(), GRANNY, ...tents, body(tower,tower.r*1.6,tower.r*1.6), ...huts, ...townSquareBlockers()];
 }
 // How far along the arm from the owner to the camera stays clear of those bodies, as a fraction of the arm (1 is
 // all of it). Both points are realm points ({x, z}); pad keeps the lens off the wall. A blocker the owner already
@@ -116,6 +126,14 @@ export function villageDecorWalkClear(s,piece,actor) {
   const radius=Number.isFinite(actor?.radius)?Math.max(0,actor.radius):VILLAGE_WALK_RADIUS+.08;
   return !actor||!villageDecorContains(piece.id,piece.x,piece.z,piece.rotation??0,actor.x,actor.z,radius);
 }
+// The later districts' own ground, and the roads that lead to it and to its doors.
+const LATER_AREAS=EXPANSION_AREAS.filter(a=>!['green','acre'].includes(a.id)&&a.layer!=='cave');
+const LATER_ROADS=ROADS.map(road=>({road,id:road.id.startsWith('door-')?PLOTS.find(p=>p.id===road.plot)?.district:road.id})).filter(({id})=>['copse','quarry','moor','marsh'].includes(id));
+function onLaterGround(x,z,r,hasArea) {
+  if(LATER_AREAS.some(a=>x>=a.bounds[0]+r&&x<=a.bounds[2]-r&&z>=a.bounds[1]+r&&z<=a.bounds[3]-r&&hasArea(a.id)))return true;
+  return LATER_ROADS.some(({road,id})=>{const reach=road.width/2-r;if(reach<0)return false;
+    return road.points.slice(1).some(([bx,bz],i)=>{const[ax,az]=road.points[i],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-ax-dx*t,z-az-dz*t)<=reach;})&&hasArea(id);});
+}
 export function villageCellFree(s,x,z,r=VILLAGE_WALK_RADIUS,boxes=villageWalkObstacles(s)) {
   if(![x,z,r].every(Number.isFinite)||r<0)return false;
   // Only the Green is playable; later district scenery never grants passage.
@@ -126,14 +144,16 @@ export function villageCellFree(s,x,z,r=VILLAGE_WALK_RADIUS,boxes=villageWalkObs
   // Its native bounds are Green land; the district gates remain beyond them.
   const onTown=x>=townLimits.x0+r&&x<=townLimits.x1-r&&z>=townLimits.z0+r&&z<=townLimits.z1-r;
   const atCarriage=Math.abs(x-ARRIVAL.spawn[0])<=3*K-r&&z>=ARRIVAL.back[1]-r&&z<=limits.z0+r;
-  const hasArea=id=>!!s?.village&&!!expansionAreaInfo(s,id)?.open;
-  const onLater=EXPANSION_AREAS.some(a=>!['green','acre'].includes(a.id)&&a.layer!=='cave'&&hasArea(a.id)&&x>=a.bounds[0]+r&&x<=a.bounds[2]-r&&z>=a.bounds[1]+r&&z<=a.bounds[3]-r);
-  // The Acre's paths are kept as drawn: ask them of the gathered point.
-  const onAcre=hasArea('acre')&&acreCellFree(gx,gz,r,!!s?.village?.expansion?.effects?.includes('acre-shortcut')),approach=hasArea('copse')&&onExpansionApproach(gx,gz,r);
-  const onRoad=ROADS.some(road=>{const id=road.id.startsWith('door-')?PLOTS.find(p=>p.id===road.plot)?.district:road.id;if(!['copse','quarry','moor','marsh'].includes(id)||!hasArea(id))return false;return road.points.slice(1).some(([bx,bz],i)=>{const[ax,az]=road.points[i],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz||1)));return Math.hypot(x-ax-dx*t,z-az-dz*t)<=road.width/2-r;});});
-  if(!onGreen&&!onTown&&!atCarriage&&!onLater&&!onAcre&&!approach&&!onRoad)return false;
+  // Working out whether an area is open means reading every level's goals, so it is asked last, and only of ground this point is on.
+  const known={},hasArea=id=>known[id]??=!!s?.village&&!!expansionAreaInfo(s,id)?.open;
   // The field is a maze: its unused land never becomes a shortcut through corn.
-  if(gx<-34*K&&gz>46*K&&gz<114*K&&!onAcre&&!approach)return false;
+  const maze=gx<-34*K&&gz>46*K&&gz<114*K;
+  if(maze||!onGreen&&!onTown&&!atCarriage){
+    if(!s?.village?.invited)return false;
+    // The Acre's paths are kept as drawn: ask them of the gathered point.
+    const onAcre=acreCellFree(gx,gz,r,!!s?.village?.expansion?.effects?.includes('acre-shortcut'))&&hasArea('acre'),approach=onExpansionApproach(gx,gz,r)&&hasArea('copse');
+    if(!onAcre&&!approach&&(maze||!onLaterGround(x,z,r,hasArea)))return false;
+  }
   if(isWater(x/K,z/K))return false;
   return !boxes.some(b=>b.decor?villageDecorContains(b.decor.id,b.decor.x,b.decor.z,b.decor.rotation??0,x,z,r):b.r!==undefined?Math.hypot(x-b.x,z-b.z)<b.r+r:x>b.x0-r&&x<b.x1+r&&z>b.z0-r&&z<b.z1+r);
 }

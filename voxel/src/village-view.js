@@ -2,6 +2,7 @@
 // first time you go, with an orbiting camera (a following one in play mode),
 // the parts that change rebuilt from their keys, decor pieces, the residents,
 // pages to find, and the grand tour's camera director. Realm (x, z) → three (x, -z).
+import { clothClock } from "./cloth.js";
 import * as THREE from "three";
 import { createFollowCameraRig, followCameraPose } from "./follow-camera.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -642,7 +643,7 @@ export function createVillageView(canvas, state, hooks = {}) {
       const fogScale = surface ? districtAtmosphere.update(atmospherePoint, state.village?.clock ?? 0, { reducedMotion: still }) : 1;
       duskSky?.tick(dt, { paused: !!state.paused || !surface, reducedMotion: still });
       if (surface) { sun.intensity *= VILLAGE_DUSK_LIGHTING.moon; hemi.intensity *= VILLAGE_DUSK_LIGHTING.sky; }
-      if (surface) { waterClock.tick(state.paused ? 0 : dt, { reducedMotion: still }); if (!still) villageGround.groundClock.value = time; }
+      if (surface) { waterClock.tick(state.paused ? 0 : dt, { reducedMotion: still }); if (!still) villageGround.groundClock.value = clothClock.value = time; }
       else {
         scene.userData.grade = VILLAGE_GRADE; sun.color.set(0xb8c2ff);
         if (inside) { hemi.color.set(NIGHT.sky); hemi.groundColor.set(NIGHT.ground); for (const lamp of pool) lamp.color.set(0xff9a40); }

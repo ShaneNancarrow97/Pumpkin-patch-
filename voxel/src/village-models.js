@@ -7,13 +7,15 @@
 // autumn evening: limestone, brick and black iron, lush clipped greens, crimson
 // and gold trees, and every lamp and window already lit.
 import { gableRoof, hipRoof, spireRoof, hood, strut } from "./village-roofs.js";
+import { awning, valance, hang } from "./village-canvas.js";
 import { Voxels, seeded, vary } from "./voxels.js";
 import { cursedFungus } from "./village-blight.js";
 import { rampOf } from "./village-foliage.js";
 import { mothTreeEnds } from "./content/village-plants.js";
+import { chair, cafeTable } from "./village-furniture.js";
 
 export const C = Object.freeze({
-  stone: [0xc2baae, 0xd0c8bc, 0xb1a99d, 0xdcd5ca], stoneDark: [0x8f887f, 0x9c958b, 0x7f786f], cobble: [0x8d8995, 0x9b97a2, 0x7f7b87, 0xa8a4ad],
+  stone: [0xa8a196, 0xb4ada1, 0x999287, 0xc0b9ad], stoneDark: [0x8f887f, 0x9c958b, 0x7f786f], cobble: [0x8d8995, 0x9b97a2, 0x7f7b87, 0xa8a4ad],
   brick: [0xa04a33, 0xad5a40, 0x8e402d, 0xb8664a], mortar: 0xd9cbbb, timber: 0x5a3a2a, beam: 0x3e2a20, wood: 0x8c5c3b, woodLight: 0xb07c50,
   plaster: 0xf3e5ca, plasterWarm: 0xecd3ae, plasterLilac: 0xdfd0ea, plasterRose: 0xf0d3c6, plasterSage: 0xd9e0c6,
   slate: [0x4c5079, 0x575b87, 0x444870], slatePlum: [0x5f4879, 0x6b5387, 0x533e6b], terracotta: [0xb5583a, 0xc46a48, 0xa24c32], roofMoss: [0x5a6b4a, 0x667a52],
@@ -24,6 +26,7 @@ export const C = Object.freeze({
   flowers: [0xf28fb5, 0xd6407a, 0xf5d04a, 0xf08a3a, 0x9a6ae0, 0x6a8ef0, 0xf6f0f5, 0xe0403a],
   plum: 0x6a2f58, plumDeep: 0x4a1f3f, cream: 0xf3e6c8, moth: 0xe6d6b0, water: 0x4aa3d8,
 });
+const GOLDEN = 0xd9a441;
 const pick = (list, r) => list[(r() * list.length) | 0];
 // A colour lightened or darkened in place (sRGB channels), for shading by height and side.
 export const shade = (hex, k) => ((Math.min(255, ((hex >> 16) & 255) * k) | 0) << 16) | ((Math.min(255, ((hex >> 8) & 255) * k) | 0) << 8) | (Math.min(255, (hex & 255) * k) | 0);
@@ -37,19 +40,22 @@ export function frame(v, rx, rz, facing = "south", base = 0) {
     block(x, y, z, w, h, d, colour, glow = false) { v.block(X0 + x * c + z * s, y + base, Z0 - x * s + z * c, swap ? d : w, h, swap ? w : d, colour, glow); return this; },
     at(x, z) { return { x: X0 + x * c + z * s, z: Z0 - x * s + z * c }; },
     slab: v.slab && function (x, y, z, w, h, d, colour, o = {}) { v.slab(X0 + x * c + z * s, y + base, Z0 - x * s + z * c, w, h, d, colour, { ...o, yaw: (o.yaw ?? 0) + a }); return this; },
+    sheet: v.sheet && function (corners, colour, o) { v.sheet(corners.map(([x, y, z, loose]) => [X0 + x * c + z * s, y + base, Z0 - x * s + z * c, loose]), colour, o); return this; },
     mark(kind, x, y, z) { v.mark?.(kind, X0 + x * c + z * s, y + base, Z0 - x * s + z * c); return this; },
     grow: v.grow && function (kind, x, z, o = {}) { v.grow(kind, X0 + x * c + z * s, Z0 - x * s + z * c, { ...o, y: (o.y ?? 0) + base, turn: (o.turn ?? 0) + a }); return this; },
   };
 }
 // A writer whose z runs north sees everything mirrored: a slab turned one way there is turned the other way here.
+// Cloth is laid at the height of the ground under its middle, all of it alike.
+export const laidOn = (v, height) => v.sheet && function (corners, c, o) { let x = 0, z = 0; for (const p of corners) { x += p[0] / corners.length; z += p[2] / corners.length; } const h = height(x, z); v.sheet(corners.map(([a, y, b, loose]) => [a, y + h, -b, loose]), c, o); return this; };
 export const northward = (o = {}) => ({ ...o, yaw: Math.PI - (o.yaw ?? 0), roll: -(o.roll ?? 0) });
 // Writes in realm coordinates directly (x east, z north), for things laid out on the map.
-export const realm = (v) => ({ block(x, y, z, w, h, d, colour, glow = false) { v.block(x, y, -z, w, h, d, colour, glow); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y, -z, w, h, d, c, northward(o)); return this; }, mark(kind, x, y, z) { v.mark?.(kind, x, y, -z); return this; }, grow: v.grow && function (kind, x, z, o) { v.grow(kind, x, -z, o); return this; } });
+export const realm = (v) => ({ block(x, y, z, w, h, d, colour, glow = false) { v.block(x, y, -z, w, h, d, colour, glow); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y, -z, w, h, d, c, northward(o)); return this; }, sheet: v.sheet && function (corners, c, o) { v.sheet(corners.map(([x, y, z, loose]) => [x, y, -z, loose]), c, o); return this; }, mark(kind, x, y, z) { v.mark?.(kind, x, y, -z); return this; }, grow: v.grow && function (kind, x, z, o) { v.grow(kind, x, -z, o); return this; } });
 // The same writer, a step up (a planter's earth, a sill).
-export const raised = (f, up) => ({ block(x, y, z, w, h, d, c, g) { f.block(x, y + up, z, w, h, d, c, g); return this; }, slab: f.slab && function (x, y, z, ...rest) { f.slab(x, y + up, z, ...rest); return this; }, mark(kind, x, y, z) { f.mark?.(kind, x, y + up, z); return this; }, grow: f.grow && function (kind, x, z, o = {}) { f.grow(kind, x, z, { ...o, y: (o.y ?? 0) + up }); return this; } });
+export const raised = (f, up) => ({ block(x, y, z, w, h, d, c, g) { f.block(x, y + up, z, w, h, d, c, g); return this; }, slab: f.slab && function (x, y, z, ...rest) { f.slab(x, y + up, z, ...rest); return this; }, sheet: f.sheet && function (corners, ...rest) { f.sheet(corners.map(([x, y, z, loose]) => [x, y + up, z, loose]), ...rest); return this; }, mark(kind, x, y, z) { f.mark?.(kind, x, y + up, z); return this; }, grow: f.grow && function (kind, x, z, o = {}) { f.grow(kind, x, z, { ...o, y: (o.y ?? 0) + up }); return this; } });
 
 // The Quarry's own stone: pale beside the village's, yet dark enough for a lamp to warm it without bleaching it.
-export const QUARRY = Object.freeze([0xb8ad9f, 0xaba092, 0xc3b8a8, 0x9e9488]);
+export const QUARRY = Object.freeze([0xaaa189, 0x9e957e, 0xb5ac94, 0x918975]);
 
 // ---- Things that grow --------------------------------------------------------
 // A writer that can plant takes grown plants (village-foliage.js); one that cannot (a model on a shelf, a hall's
@@ -64,10 +70,13 @@ export function onWall(f, kind, x, z, r, { turn = 0, y = 0, size = 1, ramp = "he
 // ---- Small things -----------------------------------------------------------
 export function lantern(f, x, y, z, size = 1, lit = true) {
   const k = size;
-  f.block(x, y, z, .34 * k, .07 * k, .34 * k, C.iron);
-  f.block(x, y + .07 * k, z, .26 * k, .32 * k, .26 * k, lit ? C.glow : 0x4a3f3a, lit);
+  f.block(x, y, z, .35 * k, .045 * k, .35 * k, C.iron); f.block(x, y + .045 * k, z, .3 * k, .035 * k, .3 * k, C.iron);
+  f.block(x, y + .07 * k, z, .26 * k, .33 * k, .26 * k, lit ? C.glow : 0x4a3f3a, lit);
   for (const dx of [-.14, .14]) for (const dz of [-.14, .14]) f.block(x + dx * k, y + .05 * k, z + dz * k, .04 * k, .36 * k, .04 * k, C.iron);
-  f.block(x, y + .4 * k, z, .38 * k, .07 * k, .38 * k, C.iron); f.block(x, y + .47 * k, z, .22 * k, .08 * k, .22 * k, C.iron); f.block(x, y + .55 * k, z, .06 * k, .1 * k, .06 * k, C.gold);
+  // Its leads: one round it, one down each side.
+  f.block(x, y + .225 * k, z, .272 * k, .018 * k, .272 * k, C.iron); f.block(x, y + .08 * k, z, .018 * k, .31 * k, .272 * k, C.iron); f.block(x, y + .08 * k, z, .272 * k, .31 * k, .018 * k, C.iron);
+  // A cap in four steps, and the ring it hangs by.
+  f.block(x, y + .4 * k, z, .39 * k, .04 * k, .39 * k, C.iron); f.block(x, y + .44 * k, z, .3 * k, .045 * k, .3 * k, C.iron); f.block(x, y + .485 * k, z, .2 * k, .045 * k, .2 * k, C.iron); f.block(x, y + .53 * k, z, .1 * k, .05 * k, .1 * k, C.iron); f.block(x, y + .58 * k, z, .045 * k, .06 * k, .045 * k, 0x9a7434);
 }
 // A glass globe on an iron collar, lit.
 function globe(f, x, y, z, k = 1) {
@@ -80,6 +89,17 @@ function globe(f, x, y, z, k = 1) {
 // A shallow relief, so it can dress an existing wall, banner or tree without
 // extending a building's footprint. All pieces join its existing voxel batch.
 export function mothRelief(f, x, y, z, k = 1, wing = C.moth) {
+  if (f.slab) {
+    // Feathers fanned from the shoulder, each thicker than the last so either face shows them, an eye on each forewing.
+    const pale = shade(wing, 1.14), dark = shade(wing, .66), feather = (s, a, from, long, wide, d, c, up) => f.slab(x + s * (.06 + Math.cos(a) * (from + long / 2)) * k, y + (up + Math.sin(a) * (from + long / 2)) * k, z, long * k, wide * k, d * k, c, { roll: s * a, whole: true });
+    for (const s of [-1, 1]) {
+      [[1.0, .56, .17, .05], [.74, .66, .2, .06], [.48, .63, .2, .07], [.22, .5, .18, .08]].forEach(([a, long, wide, d], i) => { feather(s, a, 0, long, wide, d, i % 2 ? wing : pale, .4); feather(s, a, long - .04, .07, wide * .92, d + .005, dark, .4); });
+      [[-.28, .44, .19, .055], [-.64, .45, .2, .065], [-1.02, .36, .17, .075]].forEach(([a, long, wide, d], i) => { feather(s, a, 0, long, wide, d, i % 2 ? pale : shade(wing, .92), .33); feather(s, a, long - .03, .05, wide * .9, d + .005, dark, .33); });
+      feather(s, .6, .33, .15, .15, .1, C.plumDeep, .4); feather(s, .6, .37, .07, .07, .125, C.brass, .4);
+      strut(f, [x + s * .03 * k, y + .66 * k, z], [x + s * .13 * k, y + .88 * k, z], .03 * k, C.brass); strut(f, [x + s * .13 * k, y + .88 * k, z], [x + s * .25 * k, y + .95 * k, z], .03 * k, C.brass);
+    }
+    f.block(x, y + .04 * k, z, .1 * k, .54 * k, .13 * k, C.brass); f.block(x, y + .56 * k, z, .13 * k, .12 * k, .14 * k, shade(C.brass, 1.1)); return;
+  }
   for (const side of [-1, 1]) {
     f.block(x + side * .28 * k, y + .35 * k, z, .4 * k, .34 * k, .07 * k, wing);
     f.block(x + side * .55 * k, y + .49 * k, z, .2 * k, .28 * k, .07 * k, wing);
@@ -91,8 +111,23 @@ export function mothRelief(f, x, y, z, k = 1, wing = C.moth) {
   f.block(x, y + .13 * k, z - .04 * k, .1 * k, .57 * k, .12 * k, C.brass);
 }
 
+// A spoked wheel standing at (x, y, z), its axle along x: an iron-shod rim, turned spokes and a brass hub.
+export function cartWheel(f, x, y, z, R, { rim = 0xd9a441, spoke = 0x8a5a2a, w = .11, n = 14, spokes = 8 } = {}) {
+  const at = (a, q) => [x, y + Math.cos(a) * q, z + Math.sin(a) * q];
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, b = (i + 1) / n * Math.PI * 2; strut(f, at(a, R - .05), at(b, R - .05), w, i % 2 ? rim : shade(rim, .88), .1); strut(f, at(a, R + .015), at(b, R + .015), w * 1.05, C.iron, .035); }
+  for (let i = 0; i < spokes; i++) { const a = (i + .5) / spokes * Math.PI * 2; strut(f, at(a, .06), at(a, R - .08), .055, spoke, .07); }
+  f.block(x, y - .11, z, w * 1.5, .22, .22, spoke); f.block(x, y - .07, z, w * 2, .14, .14, C.brass);
+}
+
 // Banners hang from the existing lamp posts, well above walking height.
 export function mothBanner(f, x, y, z, k = 1) {
+  if (f.sheet) {
+    // Six folds of plum cloth on a brass rail, a gilt edge each side and a hem cut to two points.
+    const W = .94 * k, n = 6, X = (t) => x + (t - .5) * W, foot = (t) => y + (.2 - .17 * (1 - Math.abs(Math.abs(t - .5) * 4 - 1))) * k, fold = (i) => (i % 2 ? .028 : -.028) * k, mid = y + .7 * k, top = y + 1.27 * k;
+    f.block(x, y + 1.26 * k, z, 1.14 * k, .065 * k, .065 * k, C.brass); for (const s of [-1, 1]) f.block(x + s * .6 * k, y + 1.24 * k, z, .09 * k, .1 * k, .09 * k, C.gold);
+    for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, c = i % 2 ? C.plumDeep : shade(C.plumDeep, 1.22), za = z + fold(i), zb = z + fold(i + 1); hang(f, [[X(a), foot(a), za, .5], [X(b), foot(b), zb, .5], [X(b), mid, zb, .2], [X(a), mid, za, .2]], c, { thin: .5, at: [i * .16, .5] }); hang(f, [[X(a), mid, za, .2], [X(b), mid, zb, .2], [X(b), top, z], [X(a), top, z]], c, { thin: .4, at: [i * .16, 0] }); }
+    for (const s of [-1, 1]) f.block(x + s * W / 2, y + .24 * k, z, .035 * k, 1.02 * k, .05 * k, C.gold); mothRelief(f, x, y + .5 * k, z, .56 * k); return;
+  }
   f.block(x, y + 1.26 * k, z, 1.12 * k, .065 * k, .065 * k, C.brass);
   f.block(x, y + .22 * k, z, .92 * k, 1.04 * k, .045 * k, C.plumDeep);
   for (const side of [-1, 1]) {
@@ -250,7 +285,7 @@ export function deadTree(f, x, z, size = 1, r = seeded(13)) {
 }
 // What only grows, with no boxes to fall back on: reeds at the water's edge, ferns in the shade, leaves blown down
 // under a tree, and the kitchen garden's rows. A writer that cannot plant leaves the ground bare.
-export function reeds(f, x, z, r, size = 1) { if (f.grow) grown(f, "reeds", x, z, r, { ramp: r() < .3 ? "straw" : "green", size: size * (.75 + r() * .4) }); }
+export function reeds(f, x, z, r, size = 1) { if (f.grow) grown(f, "reeds", x, z, r, { ramp: ((k) => k < .1 ? "gold" : k < .55 ? "pine" : "green")(r()), size: size * (.75 + r() * .4) }); }
 export function fern(f, x, z, r, ramp = "green", size = 1) { if (f.grow) grown(f, "fern", x, z, r, { ramp, size: size * (.7 + r() * .5) }); }
 export function fallenLeaves(f, x, z, r, ramp, n = 5, spread = 2.4) { if (f.grow) for (let i = 0; i < n; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * spread; grown(f, "litter", x + Math.cos(a) * d, z + Math.sin(a) * d, r, { ramp, size: .8 + r() * .5 }); } }
 export function vegetable(f, x, z, r, kind = "cabbage") { if (f.grow) grown(f, kind, x, z, r, { ramp: r() < .7 ? "green" : "hedge", size: .9 + r() * .4 }); }
@@ -277,36 +312,15 @@ export function picketFence(f, x0, z0, x1, z1, r = seeded(19)) {
   for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; f.block(x, 0, z, .1, .8, .1, vary(0xf0e8dc, .03, r)); f.block(x, .8, z, .06, .06, .06, 0xf0e8dc); }
   for (const y of [.25, .6]) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, along = Math.abs(x1 - x0) > Math.abs(z1 - z0); f.block(cx, y, cz, along ? len : .05, .07, along ? .05 : len, 0xe2d8c8); }
 }
-// A gate pillar of dressed stone with a stone moth on top, a plum banner and a lantern.
+// A gate pillar in courses with quoins, a gilt moth on a plinth over it, a plum banner on each face and a lantern.
 export function mothPillar(f, x, z, r = seeded(21)) {
-  f.block(x, 0, z, 1.4, .3, 1.4, C.stone[2]);
-  for (let k = 0; k < 6; k++) f.block(x, .3 + k * .48, z, 1.12, .46, 1.12, vary(pick(C.stone, r), .04, r));
-  f.block(x, 3.18, z, 1.36, .18, 1.36, C.stone[3]); f.block(x, 3.36, z, 1.1, .12, 1.1, C.stone[1]);
-  f.block(x, 3.48, z, .3, .7, .3, C.brass);
-  for (const s of [-1, 1]) { f.block(x + s * .42, 3.9, z, .62, .6, .1, C.brass); f.block(x + s * .64, 3.62, z, .34, .34, .08, shade(C.brass, .9)); f.block(x + s * .44, 4.02, z + .06, .16, .16, .02, C.glow, true); }
-  f.block(x - .07, 4.18, z, .04, .3, .04, C.brass); f.block(x + .07, 4.18, z, .04, .3, .04, C.brass);
-  f.block(x, 1.1, z + .58, .86, 1.9, .05, C.plum); f.block(x, 1.05, z + .6, .86, .12, .05, C.gold); f.block(x, 1.7, z + .62, .34, .34, .03, C.gold);
-  lantern(f, x, 2.45, z + .7, .9);
-}
-
-// The carriage: a black lacquered coach with gold trim and lamps, drawn by a pale ghost horse.
-export function carriage(f, x, z, r = seeded(23)) {
-  const body = 0x2a2030, trim = C.gold;
-  for (const s of [-1, 1]) for (const t of [-1, 1]) { f.block(x + s * 1.18, .05, z + t * 1.05, .14, 1.1, 1.1, 0x6a4a34); f.block(x + s * 1.18, .5, z + t * 1.05, .18, .2, .2, trim); for (let i = 0; i < 4; i++) f.block(x + s * 1.18, .55, z + t * 1.05, .1, .04, .9, 0x4a3426); }
-  f.block(x, .75, z, 2.0, .3, 3.1, body); f.block(x, 1.05, z, 2.1, 1.5, 2.7, body); f.block(x, 2.55, z, 2.3, .16, 3.0, 0x1e1724); f.block(x, 2.71, z, 1.8, .2, 2.5, body);
-  for (const s of [-1, 1]) { f.block(x + s * 1.06, 1.35, z, .04, .9, 1.4, C.window, true); f.block(x + s * 1.07, 1.35, z, .04, .9, .08, trim); f.block(x + s * 1.07, 1.78, z, .04, .06, 1.5, trim); f.block(x + s * 1.07, 1.04, z, .04, .06, 2.6, trim); }
-  for (const s of [-1, 1]) lantern(f, x + s * 1.2, 2.0, z + 1.45, .8);
-  f.block(x, 1.5, z + 1.95, 1.2, .14, 1, body); f.block(x, 1.64, z + 2.05, 1, .5, .55, 0x5a2a48);
-  for (const s of [-.45, .45]) f.block(x + s, .95, z + 3, .08, .08, 2.4, 0x4a3530);
-  const hz = z + 4.4, horse = 0xd8e8ff, mane = 0x9fd0ff;
-  f.block(x, 1.15, hz, .9, .85, 2.1, horse); f.block(x, 1.3, hz - .9, .8, .7, .5, shade(horse, .95));
-  for (let i = 0; i < 4; i++) f.block(x, 1.8 + i * .22, hz + .8 + i * .16, .5, .32, .5, horse);
-  f.block(x, 2.55, hz + 1.55, .46, .4, .9, horse); f.block(x, 2.42, hz + 1.95, .4, .3, .4, shade(horse, .92));
-  for (const s of [-1, 1]) { f.block(x + s * .16, 2.98, hz + 1.3, .1, .2, .1, horse); f.block(x + s * .24, 2.72, hz + 1.7, .03, .08, .08, 0x7fe0ff, true); }
-  for (let i = 0; i < 5; i++) f.block(x, 2.1 + i * .2, hz + .62 + i * .17, .14, .28, .2, mane, true);
-  for (let i = 0; i < 4; i++) f.block(x, 1.6 - i * .22, hz - 1.15 - i * .12, .16, .3, .16, mane, true);
-  for (const s of [-1, 1]) for (const t of [-1, 1]) { f.block(x + s * .3, 0, hz + t * .72, .2, 1.2, .2, horse); f.block(x + s * .3, 0, hz + t * .72, .24, .14, .26, 0x9fb6d8); }
-  f.block(x, 1.5, hz + .2, 1, .12, .5, 0x5a2a48); f.block(x, 1.62, hz + .2, .2, .2, .2, trim);
+  const trim = [0x9d9288, 0xaa9f94, 0x8f857d], core = 0x6e6470;
+  f.block(x, 0, z, 1.5, .2, 1.5, trim[2]); f.block(x, .2, z, 1.34, .14, 1.34, trim[1]); f.block(x, .34, z, .98, 2.84, .98, core);
+  for (let k = 0; k < 7; k++) for (const s of [-1, 1]) { const y = .35 + k * .405, long = k % 2; for (const e of [-1, 1]) f.block(x + s * (long ? .38 : .43), y, z + e * (long ? .43 : .38), long ? .42 : .32, .39, long ? .32 : .42, vary(trim[(k + (s > 0)) % 3], .05, r)); f.block(x, y, z + s * .49, long ? .36 : .5, .39, .1, vary(0x857a80, .08, r)); f.block(x + s * .49, y, z, .1, .39, long ? .5 : .36, vary(0x857a80, .08, r)); }
+  for (const [y, w, h, c] of [[3.18, 1.2, .1, trim[0]], [3.28, 1.4, .13, trim[1]], [3.41, 1.18, .1, trim[2]], [3.51, .74, .2, trim[0]], [3.71, .9, .08, trim[1]]]) f.block(x, y, z, w, h, w, c); for (const s of [-1, 1]) for (const d of [-.45, -.15, .15, .45]) { f.block(x + d, 3.1, z + s * .62, .13, .13, .1, trim[1]); f.block(x + s * .62, 3.1, z + d, .1, .13, .13, trim[1]); }
+  mothRelief(f, x, 3.78, z, 1.12, 0xc9973f);
+  for (const s of [-1, 1]) mothBanner(f, x, 1.02, z + s * .63, .84);
+  f.block(x, 2.86, z + .82, .08, .08, .5, C.iron); f.block(x, 2.66, z + 1.0, .04, .2, .04, C.iron); lantern(f, x, 2.12, z + 1.0, .9);
 }
 
 // ---- The square's fixtures ---------------------------------------------------
@@ -373,7 +387,7 @@ export function bench(f, x, z, mended, r = seeded(37)) {
 // ---- Homes ---------------------------------------------------------------------
 // Small projecting details share the wall's frame, so a side window receives
 // the same joinery as the front without extending the house's garden reserve.
-function cottageWindow(f, x, y, z, { side = 0, face = 1, wide = 1.05, tall = 1.2, lit = true, shutter, flowers = false, r }) {
+export function cottageWindow(f, x, y, z, { side = 0, face = 1, wide = 1.05, tall = 1.2, lit = true, shutter, flowers = false, r }) {
   const block = (u, dy, out, w, h, d, c, glow = false) => side
     ? f.block(x + side * out, y + dy, z + u, d, h, w, c, glow)
     : f.block(x + u, y + dy, z + face * out, w, h, d, c, glow);
@@ -507,7 +521,7 @@ export function cottage(f, opts = {}) {
   if (rose && f.grow) { onWall(f, "climber", -hw + .52, .1, r, { y: .05, size: h / 2.9, ramp: "green" }); onWall(f, "climber", -hw - .08, -.86, r, { y: .05, size: h / 3.2, ramp: "green", turn: -Math.PI / 2 }); }
   else if (rose) for (let i = 0; i < 9; i++) { f.block(-hw - .1 + (i % 2) * .12, .5 + i * (h - .4) / 9, .14, .26, .3, .1, vary(C.hedge[1], .1, r)); if (i % 2) f.block(-hw - .05, .6 + i * (h - .4) / 9, .2, .1, .1, .06, 0xe85a8a); }
 }
-function chimneyStack(f, x, y, z, r, { tall = 2.5, wide = .84, bricks = C.brick } = {}) {
+export function chimneyStack(f, x, y, z, r, { tall = 2.5, wide = .84, bricks = C.brick } = {}) {
   // Courses of brick, two to a side and turned at every other course, corbelled out under a stone cap and two pots.
   const n = Math.round(tall / .19), h = tall / n; f.block(x, y, z, wide - .1, tall, wide - .1, C.mortar);
   for (let k = 0; k < n; k++) { const out = k === n - 2 ? .08 : k === n - 1 ? .16 : 0, w = wide + out, long = k % 2 ? .62 : .38; for (const s of [-1, 1]) for (const [a, b] of [[-w / 2, -w / 2 + w * long], [-w / 2 + w * long, w / 2]]) { const m = (a + b) / 2 * s, q = b - a - .022; f.block(x + m, y + k * h, z + s * (w / 2 - .07), q, h - .022, .14, vary(pick(bricks, r), .09, r)); f.block(x + s * (w / 2 - .07), y + k * h, z - m, .14, h - .022, q, vary(pick(bricks, r), .09, r)); } }
@@ -718,7 +732,7 @@ export function buildVillageDecor(id) {
 const PUMPKIN = { orange: [0xe8771f, 0xf08a2a, 0xd9661a], white: [0xece4d4, 0xf4ecdc, 0xddd3c2], green: [0x5f7a3a, 0x6f8a44, 0x4f6a30], gold: [0xd9962a, 0xe6a83a, 0xc9861f] };
 // A ribbed pumpkin, round in the middle and drawn in at its foot and shoulder: a core with a lobe each way,
 // a darker foot, a lit shoulder and a bent stem. Seven boxes, so a patch of them stays cheap.
-const GOURDS = { orange: "ember", gold: "gold", white: "cream", green: "hedge" };
+const GOURDS = { orange: "pumpkin", gold: "gold", white: "cream", green: "hedge" };
 export function pumpkin(f, x, z, size = .6, r = seeded(61), kind = "orange", y = 0) {
   if (f.grow) { grown(f, "gourd", x, z, r, { ramp: GOURDS[kind] ?? "pumpkin", size: size * 1.02, y }); return; }
   const k = size, cols = PUMPKIN[kind] ?? PUMPKIN.orange, c = pick(cols, r);
@@ -967,17 +981,33 @@ export function rowanWorkshop(f, r = seeded(179)) {
 // A fair's market stall (front +z): a timber counter with a striped skirt under a striped awning
 // with a scalloped edge, goods on the counter and shelf, a lantern under the awning and a sign.
 export function marketStall(f, a, b, goods = "pumpkins", r = seeded(171)) {
-  const w = 3.2, d = 1.8, n = 7, sw = (w + .3) / n;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) f.block(sx * (w / 2 - .1), 0, sz * (d / 2 - .1), .14, sz > 0 ? 2.45 : 2.95, .14, C.timber);
-  f.block(0, 0, .45, w, .95, .62, C.wood); f.block(0, .95, .45, w + .12, .08, .74, C.woodLight); f.block(0, 1.55, -.62, w - .2, .08, .4, C.woodLight);
-  for (let i = 0; i < 6; i++) f.block(-w / 2 + .27 + i * .53, .18, .77, .5, .62, .02, i % 2 ? a : b);
-  // The awning slopes from the back posts down over the counter; its front edge hangs in scallops.
-  for (let i = 0; i < n; i++) { const x = -w / 2 - .15 + (i + .5) * sw; for (let k = 0; k < 4; k++) f.block(x, 2.98 - k * .15, -d / 2 - .1 + k * .66, sw, .1, .68, i % 2 ? a : b); f.block(x, 2.3, d / 2 + .52, sw - .03, .2, .05, i % 2 ? a : b); f.block(x, 2.2, d / 2 + .52, sw * .5, .1, .05, i % 2 ? a : b); }
-  // Goods on the counter and the shelf behind.
-  const lay = (y, z, k) => { for (let i = 0; i < k; i++) { const x = -w / 2 + .4 + i * (w - .8) / (k - 1); if (goods === "pumpkins") { const p = pick([0xe8771f, 0xf08a2a, 0xd9962a, 0xece4d4], r), sz = .26 + r() * .14; f.block(x, y, z, sz, sz * .8, sz, p); f.block(x, y + sz * .8, z, .05, .08, .05, 0x5a7a3a); } else if (goods === "apples") { f.block(x, y, z, .36, .16, .3, C.wood); for (const o of [-.08, .08]) f.block(x + o, y + .16, z, .12, .12, .12, pick([0xc8302a, 0xa8202a, 0xd8b03a], r)); } else if (goods === "sweets") { f.block(x, y, z, .16, .3, .16, 0xd8e4f0); f.block(x, y + .3, z, .18, .05, .18, C.gold); f.block(x, y + .05, z, .12, .18, .12, pick([0xe85a9a, 0x8ad86a, 0xf0c252, 0x9a6ae0], r), true); } else { f.block(x, y, z, .14, .3, .14, pick([0x3a8a5a, 0x7a3aa0, 0xa8203a], r), true); f.block(x, y + .3, z, .06, .1, .06, 0x5a3a2a); } } };
-  lay(1.03, .4, 6); lay(1.63, -.62, 5);
-  lantern(f, 0, 2.05, .75, .6);
-  f.block(0, 3.08, -.95, 1.5, .48, .08, C.woodLight); f.block(0, 3.16, -.9, 1.2, .3, .02, a); f.block(0, 3.22, -.88, .6, .14, .01, C.cream);
+  const w = 3.2, d = 1.8, hw = w / 2 - .1;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { f.block(sx * hw, 0, sz * (d / 2 - .1), .13, sz > 0 ? 2.42 : 2.98, .13, C.timber); f.block(sx * hw, 0, sz * (d / 2 - .1), .22, .1, .22, C.beam); }
+  for (const sx of [-1, 1]) { strut(f, [sx * hw, 1.9, d / 2 - .1], [sx * (hw - .42), 2.36, d / 2 - .1], .07, C.timber); f.block(sx * hw, 2.36, 0, .09, .09, d - .2, C.timber); }
+  // The counter in planks, a tilted tray along its front, a shelf behind and a skirt of cloth.
+  f.block(0, 0, .3, w - .2, .82, .5, C.wood); for (let i = 0; i < 3; i++) f.block(0, .82, .06 + i * .22, w + .06, .07, .21, vary(C.woodLight, .06, r)); f.block(0, 1.5, -.66, w - .24, .07, .36, C.woodLight); for (const sx of [-1, 1]) strut(f, [sx * (hw - .2), 1.2, -.8], [sx * (hw - .2), 1.5, -.56], .06, C.timber);
+  for (let i = 0; i < 12; i++) { const x = -hw + .06 + i * (hw * 2 - .12) / 12, q = (hw * 2 - .12) / 12, z = .6 + (i % 2) * .07, e = .6 + (1 - i % 2) * .07; hang(f, [[x, .07, z + .03], [x + q, .07, e + .03], [x + q, .8, e], [x, .8, z]], (i >> 1) % 2 ? shade(a, .9) : shade(b, .92), { at: [i * .24, 0] }); }
+  const tray = (x, k) => { const c = C.wood; if (f.slab) { f.slab(x, .98, .66, .74, .04, .56, c, { pitch: .42, whole: true }); for (const s of [-1, 1]) f.slab(x + s * .37, 1.03, .66, .05, .16, .58, C.woodLight, { pitch: .42, whole: true }); f.slab(x, .9, .94, .78, .17, .05, C.woodLight, { pitch: .42, whole: true }); } else f.block(x, .88, .66, .74, .12, .56, c);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) { const px = x - .26 + j * .175 + (i % 2) * .05, pz = .47 + i * .17, y = 1.02 + (.66 - pz) * .44; ware(px, y, pz, k); } };
+  const ware = (x, y, z, k) => {
+    if (goods === "pumpkins") { const c = [[0xe8771f, 0xf08a2a], [0xece4d4, 0xd9d0bc], [0xd9962a, 0x7a9a4a]][k % 3]; f.block(x, y, z, .17, .12, .17, pick(c, r)); f.block(x, y + .02, z, .2, .07, .13, pick(c, r)); f.block(x, y + .12, z, .035, .05, .035, 0x5a7a3a); }
+    else if (goods === "apples") { const c = [0xc8302a, 0xa8202a, 0xd8b03a, 0x8aa83a][(k + (r() < .15)) % 4]; f.block(x, y, z, .12, .12, .12, c); f.block(x, y + .12, z, .02, .04, .02, 0x4a3324); }
+    else if (goods === "sweets") { const c = pick([0xe85a9a, 0x8ad86a, 0xf0c252, 0x9a6ae0, 0x6ac8f0], r); f.block(x, y, z, .1, .09, .1, c); f.block(x + .07, y + .02, z, .05, .05, .06, C.cream); f.block(x - .07, y + .02, z, .05, .05, .06, C.cream); }
+    else { const c = pick([0x3a8a5a, 0x7a3aa0, 0xa8203a, 0x2a6a9a], r); f.block(x, y, z, .1, .13, .1, c, r() < .3); f.block(x, y + .13, z, .045, .06, .045, 0xb8a078); }
+  };
+  for (let i = 0; i < 4; i++) tray(-1.16 + i * .775, i);
+  // The shelf: jars, bottles, baskets or the best of the pumpkins; and what hangs from the beam.
+  for (let i = 0; i < 6; i++) { const x = -1.2 + i * .48;
+    if (goods === "pumpkins") pumpkin(f, x, -.66, .17 + (i % 3) * .04, r, ["orange", "white", "gold"][i % 3], 1.57);
+    else if (goods === "apples") { f.block(x, 1.57, -.66, .36, .16, .28, 0xa8783c); f.block(x, 1.71, -.66, .39, .04, .31, 0xc8954e); for (let k = 0; k < 4; k++) f.block(x - .1 + (k % 2) * .2, 1.72, -.72 + (k >> 1) * .12, .12, .11, .12, pick([0xc8302a, 0xa8202a, 0xd8b03a], r)); }
+    else if (goods === "sweets") { const c = [0xe85a9a, 0x8ad86a, 0xf0c252, 0x9a6ae0, 0x6ac8f0, 0xf08a3a][i]; f.block(x, 1.57, -.66, .22, .3, .22, shade(c, .85), true); f.block(x, 1.57, -.55, .24, .08, .02, C.cream); f.block(x, 1.87, -.66, .25, .06, .25, GOLDEN); f.block(x, 1.93, -.66, .07, .06, .07, GOLDEN); }
+    else { const c = [0x3a8a5a, 0x7a3aa0, 0xa8203a, 0x2a6a9a, 0xb8862e, 0x5a3aa8][i], t = .22 + (i % 3) * .06; f.block(x, 1.57, -.66, .2, t, .2, c, i % 2 === 0); f.block(x, 1.57 + t, -.66, .08, .1, .08, shade(c, .7)); f.block(x, 1.66 + t, -.66, .1, .05, .1, 0xb8a078); } }
+  for (let i = 0; i < 5; i++) { const x = -1.1 + i * .55, y = 2.3; if (Math.abs(x) < .2) continue; f.block(x, y - .16, .1, .015, .2, .015, C.iron); if (goods === "sweets") { for (let k = 0; k < 4; k++) f.block(x + (k === 3 ? .05 : 0), y - .24 - k * .07 + (k === 3 ? .16 : 0), .1, .05, .07, .05, k % 2 ? 0xc8302a : C.cream); } else if (goods === "potions") { f.block(x, y - .36, .1, .14, .2, .1, [0x5a7a3a, 0x7a5a8a, 0x8a6a3a][i % 3]); f.block(x, y - .42, .1, .08, .08, .06, 0x4a5a2a); } else { f.block(x, y - .3, .1, .1, .14, .1, goods === "apples" ? 0xc9a25f : 0xe8771f); f.block(x, y - .38, .1, .07, .1, .07, goods === "apples" ? 0x9a7a3a : 0xc9601a); } }
+  awning(f, r, { w: w + .34, back: [3.06, -d / 2 - .02], front: [2.36, d / 2 + .5], n: 10, colours: [a, b], lit: .85, beam: C.timber });
+  lantern(f, 0, 1.92, .74, .55); f.block(0, 2.3, .74, .03, .1, .03, C.iron);
+  // Its painted board, and crates and a sack at its feet.
+  f.block(0, 3.06, -.9, 1.5, .5, .07, C.beam); f.block(0, 3.1, -.86, 1.4, .42, .03, shade(a, .8)); f.block(0, 3.02, -.9, 1.62, .06, .12, GOLDEN); f.block(0, 3.54, -.9, 1.62, .06, .12, GOLDEN); { const c = { pumpkins: 0xf08a2a, apples: 0xd8403a, sweets: 0xe85a9a, potions: 0x9a6ae0 }[goods] ?? 0xf08a2a; f.block(0, 3.18, -.83, .3, .22, .03, c); f.block(0, 3.22, -.83, .36, .13, .03, c); f.block(0, 3.4, -.83, .06, .07, .03, 0x6a8a3a); for (const s of [-1, 1]) for (let k = 0; k < 3; k++) f.block(s * (.3 + k * .12), 3.26 + (k % 2) * .03, -.83, .07, .07, .03, C.cream); }
+  for (const [x, y] of [[-1.22, 0], [-1.18, .36], [1.24, 0]]) { f.block(x, y, .98, .46, .34, .38, C.wood); for (const s of [-1, 1]) f.block(x + s * .21, y, .98, .06, .36, .41, C.woodLight); f.block(x, y + .3, .98, .4, .06, .32, 0x4a3324); if (y || x > 0) for (let k = 0; k < 6; k++) ware(x - .12 + (k % 3) * .12, y + .34, .92 + ((k / 3) | 0) * .13, k); }
 }
 
 // A leaning gravestone with moss, sometimes a candle at its foot.
@@ -1174,31 +1204,6 @@ export function moonstones(f, x, z, r, size = 1, y = 0) {
   for (let i = 0; i < n; i++) { const a = i / n * 6.28 + r(), d = (.08 + r() * .3) * size, tall = (.5 + r() * .85) * size, w = (.13 + r() * .1) * size, lean = .16 + r() * .42, c = pick([0x4f8fc0, 0x6a7fd0, 0x7a6ad0, 0x5fb0c8], r), o = { yaw: a, pitch: lean, whole: true, glow: true };
     f.slab(x + Math.sin(a) * (d + Math.sin(lean) * tall / 2), y + Math.cos(lean) * tall / 2, z + Math.cos(a) * (d + Math.sin(lean) * tall / 2), w, tall, w, c, o); f.slab(x + Math.sin(a) * (d + Math.sin(lean) * tall), y + Math.cos(lean) * tall, z + Math.cos(a) * (d + Math.sin(lean) * tall), w * .6, tall * .2, w * .6, 0xc8ecff, o); }
 }
-// Cinder's restaurant: a two-storey timber inn, stone below and jettied plaster above,
-// a steep dark roof with dormers and two chimneys, a red awning, a sign and tables outside.
-export function tavern(f, r = seeded(93)) {
-  const w = 9, d = 7, hw = w / 2, g = 2.7, u = 2.5, slate = [0x2e2c3a, 0x363444, 0x2a2834], win = C.window;
-  for (let y = 0; y < g; y += .45) for (let x = -hw; x < hw - .01; x += .8) { f.block(x + .4, y, -.02, .8, .45, .2, vary(pick(C.stone, r), .06, r)); f.block(x + .4, y, -d + .02, .8, .45, .2, vary(pick(C.stone, r), .06, r)); }
-  f.block(0, 0, -d / 2, w - .1, g, d - .1, C.stone[1]); for (const s of [-1, 1]) for (let y = 0; y < g; y += .45) f.block(s * hw, y, -d / 2, .22, .45, d, vary(pick(C.stone, r), .06, r));
-  f.block(0, g, -d / 2 + .3, w + .6, u, d + .2, vary(C.plasterWarm, .02, r));
-  for (const x of [-hw - .3, -hw / 2, 0, hw / 2, hw + .3]) f.block(x, g, .45, .2, u, .1, C.beam); for (const y of [g, g + u - .14]) f.block(0, y, .46, w + .7, .16, .12, C.beam);
-  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) f.block(s * (hw * .75 - i * .3), g + .2 + i * .42, .47, .24, .4, .08, C.beam);
-  for (const x of [-3.2, -1.1, 1.1, 3.2]) { f.block(x, .5, .1, 1, 1.4, .06, C.cream); f.block(x, .58, .13, .84, 1.24, .05, win, true); f.block(x, 1.18, .16, .84, .05, .03, C.cream); f.block(x, .58, .16, .05, 1.24, .03, C.cream); }
-  for (const x of [-2.6, 0, 2.6]) { f.block(x, g + .55, .52, 1, 1.25, .06, C.cream); f.block(x, g + .62, .55, .84, 1.1, .05, win, true); f.block(x, g + .4, .66, 1.1, .1, .3, C.wood); for (let i = 0; i < 4; i++) f.block(x - .36 + i * .24, g + .5, .72, .14, .16, .14, pick([0xe0403a, 0xf08a3a, 0xf5d04a], r)); }
-  f.block(-hw + 1.6, 0, .12, 1.4, 2.3, .1, C.stone[3]); f.block(-hw + 1.6, 0, .17, 1.15, 2.1, .08, 0x7a2a28); f.block(-hw + 1.9, 1.1, .22, .08, .08, .04, C.gold);
-  for (let i = 0; i < 6; i++) for (let k = 0; k < 3; k++) f.block(-hw + .7 + i * .38, 2.45 - k * .12, .5 + k * .34, .38, .1, .36, i % 2 ? C.cream : 0xa8172c);
-  f.block(-hw + 1.6, 3.0, .9, .08, .08, 1.2, C.iron); f.block(-hw + 1.6, 2.3, 1.45, .1, .62, .7, 0x3a2a24); f.block(-hw + 1.6, 2.42, 1.45, .12, .38, .44, C.gold);
-  const top = g + u, rise = 4, roofs = { slates: [0x423f5a, 0x4c496b, 0x393650], trim: 0x7a3f2c, ridge: 0x8a3f2c, gable: C.plasterWarm };
-  gableRoof(f, r, { ...roofs, y: top, z: -d / 2 + .3, run: d / 2 + .95, rise, long: w + 2.1, wall: hw + .3, deep: d / 2 + .1, band: [5, 6], accent: [0x8a4634, 0x4c496b] });
-  for (const s of [-1, 1]) { const x = s * (hw + .38), y = top + rise * .16; f.block(x, y, -d / 2 + .3, .08, 1.0, 1.0, C.beam); f.block(x + s * .03, y + .1, -d / 2 + .3, .06, .8, .8, win, true); f.block(x + s * .06, y + .1, -d / 2 + .3, .04, .8, .05, C.beam); f.block(x, top + rise * .54, -d / 2 + .3, .1, .14, d * .42, C.beam); for (const e of [-1, 1]) f.block(x, top, -d / 2 + .3 + e * d * .24, .1, rise * .46, .15, C.beam); }
-  for (const dx of [-2.9, 0, 2.9]) { const b = top + .3; f.block(dx, b, -.15, 1.3, 1.2, 1.5, C.plasterWarm); for (const s of [-1, 1]) f.block(dx + s * .6, b, .6, .12, 1.2, .1, C.beam); f.block(dx, b + .22, .6, .86, .86, .06, C.cream); f.block(dx, b + .28, .63, .7, .74, .05, win, true); f.block(dx, b + .28, .66, .05, .74, .03, C.cream); f.block(dx, b + .6, .66, .7, .05, .03, C.cream);
-    gableRoof(f, r, { ...roofs, along: "z", x: dx, z: -.42, y: b + 1.14, run: .94, rise: .94, long: 2.4, wall: 1.02, deep: .65, far: .27, course: .25, lift: .07, tails: false, finials: null }); }
-  for (const cx of [-hw + 1, hw - 1.2]) chimneyStack(f, cx, top + 1.1, -d * .62, r, { tall: 3.4, wide: .96 });
-  for (const s of [-1, 1]) lantern(f, s * (hw - .3), 2.0, .4, .8);
-  for (let i = 0; i < 4; i++) { const x = -2.6 + (i % 2) * 3.4, z = 2.2 + (i >> 1) * 1.9; f.block(x, 0, z, .14, .7, .14, C.timber); f.block(x, .7, z, 1.1, .08, 1.1, 0xf0e6d8); f.block(x, .78, z, .12, .2, .12, 0xf6f0e0); f.block(x, .98, z, .06, .08, .06, 0xffb347, true); for (const s of [-1, 1]) { f.block(x + s * .8, 0, z, .4, .42, .4, C.wood); f.block(x + s * .97, .42, z, .06, .5, .4, C.wood); } }
-  f.block(hw + .4, 0, -1.2, 1.4, 1.6, 2.4, 0x6a4a34); f.block(hw + .4, 1.6, -1.2, 1.7, .14, 2.7, pick(slate, r));
-  f.block(-hw - .4, 0, 1.2, .5, 1.3, .1, 0x2a2228); f.block(-hw - .4, .35, 1.26, .38, .8, .02, 0xf0e8d8);
-}
 // A pointed window in a stone surround: two lights under an arch that steps in to a point, a transom and a
 // sill. It faces ±z (face) or, with side set, ±x.
 export function lancet(f, x, y, z, { face = 1, side = 0, wide = .74, tall = 1.25, glass = C.window, lit = true, stone = C.stone[2], dark = 0x2a1a24 } = {}) {
@@ -1210,49 +1215,12 @@ export function lancet(f, x, y, z, { face = 1, side = 0, wide = .74, tall = 1.25
   let yy = tall; for (const [k, h] of [[1, .26], [.72, .22], [.4, .2]]) { put(0, yy, .05, wide * k + .22, h, .08, stone); put(0, yy, .1, Math.max(.08, wide * k - .06), h - .05, .05, g, lit); yy += h; }
   put(0, yy, .06, .16, .16, .1, stone);
 }
-// A big striped circus tent: a kickboard, panelled walls under a scalloped valance, a roof that swoops up to a
-// gilt crown with a pennant, bulbs down its seams, and a curtained doorway under a lit marquee board.
-export function bigTent(f, x, z, R = 4.2, H = 6.8, a = 0xa8172c, b = 0xf3e6c8, r = seeded(95)) {
-  const n = 36, wall = 2, seg = R * 6.283 / n * 1.16, rings = 16, stripe = (i) => (i >> 1) % 2 ? a : b;
-  f.block(x, 0, z, R * 1.72, wall - .05, R * 1.72, shade(a, .5));
-  for (let i = 0; i < n; i++) {
-    const t = (i + .5) / n * Math.PI * 2, cx = Math.cos(t), sz = Math.sin(t), c = stripe(i);
-    f.block(x + cx * R, 0, z + sz * R, seg, .22, seg, 0x4a3324); f.block(x + cx * R, .22, z + sz * R, seg * .96, wall - .22, seg * .96, vary(c, .03, r));
-    // The valance: a gilt band, and a scallop that hangs lower on every other panel.
-    f.block(x + cx * (R + .08), wall - .1, z + sz * (R + .08), seg, .16, seg, C.gold); f.block(x + cx * (R + .1), wall - (i % 2 ? .42 : .3), z + sz * (R + .1), seg * .8, i % 2 ? .32 : .2, seg * .8, stripe(i + 2));
-  }
-  for (let k = 0; k < rings; k++) {
-    const t = k / rings, rr = .3 + (R - .1) * (1 - t) ** 1.55, y = wall + (H - wall) * (1 - (1 - t) ** 1.25), y1 = wall + (H - wall) * (1 - (1 - (k + 1) / rings) ** 1.25), s2 = Math.max(.24, rr * 6.283 / n * 1.2);
-    const count = rr < 1 ? 12 : rr < 2 ? 18 : n;
-    for (let i = 0; i < count; i++) {
-      const j = Math.floor(i * n / count), ang = (j + .5) / n * Math.PI * 2;
-      f.block(x + Math.cos(ang) * rr, y, z + Math.sin(ang) * rr, s2 * n / count * (count === n ? 1 : .62), y1 - y + .04, s2 * n / count * (count === n ? 1 : .62), shade(stripe(j), .84 + t * .22));
-      if (count === n && j % 6 === 0 && k % 2 && k < rings - 3) f.block(x + Math.cos(ang) * (rr + s2 * .5), y + .1, z + Math.sin(ang) * (rr + s2 * .5), .12, .12, .12, k % 4 === 1 ? 0xffc06a : 0xe8b0ff, true);
-    }
-    if (k) f.block(x, y - .2, z, rr * 1.5, y1 - y + .2, rr * 1.5, shade(a, .45));
-  }
-  // The crown: a gilt collar and ball, and a pennant on its pole.
-  f.block(x, H - .12, z, .7, .2, .7, C.gold); f.block(x, H + .08, z, .44, .16, .44, shade(C.gold, .8)); f.block(x, H + .2, z, .12, 1.7, .12, C.iron); f.block(x, H + 1.9, z, .26, .26, .26, C.gold);
-  for (let i = 0; i < 4; i++) f.block(x + .22 + i * .2, H + 1.42 - i * .04, z, .22, .44 - i * .09, .04, i % 2 ? b : a);
-  // Flag poles round the shoulder of the roof.
-  for (let i = 0; i < 8; i++) { const t = i / 8 * Math.PI * 2 + .2, px = x + Math.cos(t) * R * .62, pz = z + Math.sin(t) * R * .62, py = wall + (H - wall) * .42; f.block(px, py, pz, .08, 1.3, .08, C.iron); f.block(px + .2, py + 1.02, pz, .36, .24, .03, [0xf0c252, 0xd6407a, 0x6a8ef0][i % 3]); f.block(px + .44, py + 1.06, pz, .14, .14, .03, [0xf0c252, 0xd6407a, 0x6a8ef0][i % 3]); f.block(px, py + 1.3, pz, .12, .12, .12, C.gold); }
-  // The doorway: lamplight within, curtains drawn back in folds, a scalloped awning and a board of bulbs.
-  const zz = z + R;
-  f.block(x, .1, zz + .5, 2.6, .12, 1.1, 0x5a3f2c); f.block(x, 0, zz + 1.1, 2.2, .1, .4, 0x4a3324);
-  f.block(x, .22, zz + .06, 1.7, 2.3, .1, 0xffc070, true);
-  for (const s of [-1, 1]) { for (let k = 0; k < 6; k++) f.block(x + s * (.5 + k * .09), .22 + k * .4, zz + .14, .7 - k * .1, .42, .14, shade(a, .78 + (k % 2) * .14)); f.block(x + s * 1.04, .22, zz + .16, .2, 2.7, .22, 0x4a3324); f.block(x + s * 1.04, 2.92, zz + .16, .28, .12, .3, C.gold); f.block(x + s * .82, 1.02, zz + .22, .2, .1, .08, C.gold); }
-  for (let i = 0; i < 7; i++) f.block(x - .96 + i * .32, 2.5 - (i % 2) * .1, zz + .5, .32, .14 + (i % 2) * .1, .7, i % 2 ? b : a);
-  f.block(x, 2.66, zz + .5, 2.4, .08, .8, C.gold); f.block(x, 2.98, zz + .2, 2.2, .62, .12, shade(a, .6)); f.block(x, 3.04, zz + .27, 1.96, .5, .04, b);
-  for (let i = 0; i < 8; i++) { f.block(x - .98 + i * .28, 3.62, zz + .27, .1, .1, .1, i % 2 ? 0xffc06a : 0xff8a5a, true); f.block(x - .98 + i * .28, 2.96, zz + .27, .1, .1, .1, i % 2 ? 0xff8a5a : 0xffc06a, true); }
-  for (let i = 0; i < 5; i++) f.block(x - .6 + i * .3, 3.16 + (i % 2) * .08, zz + .3, .16, .22, .03, shade(a, .7));
-}
 // Corvus's living wagon: a bow-topped caravan on spoked wheels, panelled and gilded, with a shuttered window
 // and a box of flowers each side, a stable door over folding steps, a porch lantern and a little stovepipe.
 export function caravan(f, r = seeded(97)) {
   const body = 0x4b3a8a, deep = shade(body, .72), red = 0xa8172c, gilt = C.gold, w = 2.2, len = 4, hw = w / 2, hl = len / 2, base = .95;
   // Underframe, axles and shafts.
   f.block(0, base - .16, 0, w - .5, .16, len + .2, 0x3a2a24); for (const t of [-1.3, 1.3]) f.block(0, .5, t, w + .3, .12, .12, C.iron);
-  for (const s of [-1, 1]) f.block(s * .5, base - .3, hl + 1.2, .1, .1, 2.2, 0x6a4a34);
   // The body: its sides lean out a little towards the eaves, in framed panels.
   f.block(0, base, 0, w, 1.0, len, body); f.block(0, base + 1.0, 0, w + .16, .9, len, shade(body, 1.08));
   for (const s of [-1, 1]) {
@@ -1264,18 +1232,15 @@ export function caravan(f, r = seeded(97)) {
     f.block(s * (hw + .18), base + 1.17, -.5, .03, .52, .05, C.cream); f.block(s * (hw + .18), base + 1.41, -.5, .03, .05, .74, C.cream);
     for (const e of [-1, 1]) f.block(s * (hw + .14), base + 1.14, -.5 + e * .56, .05, .58, .22, red);
     f.block(s * (hw + .24), base + .98, -.5, .2, .16, .9, 0x6a4a34); for (let i = 0; i < 5; i++) f.block(s * (hw + .26), base + 1.14, -.86 + i * .18, .1, .12, .1, pick(C.flowers, r));
-    // Wheels: an iron-shod rim of twelve felloes, spokes and a brass hub; the back pair is larger.
-    for (const [t, rad] of [[-1.3, .62], [1.3, .5]]) {
-      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; f.block(s * (hw + .22), rad + Math.sin(a) * rad - .09, t + Math.cos(a) * rad, .12, .18, .2, i % 2 ? 0xd9a441 : 0xc9942f); }
-      f.block(s * (hw + .22), rad - .04, t, .08, .08, rad * 1.8, 0x8a6a3a); f.block(s * (hw + .22), .1, t, .08, rad * 1.8, .08, 0x8a6a3a);
-      for (const e of [-1, 1]) f.block(s * (hw + .22), rad - .04 + e * rad * .32, t + e * rad * .32, .07, .08, rad * .9, 0x8a6a3a);
-      f.block(s * (hw + .26), rad - .12, t, .14, .24, .24, C.brass);
-    }
+    // The back wheels are larger.
+    for (const [t, rad] of [[-1.3, .64], [1.3, .52]]) cartWheel(f, s * (hw + .24), rad, t, rad);
   }
-  // The bow top: ribs of canvas in two reds over deep eaves, a gilt bargeboard at each end.
-  f.block(0, base + 1.9, 0, w + .5, .1, len + .5, deep);
-  for (let k = 0; k < 9; k++) { const t = k / 8, half = Math.cos(t * Math.PI / 2) * (hw + .22) + .06; f.block(0, base + 2.0 + Math.sin(t * Math.PI / 2) * .86, 0, half * 2, .14, len + .4, k % 2 ? red : 0x8a1426); }
-  for (const e of [-1, 1]) for (let k = 0; k < 8; k++) { const t = k / 8, half = Math.cos(t * Math.PI / 2) * (hw + .2); f.block(0, base + 1.98 + Math.sin(t * Math.PI / 2) * .86, e * (hl + .24), half * 2 + .1, .12, .08, gilt); f.block(0, base + 1.9 + Math.sin(t * Math.PI / 2) * .8, e * (hl + .02), Math.max(.1, half * 2 - .2), .14, .06, shade(body, 1.2)); }
+  // The bow top: canvas over bent hoops, deep eaves with a scalloped edge and a gilt bargeboard at each end.
+  f.block(0, base + 1.9, 0, w + .42, .08, len + .4, deep); { const N = 10, hood = (k, up = 0) => { const t = Math.PI * k / N; return [-Math.cos(t) * (hw + .3 + up), base + 1.94 + Math.sin(t) * (.98 + up)]; }, z1 = hl + .42, z0 = -hl - .3, bays = 5;
+    for (let k = 0; k < N; k++) { const [ax, ay] = hood(k), [bx, by] = hood(k + 1); for (let i = 0; i < bays; i++) { const p = z0 + (z1 - z0) * i / bays, q = z0 + (z1 - z0) * (i + 1) / bays; hang(f, [[ax, ay, p], [ax, ay, q], [bx, by, q], [bx, by, p]], (i + (k > 4)) % 2 ? red : 0x8f1428, { thin: .4, at: [i * 2.7, k * .4] }); } }
+    for (let i = 0; i <= bays; i++) for (let k = 0; k < N; k++) { const z = z0 + (z1 - z0) * i / bays, [ax, ay] = hood(k, .02), [bx, by] = hood(k + 1, .02), end = !i || i === bays; strut(f, [ax, ay, z], [bx, by, z], end ? .09 : .04, gilt, end ? .16 : .04); }
+    for (let k = 0; k < N; k++) { const n = 4, [ax] = hood(k), [bx] = hood(k + 1), top = (hood(k)[1] + hood(k + 1)[1]) / 2; for (const z of [hl + .02, -hl - .02]) f.block((ax + bx) / 2, base + 1.94, z, Math.abs(bx - ax) + .01, Math.max(.05, top - base - 1.98), .06, k % 2 ? shade(body, 1.2) : shade(body, 1.05)); }
+    for (const s of [-1, 1]) valance(f, r, { points: Array.from({ length: 15 }, (_, i) => [s * (hw + .3), base + 1.96, z0 + (z1 - z0) * i / 14]), drop: .22, colours: [C.cream, gilt], bobbles: false }); }
   // The front: a porch board, a stable door with a lit top light, a lantern and folding steps.
   f.block(0, base - .06, hl + .34, w + .1, .1, .7, 0x6a4a34); for (const s of [-1, 1]) { f.block(s * (hw - .06), base, hl + .62, .08, .7, .08, gilt); f.block(s * (hw - .06), base + 1.2, hl + .3, .08, .08, .7, deep); }
   f.block(0, base + .02, hl + .05, 1.0, 1.72, .08, gilt); f.block(0, base + .06, hl + .09, .84, .8, .06, 0x6a2a4a); f.block(0, base + .9, hl + .09, .84, .76, .06, shade(0x6a2a4a, 1.2));
@@ -1465,7 +1430,7 @@ export function velvetBat(f, r = seeded(131)) {
   // The terrace: railings and lit piers along the front, tables with red cloths and candles, a red carpet, barrels and a coffin bench.
   for (const s of [-1, 1]) { railing(f, s * 1.6, 5.2, s * 7, 5.2, 1.1); brickPier(f, s * 7, 5.2, 1.5, r, "lamp"); brickPier(f, s * 1.6, 5.2, 1.6, r, "lamp"); }
   for (let z = .9; z < 5.2; z += .4) f.block(0, .02, z, 1.6, .03, .4, 0x7a1424);
-  for (const [x, z] of [[-4.6, 2.2], [-4.6, 4], [4.6, 2.2], [4.6, 4]]) { f.block(x, 0, z, .14, .72, .14, 0x1a1418); f.block(x, .72, z, 1.3, .06, 1, 0x2a1a20); f.block(x, .66, z, 1.36, .06, 1.06, 0x8a1428); f.block(x, .78, z, .1, .3, .1, 0xf0e6d8); f.block(x, 1.08, z, .05, .08, .05, 0xffb347, true); for (const s of [-1, 1]) { f.block(x + s * .85, 0, z, .44, .45, .44, 0x2a1a20); f.block(x + s * 1.02, .45, z, .08, .62, .44, 0x2a1a20); } }
+  for (const [x, z] of [[-4.6, 2.2], [-4.6, 4], [4.6, 2.2], [4.6, 4]]) { cafeTable(f, x, z, r, { cloth: 0x6e1428, hem: 0xb8863a }); for (const s of [-1, 1]) chair(f, x + s * .8, z, { yaw: -s * Math.PI / 2 + (r() - .5) * .24, wood: 0x33212a, cushion: 0x7a1a30 }); }
   for (const [x, z] of [[-6.4, .8], [-5.8, .8], [6.4, .8]]) { f.block(x, 0, z, .62, .8, .62, 0x5a3a2a); for (const y of [.15, .6]) f.block(x, y, z, .66, .06, .66, 0x1a1418); }
   f.block(-2.6, 0, 4.2, 1.8, .5, .7, 0x2a1a20); f.block(-2.6, .5, 4.2, 1.9, .08, .76, 0x3a2430); f.block(-2.6, .2, 4.56, .3, .3, .02, C.gold);
   // The crypt stair at the left side: steps down behind an iron gate, candles either side.

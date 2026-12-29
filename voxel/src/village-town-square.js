@@ -6,75 +6,23 @@ import { spireRoof } from "./village-roofs.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ChunkedVoxels, Voxels, seeded, vary } from "./voxels.js";
-import { C, shade, frame, northward, lantern, lampPost, parkBench, roundPlanter, canopyTree, festoon, mothPillar, marketStall, onWall, mothBanner, hedge, pumpkin, hayBale } from "./village-models.js";
+import { C, shade, frame, northward, laidOn, lantern, lampPost, parkBench, roundPlanter, canopyTree, festoon, mothPillar, marketStall, onWall, mothBanner, mothRelief, hedge, pumpkin, hayBale } from "./village-models.js";
 import { groundHeight as HN } from "./village-terrain.js";
 import { TOWN } from "./content/village-town-square.js";
-import { createVillageWaterClock, createVillageWaterMaterial } from "./village-water-material.js";
+import { createVillageWaterClock, createVillageWaterMaterial, createVillageFallMaterial } from "./village-water-material.js";
+import { waterDisc, fallingVeils } from "./village-water.js";
+import { lanternFountain, FOUNTAIN_WATER } from "./village-fountain.js";
 import { paintRings, plazaInlay } from "./content/village-paving.js";
 import { villagePavingMaterial } from "./village-ground-shader.js";
 
 const pick = (list, r) => list[(r() * list.length) | 0];
 // Writers on the spread ground: realm coordinates (z north), standing on the ground there.
-const ground = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + HN(x, z), -z, w, h, d, c, g); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y + HN(x, z), -z, w, h, d, c, northward(o)); return this; }, grow: v.grow && function (kind, x, z, o = {}) { v.grow(kind, x, -z, { ...o, y: (o.y ?? 0) + HN(x, z) }); return this; } });
+const ground = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + HN(x, z), -z, w, h, d, c, g); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y + HN(x, z), -z, w, h, d, c, northward(o)); return this; }, sheet: laidOn(v, HN), grow: v.grow && function (kind, x, z, o = {}) { v.grow(kind, x, -z, { ...o, y: (o.y ?? 0) + HN(x, z) }); return this; } });
 const at = (v, x, z, facing = "south") => frame(v, x, z, facing, HN(x, z));
 // A filled round, as three overlapping boxes (an octagon), for floors and pools.
 const disc = (f, x, y, z, R, h, c) => { f.block(x, y, z, R * 1.84, h, R * .76, c); f.block(x, y, z, R * .76, h, R * 1.84, c); f.block(x, y, z, R * 1.41, h, R * 1.41, c); };
 // A ring of blocks of size s round (x, z) at radius R.
 const ring = (f, x, y, z, R, n, s, h, colour) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; f.block(x + Math.cos(a) * R, y, z + Math.sin(a) * R, s, h, s, typeof colour === "function" ? colour(i) : colour); } };
-const BRONZE = [0x4f7f72, 0x5a8c7e, 0x447064], BRONZE_LIGHT = 0x7fb0a0, WATER_FALL = 0xa8dcf4, SPRAY = [0xd8eef8, 0xbfe3f5, 0xeaf6fb];
-// A curtain of falling water round a bowl's lip: fine uneven strands, paler at the top, and foam where it lands.
-function curtain(f, x, z, R, top, bottom, n, r) {
-  for (let i = 0; i < n; i++) {
-    const a = (i + r() * .6) / n * Math.PI * 2, rr = R + (r() - .5) * .08, len = (top - bottom) * (.82 + r() * .18), w = .035 + r() * .03;
-    f.block(x + Math.cos(a) * rr, top - len, z + Math.sin(a) * rr, w, len, w, pick(SPRAY, r));
-    if (i % 2 === 0) f.block(x + Math.cos(a) * (rr + .06), bottom - .02, z + Math.sin(a) * (rr + .06), .16 + r() * .1, .06, .16 + r() * .1, 0xf2f8fb);
-  }
-}
-
-// The Lantern Fountain: a round basin, two bowls spilling into each other, and the Lamplighter on top, a hooded
-// bronze figure with a moth's folded wings, raising a lantern on a crook over the square.
-function lanternFountain(f, F, r) {
-  const { x, z } = F, stone = () => vary(pick(C.stone, r), .04, r);
-  // The basin: two courses of dressed stone and a pale cap, round a dark pool.
-  for (let i = 0; i < 64; i++) {
-    const a = i / 64 * Math.PI * 2, cx = x + Math.cos(a) * F.r, cz = z + Math.sin(a) * F.r;
-    f.block(cx, 0, cz, .62, .32, .62, stone()); f.block(cx, .32, cz, .58, .3, .58, stone());
-    f.block(x + Math.cos(a) * (F.r + .04), .62, z + Math.sin(a) * (F.r + .04), .8, .12, .8, i % 2 ? C.stone[3] : C.stone[1]);
-  }
-  disc(f, x, 0, z, F.r - .3, .06, 0x24404c);
-  // The pedestal and the great bowl, its lip spilling a curtain of water into the basin.
-  ring(f, x, 0, z, 1.25, 20, .5, .9, () => stone()); f.block(x, 0, z, 1.9, .9, 1.9, C.stone[1]);
-  for (const [R, y] of [[.9, .9], [1.5, 1.05], [2, 1.2]]) disc(f, x, y, z, R, .16, vary(C.stone[2], .04, r));
-  ring(f, x, 1.25, z, 2.35, 40, .4, .3, (i) => i % 2 ? C.stone[3] : C.stone[1]);
-  curtain(f, x, z, 2.5, 1.38, .52, 72, r);
-  // The column, a brass band, and the small bowl.
-  f.block(x, 1.45, z, .8, 1.3, .8, C.stone[1]); f.block(x, 2.0, z, .9, .1, .9, C.brass);
-  for (const [R, y] of [[.6, 2.75], [1, 2.88]]) disc(f, x, y, z, R, .12, C.stone[2]);
-  ring(f, x, 2.95, z, 1.35, 24, .32, .2, (i) => i % 2 ? C.stone[3] : C.stone[1]);
-  curtain(f, x, z, 1.48, 3.0, 1.46, 40, r);
-  // Bronze spouts at the pedestal's foot, each pouring an arc into the basin.
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    f.block(x + dx * 1.45, .6, z + dz * 1.45, dx ? .42 : .22, .22, dz ? .42 : .22, BRONZE[0]);
-    for (let k = 0; k < 4; k++) f.block(x + dx * (1.75 + k * .22), .62 - k * k * .045, z + dz * (1.75 + k * .22), .1, .1, .1, WATER_FALL);
-  }
-  // The plinth and the Lamplighter, facing the way in from the Green.
-  f.block(x, 3.05, z, 1, .6, 1, C.stone[1]); f.block(x, 3.65, z, 1.2, .1, 1.2, C.stone[3]);
-  const b = () => vary(pick(BRONZE, r), .04, r);
-  for (const [w, h, d, y] of [[1.1, .3, .92, 3.75], [1, .5, .82, 4.05], [.9, .5, .74, 4.55], [.82, .45, .68, 5.05], [.96, .2, .62, 5.45]]) f.block(x, y, z, w, h, d, b());
-  // Folded moth wings down its back, each with an eye.
-  for (const s of [-1, 1]) {
-    f.block(x + s * .3, 4.25, z + .43, .5, 1.55, .08, BRONZE_LIGHT); f.block(x + s * .52, 4.6, z + .44, .14, 1.1, .08, BRONZE[2]);
-    f.block(x + s * .3, 5.35, z + .48, .14, .14, .03, C.gold); f.block(x + s * .3, 4.55, z + .48, .1, .1, .03, C.gold);
-  }
-  // The hood, its face in shadow, and the arm raising the crook.
-  f.block(x, 5.6, z, .62, .55, .6, b()); f.block(x, 5.66, z - .31, .32, .32, .04, 0x1a2420); f.block(x, 6.12, z + .08, .32, .2, .32, b());
-  f.block(x + .52, 5.2, z, .22, .95, .22, b()); f.block(x + .58, 6.05, z, .18, .18, .18, BRONZE_LIGHT);
-  f.block(x + .6, 4.9, z, .09, 3.5, .09, BRONZE[2]); f.block(x + .82, 8.32, z, .5, .09, .09, BRONZE[2]); f.block(x + 1.05, 8.12, z, .07, .25, .07, C.iron);
-  lantern(f, x + 1.05, 7.48, z, 1.15);
-  // Small lanterns on the basin's rim, on the diagonals.
-  for (let q = 0; q < 4; q++) { const a = (q * 90 + 45) * Math.PI / 180, lx = x + Math.cos(a) * F.r, lz = z + Math.sin(a) * F.r; f.block(lx, .74, lz, .14, .55, .14, C.iron); lantern(f, lx, 1.29, lz, .7); }
-}
-
 // The Moonclock: a gatehouse over the Quarry road. Two piers of dressed stone with long-and-short quoins carry an
 // arch; above it the tower, a lancet window, a moon-pale clock on both faces, a belfry with its bell, a slate spire
 // and a moth weathervane. Drawn in its own frame facing the square (local +z is south).
@@ -106,7 +54,7 @@ function moonclockGate(f, G, r) {
     f.block(x, under, 0, .26, 6.35 - under, D, stone());
     for (const ez of [-1, 1]) f.block(x, under, ez * (D / 2 + .02), .26, .45, .06, Math.round((x + half) / .24) % 2 ? C.stone[3] : C.stone[1]);
   }
-  for (const ez of [-1, 1]) { f.block(0, 5.6, ez * (D / 2 + .06), .62, .78, .12, C.stone[3]); f.block(0, 5.9, ez * (D / 2 + .14), .36, .14, .03, C.gold); f.block(0, 5.82, ez * (D / 2 + .14), .1, .3, .03, C.gold); }
+  for (const ez of [-1, 1]) { f.block(0, 5.6, ez * (D / 2 + .06), .62, .78, .12, C.stone[3]); mothRelief(f, 0, 5.7, ez * (D / 2 + .16), .52, 0xc9973f); }
   lantern(f, 0, 4.7, 0, .9); f.block(0, 5.3, 0, .06, .6, .06, C.iron);
   // A cornice across the whole gate, with dentils.
   f.block(0, 6.35, 0, G.w + .4, .3, D + .4, C.stone[3]);
@@ -192,7 +140,7 @@ function cables(list) {
 
 export function buildTownSquare({ waterClock = createVillageWaterClock() } = {}) {
   const v = new ChunkedVoxels(32), R = ground(v), r = seeded(4401), list = [], F = TOWN.fountain, G = TOWN.gate;
-  lanternFountain(R, F, r);
+  lanternFountain(at(v, F.x, F.z, "south"), r, F.r);
   moonclockGate(at(v, G.x, G.z, "south"), G, seeded(4407));
   bandstand(R, TOWN.bandstand, seeded(4409));
   // The Moonlit Market: three stalls facing the fountain, crates and pumpkins between them, a cart and a sign.
@@ -225,9 +173,10 @@ export function buildTownSquare({ waterClock = createVillageWaterClock() } = {})
   const kerb = new Voxels(), K = ground(kerb);
   for (let i = 0; i < 200; i++) { const a = i / 200 * Math.PI * 2, x = TOWN.cx + Math.cos(a) * (TOWN.r - .12), z = TOWN.cz + Math.sin(a) * (TOWN.r - .12); if (Math.abs(x - TOWN.cx) < 3.15) continue; K.block(x, 0, z, .34, .13, .34, vary(pick(C.stone, r), .05, r)); }
   group.add(kerb.build({ detailShadows: false }));
-  // Water in the basin and both bowls.
-  const water = createVillageWaterMaterial({ clock: waterClock, opacity: .9 });
-  for (const [rad, y] of [[F.r - .25, .5], [2.15, 1.42], [1.2, 3.07]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(rad, 48), water); m.rotation.x = -Math.PI / 2; m.position.set(F.x, HN(F.x, F.z) + y, -F.z); group.add(m); }
+  // Water in the basin and both bowls, each stirred where the veil above it lands, and the veils.
+  const water = createVillageWaterMaterial({ clock: waterClock, body: "bowl" }), W = FOUNTAIN_WATER, base = HN(F.x, F.z), [low, high] = W.veils, lands = (q) => (d) => .8 * Math.exp(-(((d - q.R - q.out - .1) / .24) ** 2));
+  for (const [rad, y, stir] of [[F.r - .25, W.basin, lands(low)], [W.bowl.R, W.bowl.y, lands(high)], [W.cup.R, W.cup.y]]) { const m = new THREE.Mesh(waterDisc(rad, rad, { rings: 12, stir }), water); m.receiveShadow = true; m.position.set(F.x, base + y, -F.z); group.add(m); }
+  { const m = new THREE.Mesh(fallingVeils(W.veils.map((q) => ({ ...q, x: F.x, z: F.z, top: base + q.top, foot: base + q.foot }))), createVillageFallMaterial({ clock: waterClock })); m.name = "fountain-veils"; m.renderOrder = 3; group.add(m); }
   // The Moonclock's hands, on both faces, turned to the time each frame by tick().
   const hands = [];
   for (const ez of [1, -1]) for (const [len, w, kind] of [[1.1, .2, "h"], [1.62, .13, "m"]]) {

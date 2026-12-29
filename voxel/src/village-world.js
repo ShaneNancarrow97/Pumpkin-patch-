@@ -11,39 +11,50 @@ import * as THREE from "three";
 import { VILLAGE_SKY_HIGHLIGHTS } from "./village-dusk-sky.js";
 import { villageTreeVisibility } from "./village-visibility.js";
 import { villageEntrance, entranceAutumnTree } from "./village-entrance-dressing.js";
-import { createVillageWaterClock, createVillageWaterMaterial } from "./village-water-material.js";
+import { createVillageWaterClock, createVillageWaterMaterial, createVillageFallMaterial } from "./village-water-material.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Voxels, GardenVoxels, ChunkedVoxels, seeded, vary } from "./voxels.js";
 import * as LAYOUT from "./content/village.js";
 import { villageNodePosition, villageNodeCandidates } from "./content/village-node-sites.js";
-import { terrainHeight as H, groundHeight as HN, TERRACES, RAMPS, WATERS, REALM, GROUND_REALM, isWater, rampAt, terraceAt, MARSH_ISLANDS, MARSH_CAUSEWAY } from "./village-terrain.js";
+import { terrainHeight as H, groundHeight as HN, TERRACES, RAMPS, WATERS, REALM, GROUND_REALM, groundBed, marshEdge, isWater, rampAt, terraceAt, MARSH_ISLANDS } from "./village-terrain.js";
 import { spread, gather, spreadRect, spreadBox, pieceAt, pieceOfBox, PIECES, SPREAD, isGap, inTownSquare, TOWN_SQUARE } from "./rules/village-spread.js";
 import { TOWN, inTownPlaza, inTownGate } from "./content/village-town-square.js";
-import { inVillageNeighbourhood } from "./content/village-neighbourhoods.js";
+import { VILLAGE_NEIGHBOURHOODS, inVillageNeighbourhood } from "./content/village-neighbourhoods.js";
 import { paintVillageGround } from "./content/village-ground.js";
 import { SETTS, paintLane, paintRings, squareInlay } from "./content/village-paving.js";
 import { setVillageGround, villageGroundMaterial, villagePavingMaterial } from "./village-ground-shader.js";
+import { FAIR, FAIR_BODIES } from "./content/village-fair.js";
+import { OBSERVATORY } from "./content/village-scenes.js";
+import { waterGrid, waterDisc, stirredBy, fallingSheets } from "./village-water.js";
+import { onMarshWalk, inMarshBody } from "./content/village-marsh.js";
+import { buildMarsh, rockFace, boulder } from "./village-marsh.js";
+import { observatory } from "./village-observatory.js";
+import { restaurant } from "./village-restaurant.js";
+import { pumpkinCoach } from "./village-coach.js";
+import { bigTop, fairBooth, fairArch, carouselSteps, ringmastersMirror, highStriker, popcornCart } from "./village-carnival.js";
 const SHIFT = LAYOUT.DISTRICT_SHIFT;
 import {
-  C, shade, frame, realm, lampPost, studio, tavern, bigTent, caravan, manor, stiltHut, canopyTree, pine, twistedTree, deadTree, glowShroom, stoneWall, picketFence, mothPillar, carriage, fountain, well, noticeboard, stall, bench,
+  C, shade, frame, realm, lampPost, studio, caravan, manor, canopyTree, pine, twistedTree, deadTree, glowShroom, stoneWall, picketFence, mothPillar, fountain, well, noticeboard, stall, bench,
   workshop, conservatory, node, bush, flower, grassTuft, lantern, cottage, townhouse, hedge, topiary, brickPier, railing, parkBench, flowerBed, roundPlanter,
-  raised, onWall, wallTurn, reeds, fern, fallenLeaves, vegetable, pumpkin, jackOLantern, hayBale, cornSheaf, scarecrow, festoon, gravestone, spookyTree, crow, cauldron, mothTree, mothBanner, velvetBat, marketStall, northward, QUARRY, lanternSpire, derrick, cutStone, moonstones, pottingHouse
+  raised, onWall, wallTurn, reeds, fern, fallenLeaves, vegetable, pumpkin, jackOLantern, hayBale, cornSheaf, scarecrow, festoon, gravestone, spookyTree, crow, cauldron, mothTree, mothBanner, velvetBat, marketStall, northward, laidOn, QUARRY, lanternSpire, derrick, cutStone, moonstones, pottingHouse
 } from "./village-models.js";
 // Writers that stand things on the terraced ground: onGround puts each block's foot
 // on the ground beneath it; at() stands a whole model at the height of its origin.
-const onGround = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + H(x, z), -z, w, h, d, c, g); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y + H(x, z), -z, w, h, d, c, northward(o)); return this; }, mark(k, x, y, z) { v.mark(k, x, y + H(x, z), -z); return this; }, grow: v.grow && function (k, x, z, o = {}) { v.grow(k, x, -z, { ...o, y: (o.y ?? 0) + H(x, z) }); return this; } });
+const onGround = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + H(x, z), -z, w, h, d, c, g); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y + H(x, z), -z, w, h, d, c, northward(o)); return this; }, sheet: laidOn(v, H), mark(k, x, y, z) { v.mark(k, x, y + H(x, z), -z); return this; }, grow: v.grow && function (k, x, z, o = {}) { v.grow(k, x, -z, { ...o, y: (o.y ?? 0) + H(x, z) }); return this; } });
 const at = (v, x, z, facing = "south") => frame(v, x, z, facing, H(x, z));
 // The village is drawn on its old tight grid and then spread apart (rules/village-spread.js, spreadVillage below).
 // A few things are drawn straight onto the spread ground instead, because they run across the gaps or fill them:
 // the ground and its paint, the paving, the outer walls and hedgerow, the scattered trees, bushes and flowers,
 // the woods and the horizon. Their writers stand blocks on the spread ground, and their batches say so.
-const onSpread = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + HN(x, z), -z, w, h, d, c, g); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y + HN(x, z), -z, w, h, d, c, northward(o)); return this; }, mark(k, x, y, z) { v.mark(k, x, y + HN(x, z), -z); return this; }, grow: v.grow && function (k, x, z, o = {}) { v.grow(k, x, -z, { ...o, y: (o.y ?? 0) + HN(x, z) }); return this; } });
+const onSpread = (v) => ({ block(x, y, z, w, h, d, c, g) { v.block(x, y + HN(x, z), -z, w, h, d, c, g); return this; }, slab: v.slab && function (x, y, z, w, h, d, c, o) { v.slab(x, y + HN(x, z), -z, w, h, d, c, northward(o)); return this; }, sheet: laidOn(v, HN), mark(k, x, y, z) { v.mark(k, x, y + HN(x, z), -z); return this; }, grow: v.grow && function (k, x, z, o = {}) { v.grow(k, x, -z, { ...o, y: (o.y ?? 0) + HN(x, z) }); return this; } });
 const atSpread = (v, x, z, facing = "south") => frame(v, x, z, facing, HN(x, z));
 const spreadVoxels = (size = 24) => { const v = new ChunkedVoxels(size); v.native = true; return v; };
 const native = (group) => { group.userData.spread = "native"; return group; };
 // Draws on the old grid into a batch on the spread ground: each box lands where its piece now stands (a long one
 // stretched across the gap), as spreadVillage would move it after building, but written straight into the spread
 // batch so the moved village shares one set of chunks with what was drawn there already.
+// How far the piece under a sheet's middle was moved: [dx, dz].
+function pieceUnder(corners) { let x = 0, y = Infinity, z = 0; for (const p of corners) { x += p[0] / corners.length; z -= p[2] / corners.length; y = Math.min(y, p[1]); } return PIECES[pieceOfBox(x, y - H(x, z), z, .5, .5)]; }
 export class SpreadingVoxels {
   constructor(target) { this.target = target; }
   block(x, y, z3, w, h, d, c, g) {
@@ -54,6 +65,9 @@ export class SpreadingVoxels {
     this.target.block(nx, y, -nz, nw, h, nd, c, g); return this;
   }
   box(x, y, z, w, h, d, c, g) { return this.block(x + w / 2, y, z + d / 2, w, h, d, c, g); }
+  // A leaning board, a rope or a sheet of cloth is never stretched: it goes whole, with the piece its middle lies over.
+  slab(x, y, z3, w, h, d, c, o) { const z = -z3, [dx, dz] = PIECES[pieceOfBox(x, y - H(x, z), z, .5, .5)]; this.target.slab(x + dx, y, z3 - dz, w, h, d, c, o); return this; }
+  sheet(corners, c, o) { const [dx, dz] = pieceUnder(corners); this.target.sheet(corners.map(([x, y, z3, loose]) => [x + dx, y, z3 - dz, loose]), c, o); return this; }
   mark(k, x, y, z3) { const [nx, nz] = spread(x, -z3); this.target.mark(k, nx, y, -nz); return this; }
   grow(k, x, z3, o = {}) { const z = -z3, [dx, dz] = PIECES[pieceOfBox(x, (o.y ?? 0) - H(x, z), z, .5, .5)]; this.target.grow(k, x + dx, -(z + dz), o); return this; }
 }
@@ -120,9 +134,13 @@ const pick = (list, r) => list[(r() * list.length) | 0];
 // is painted too. Roads and trails are worn to earth beside their paving, so a gap in it never shows green.
 export function villageGroundPlan() {
   const country = (kind, x0, z0, x1, z1, blend) => ({ kind, blend, ...spreadRect({ x0, z0, x1, z1 }) }), at = (d, kind, x0, z0, x1, z1, blend) => country(kind, x0 + SHIFT[d][0], z0 + SHIFT[d][1], x1 + SHIFT[d][0], z1 + SHIFT[d][1], blend);
-  const regions = [
+  const g = GROUND_SPREAD, realm = GROUND_REALM, regions = [
+    // Heather and bracken on the hills all round.
+    ...[[g.x0, realm.z1 + 1, g.x1, g.z1], [g.x0, g.z0, realm.x0 - 1, g.z1], [realm.x1 + 1, g.z0, g.x1, g.z1]].map(([x0, z0, x1, z1]) => ({ kind: "heath", blend: 5, x0: x0 - 9, z0, x1: x1 + 9, z1: z1 + 9 })),
     country("meadow", 0, -22, 120, 8, 4), country("lawn", 0, 0, 120, GREEN_NORTH, 3), { kind: "lawn", blend: 3, x0: TOWN_SQUARE.x0, z0: TOWN_SQUARE.z0 - 4, x1: TOWN_SQUARE.x1, z1: TOWN_SQUARE.z1 },
     at("copse", "copse", -2, 40, 39, 98, 6), at("moor", "moor", 82.5, 12, 122, 76, 5), at("marsh", "marsh", 38, 76, 122, 98, 5),
+    // The fair's trodden ground, strewn with straw: before the booths, down the market row, between the tents and rides.
+    ...[[86.2, 16.4, 103.4, 19.2], [112.9, 21.4, 115.6, 40.4], [97.4, 30.2, 105, 40.4], [101.2, 40.2, 105, 49.6], [90.6, 26.4, 97.2, 29], [112.6, 47.4, 118.6, 57.6], [111, 18.2, 117, 21]].map((q) => at("moor", "fair", ...q, 1.1)),
     at("quarry", "bed", 39, 37, 87, 76, 1.2), at("quarry", "flags", 44, 43, 82, 71, 0),
   ];
   const trails = [], rounds = [], legs = (road, bare) => { const h = road.width / 2; for (let i = 1; i < road.points.length; i++) { const [ax, az] = road.points[i - 1], [bx, bz] = road.points[i]; trails.push({ x0: Math.min(ax, bx) - h, z0: Math.min(az, bz) - h, x1: Math.max(ax, bx) + h, z1: Math.max(az, bz) + h, bare }); } };
@@ -130,7 +148,10 @@ export function villageGroundPlan() {
   const round = (x, z, r, bare) => { const [a, b] = spread(x, z); rounds.push({ x: a, z: b, r, bare }); };
   round(SQUARE.cx, SQUARE.cz, SQUARE.r, .5); rounds.push({ x: TOWN.cx, z: TOWN.cz, r: TOWN.r, bare: .55 }); round(FIXTURES.pond.x, FIXTURES.pond.z, Math.max(FIXTURES.pond.w, FIXTURES.pond.d) / 2 - .2, .5);
   for (const [x, z, r] of MOOR_CLEAR) round(x, z, r - .9, .8);
-  return { base: "woods", regions, trails, rounds };
+  // The gardens' own walks, already laid out where they lie: earth between their flags, and round a table.
+  const lines = VILLAGE_NEIGHBOURHOODS.flatMap((c) => (c.paths ?? []).flatMap((p) => p.points.slice(1).map(([bx, bz], i) => ({ ax: p.points[i][0], az: p.points[i][1], bx, bz, r: p.width / 2 - .45, bare: .42 }))));
+  for (const c of VILLAGE_NEIGHBOURHOODS) if (["pergola", "reading", "workyard", "garden"].includes(c.kind)) { const w = c.w / 2 - 1, d = c.d / 2 - 1; trails.push({ x0: c.x - w, z0: c.z - d, x1: c.x + w, z1: c.z + d, bare: .8 }); }
+  return { base: "woods", regions, trails, rounds, lines };
 }
 export const villageGroundPicture = () => paintVillageGround(GROUND_SPREAD, villageGroundPlan());
 // Stone stair solids replace the ground inside their actual tread envelope.
@@ -172,25 +193,50 @@ function groundOutsideStair(polygon, cut) {
   return outside;
 }
 
-// DOM-free so the actual emitted triangles can be checked against the real
-// treads. The original grid, UVs and smooth normals outside cuts stay unchanged.
+// The Marsh's banks curve, so its ground is drawn on a grid three times finer: whole cells of the coarse one, from its
+// road to the far bank and between its two sides, where the ground is level.
+export const MARSH_PATCH = (() => {
+  const g = GROUND_SPREAD, st = g.step, [dx, dz] = SHIFT.marsh, [x0, z0] = spread(38 + dx, 111.4), [x1, z1] = spread(118.6 + dx, 98 + dz), i0 = Math.ceil((x0 - g.x0) / st), j0 = Math.ceil((z0 - g.z0) / st), i1 = Math.ceil((x1 - g.x0) / st), j1 = Math.floor((z1 - g.z0) / st);
+  return Object.freeze({ i0, j0, i1, j1, by: 3, step: st / 3, x0: g.x0 + i0 * st, z0: g.z0 + j0 * st, nx: (i1 - i0) * 3, nz: (j1 - j0) * 3 });
+})();
+// Where the land drops sheer, the grid's nearest lines are drawn up to either side of the edge: cliffs stand upright
+// behind their walls, and never lean out through them.
+const SHEER = TERRACES.map((t) => ({ id: t.id, ...spreadRect(t) })), HAIR = .02;
+function drawnUp(x, z, i, j, x0, z0, st, edges) {
+  let a = x, b = z; const reach = st + 1e-6, line = (e, from) => Math.ceil((e - from) / st - 1e-9), to = (e, k, from) => { const high = line(e, from); return k === high ? e + HAIR : k === high - 1 ? e - HAIR : null; };
+  for (const q of edges) {
+    if (a === x && z > q.z0 - reach && z < q.z1 + reach) a = to(q.x0, i, x0) ?? to(q.x1, i, x0) ?? x;
+    if (b === z && x > q.x0 - reach && x < q.x1 + reach) b = to(q.z0, j, z0) ?? to(q.z1, j, z0) ?? z;
+  }
+  return [a, b];
+}
+// How the land leans between two neighbours, a sheer drop on either side left out of it.
+const lean = (here, low, dl, high, dh) => { const p = (here - low) / dl, q = (high - here) / dh, P = Math.abs(p) < 1.5, Q = Math.abs(q) < 1.5; return P && Q ? (p + q) / 2 : P ? p : Q ? q : 0; };
+// DOM-free, so the triangles as drawn can be checked against the real treads.
 export function buildGroundGeometry() {
-  const g = GROUND_SPREAD, st = g.step, nx = Math.round((g.x1 - g.x0) / st), nz = Math.round((g.z1 - g.z0) / st), pos = new Float32Array((nx + 1) * (nz + 1) * 3), uv = new Float32Array((nx + 1) * (nz + 1) * 2), idx = [];
-  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = g.x0 + i * st, z = g.z0 + j * st, k = j * (nx + 1) + i; pos.set([x, HN(x, z), -z], k * 3); uv.set([i / nx, j / nz], k * 2); }
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
-  const originalNormals = geo.attributes.normal.array, positions = Array.from(pos), uvs = Array.from(uv), normals = Array.from(originalNormals), kept = [];
-  const vertex = i => [pos[i * 3], pos[i * 3 + 1], -pos[i * 3 + 2], uv[i * 2], uv[i * 2 + 1], originalNormals[i * 3], originalNormals[i * 3 + 1], originalNormals[i * 3 + 2], i];
+  const g = GROUND_SPREAD, st = g.step, nx = Math.round((g.x1 - g.x0) / st), nz = Math.round((g.z1 - g.z0) / st), count = (nx + 1) * (nz + 1), P = MARSH_PATCH, at = (i, j) => j * (nx + 1) + i, positions = [], uvs = [], normals = [], kept = [];
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const [x, z] = drawnUp(g.x0 + i * st, g.z0 + j * st, i, j, g.x0, g.z0, st, SHEER); positions.push(x, groundBed(x, z), -z); }
+  const px = (k) => positions[k * 3], py = (k) => positions[k * 3 + 1], pz = (k) => -positions[k * 3 + 2], face = (sx, sz) => { const long = Math.hypot(sx, 1, sz); normals.push(-sx / long, 1 / long, sz / long); };
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const k = at(i, j), w = at(Math.max(0, i - 1), j), e = at(Math.min(nx, i + 1), j), s = at(i, Math.max(0, j - 1)), n = at(i, Math.min(nz, j + 1)); face(lean(py(k), py(w), px(k) - px(w) || 1, py(e), px(e) - px(k) || 1), lean(py(k), py(s), pz(k) - pz(s) || 1, py(n), pz(n) - pz(k) || 1)); }
+  // The Marsh's finer patch. Along its rim it keeps to the coarse grid's own straight edges, so nothing shows between them.
+  const inner = SHEER.filter((q) => q.id === "observatory"), rim = (a, b, t) => positions.push(px(a) + (px(b) - px(a)) * t, py(a) + (py(b) - py(a)) * t, -(pz(a) + (pz(b) - pz(a)) * t));
+  for (let j = 0; j <= P.nz; j++) for (let i = 0; i <= P.nx; i++) {
+    const u = i % P.by, v = j % P.by, a = P.i0 + (i - u) / P.by, b = P.j0 + (j - v) / P.by;
+    if (j === 0 || j === P.nz) rim(at(a, b), at(u ? a + 1 : a, b), u / P.by); else if (i === 0 || i === P.nx) rim(at(a, b), at(a, v ? b + 1 : b), v / P.by);
+    else { const [x, z] = drawnUp(P.x0 + i * P.step, P.z0 + j * P.step, i, j, P.x0, P.z0, P.step, inner); positions.push(x, groundBed(x, z), -z); }
+    const k = positions.length / 3 - 1, x = px(k), z = pz(k), h = py(k), d = .3; face(lean(h, groundBed(x - d, z), d, groundBed(x + d, z), d), lean(h, groundBed(x, z - d), d, groundBed(x, z + d), d));
+  }
+  for (let k = 0; k < positions.length / 3; k++) uvs.push((px(k) - g.x0) / (nx * st), (pz(k) - g.z0) / (nz * st));
+  const vertex = (i) => [px(i), py(i), pz(i), uvs[i * 2], uvs[i * 2 + 1], normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2], i];
   const index = v => {
     if (v[8] >= 0) return v[8];
     v[8] = positions.length / 3; positions.push(v[0], v[1], -v[2]); uvs.push(v[3], v[4]);
     const length = Math.hypot(v[5], v[6], v[7]) || 1; normals.push(v[5] / length, v[6] / length, v[7] / length); return v[8];
   };
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x = g.x0 + i * st, z = g.z0 + j * st, a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
-    let cuts = null;
-    for (const cut of STAIR_GROUND_CUTS) if (x < cut.x1 && x + st > cut.x0 && z < cut.z1 && z + st > cut.z0) (cuts ??= []).push(cut);
-    if (!cuts) { kept.push(a, b, c, b, d, c); continue; }
+  let cells = 0; const cell = (a, b, c, d) => {
+    cells++; const x = Math.min(px(a), px(c)), z = Math.min(pz(a), pz(b)), x1 = Math.max(px(b), px(d)), z1 = Math.max(pz(c), pz(d)); let cuts = null;
+    for (const cut of STAIR_GROUND_CUTS) if (x < cut.x1 && x1 > cut.x0 && z < cut.z1 && z1 > cut.z0) (cuts ??= []).push(cut);
+    if (!cuts) { kept.push(a, b, c, b, d, c); return; }
     for (const triangle of [[a, b, c], [b, d, c]]) {
       let pieces = [triangle.map(vertex)];
       for (const cut of cuts) pieces = pieces.flatMap(piece => groundOutsideStair(piece, cut));
@@ -199,9 +245,11 @@ export function buildGroundGeometry() {
         if (Math.abs(area) > 1e-10) kept.push(index(v), index(w), index(q));
       }
     }
-  }
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3)); geo.setIndex(kept);
-  geo.userData.stairCutouts = { count: STAIR_GROUND_CUTS.length, originalVertices: pos.length / 3, originalTriangles: idx.length / 3 };
+  };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (!(i >= P.i0 && i < P.i1 && j >= P.j0 && j < P.j1)) cell(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
+  for (let j = 0; j < P.nz; j++) for (let i = 0; i < P.nx; i++) { const a = count + j * (P.nx + 1) + i; cell(a, a + 1, a + P.nx + 1, a + P.nx + 2); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3)); geo.setIndex(kept);
+  geo.userData.stairCutouts = { count: STAIR_GROUND_CUTS.length, originalVertices: count + (P.nx + 1) * (P.nz + 1), originalTriangles: cells * 2 };
   return geo;
 }
 export function buildGround() {
@@ -257,19 +305,24 @@ export function buildPaving() {
   return native(group);
 }
 
-// Glossy water: the moat round the Quarry's island, the Marsh's pools, the pond, the well and the knot gardens' fountains.
+// How far a point lies outside a rectangle, and far less than none within it.
+const beyond = (q, x, z) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 ? -9 : Math.hypot(Math.max(q.x0 - x, x - q.x1, 0), Math.max(q.z0 - z, z - q.z1, 0));
+// The moat round the Quarry's island and its falls, the Marsh's pools, the pond, the well and the knot gardens'
+// fountains, laid straight onto the spread ground (village-water.js): one mesh for each kind of water, and one that falls.
 export function buildWater({ waterClock = createVillageWaterClock() } = {}) {
-  const group = new THREE.Group(), material = createVillageWaterMaterial({ clock: waterClock });
-  const marsh = createVillageWaterMaterial({ clock: waterClock, color: 0x1f5a60, emissive: 0x0a2a2e, specular: 0x566d63, shininess: 85, opacity: .9 });
-  const disc = (x, z, rx, rz, y, m = material) => { const geo = new THREE.CircleGeometry(1, 40); geo.scale(rx, rz, 1); const mesh = new THREE.Mesh(geo, m); mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, y, -z); mesh.receiveShadow = true; group.add(mesh); };
-  const sheet = (x0, z0, x1, z1, y, m = material) => { const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), m); mesh.rotation.x = -Math.PI / 2; mesh.position.set((x0 + x1) / 2, y, -(z0 + z1) / 2); mesh.receiveShadow = true; group.add(mesh); };
-  for (const w of WATERS) {
-    if (w.kind === "ring") { const i = w.inner; sheet(w.x0, w.z0, w.x1, i.z0, w.y); sheet(w.x0, i.z1, w.x1, w.z1, w.y); sheet(w.x0, i.z0, i.x0, i.z1, w.y); sheet(i.x1, i.z0, w.x1, i.z1, w.y); }
-    else sheet(w.x0, w.z0, w.x1, w.z1, w.y, marsh);
-  }
-  const p = FIXTURES.pond, wl = FIXTURES.well;
-  disc(p.x, p.z, p.w / 2, p.d / 2, .06); disc(wl.x, wl.z, .8, .8, .5);
-  for (const f of FOUNTAINS) { disc(f.x, f.z, f.r - .18, f.r - .18, .38); disc(f.x, f.z, .38, .38, 1.12); }
+  const group = new THREE.Group(), add = (name, geometry, material) => { const mesh = new THREE.Mesh(geometry, material); mesh.name = name; group.add(mesh); return native(mesh); };
+  const pool = (o, rx, rz, y) => { const g = waterDisc(rx, rz), [x, z] = spread(o.x, o.z); g.translate(x, y, -z); return g; }, p = FIXTURES.pond, wl = FIXTURES.well, w = WATERS.find((q) => q.id === "moat"), i = w.inner;
+  const parts = [
+    // The moat laps at its walls' faces, which stand a little out from its edge.
+    waterGrid({ x0: w.x0, z0: w.z0, nx: (w.x1 - w.x0) * 2, nz: (w.z1 - w.z0) * 2, step: .5, y: w.y, place: spread, stir: stirredBy(FALLS), under: -.01,
+      edge: (x, z) => Math.min(x - w.x0 - .62, w.x1 - x - .62, z - w.z0 - .62, w.z1 - z - .62, beyond(i, x, z) - .46) }),
+    pool(p, p.w / 2, p.d / 2, .06), pool(wl, .8, .8, .5), ...FOUNTAINS.flatMap((o) => [pool(o, o.r - .18, o.r - .18, .38), pool(o, .38, .38, 1.12)]),
+  ];
+  const still = add("village-water", mergeGeometries(parts), createVillageWaterMaterial({ clock: waterClock })); still.receiveShadow = true; for (const g of parts) g.dispose();
+  // The Marsh's lie on its ground's own grid, and a little south of it, to the wall where the land steps down.
+  const m = WATERS.find((q) => q.id === "marsh"), P = MARSH_PATCH, south = 6, rock = TERRACES.find((q) => q.id === "observatory");
+  const marsh = add("marsh-water", waterGrid({ x0: P.x0, z0: P.z0 - south * P.step, nx: P.nx, nz: P.nz + south, step: P.step, y: m.y, edge: (x, z) => { const [a, b] = gather(x, z); return Math.min(marshEdge(a, b), b - m.z0 - .62, beyond(rock, a, b) - .5); } }), createVillageWaterMaterial({ clock: waterClock, body: "marsh" })); marsh.receiveShadow = true;
+  const falls = add("village-falls", fallingSheets(FALLS.map((q) => ({ ...q, lip: q.nx ? .72 : .5, top: q.top + (q.nx ? .16 : .02) })), spread), createVillageFallMaterial({ clock: waterClock })); falls.renderOrder = 2;
   return group;
 }
 
@@ -282,7 +335,8 @@ const NO_GRASS = [
   ...[[17, 43.6, 24.4, 52.4], [16.6, 63.6, 24.4, 76.2], [8, 42.6, 20.4, 46.4], [8, 62.4, 21, 72.4]].map(([a, b, c, d]) => [a + SHIFT.copse[0], b + SHIFT.copse[1], c + SHIFT.copse[0], d + SHIFT.copse[1]]),
 ];
 // The Moor's big top, tents, wheel and caravan stand on bare ground (in the Moor's own place, moved with it).
-const MOOR_CLEAR = [[97, 42, 5.2], [94, 31.5, 4], [114, 16, 3.4], [115.5, 50, 2.4], [101.6, 48.4, 2.4], [116.6, 24, 2], [116.6, 28.5, 2], [116.6, 33, 2], [116.6, 37.5, 2], [102, 35, 3]].map(([a, b, rr]) => [a + SHIFT.moor[0], b + SHIFT.moor[1], rr]);
+// The fair's own ground: a circle round everything that stands on it.
+const MOOR_CLEAR = FAIR_BODIES.map((b) => [b.x + SHIFT.moor[0], b.z + SHIFT.moor[1], (b.r ?? Math.hypot(b.w, b.d) / 2) + .35]);
 const GRASS = {
   meadow: { h: .22, flowers: true, colours: [0x557b48,0x6b8853,0x74975a,0x4a734c] },
   lawn: { h: .32, flowers: true, colours: [0x4f8a36, 0x5b9a3e, 0x67a644, 0x46802f, 0x76ad4a, 0x84b04e, 0x9aa848] },
@@ -312,7 +366,7 @@ function grassOnGrid(x, z) {
   if(z<0)return Math.sin(x*3.11+z*7.01)>0 ? null : GRASS.meadow;
   const t = terraceAt(x, z)?.id;
   if (t === "quarry" || t === "quarry-top" || t === "manor" || t === "observatory" || t === "moat") return null;
-  if (t === "marsh") return MARSH_ISLANDS.some((I) => ((x - I.x) / I.rx) ** 2 + ((z - I.z) / I.rz) ** 2 < .8) ? GRASS.moss : null;
+  if (t === "marsh") return !inMarshBody(x, z, .15) && !onMarshWalk(x, z, .1) && MARSH_ISLANDS.some((I) => ((x - I.x) / I.rx) ** 2 + ((z - I.z) / I.rz) ** 2 < .8) ? GRASS.moss : null;
   if (t === "moor") return MOOR_CLEAR.some(([a, b, rr]) => Math.hypot(x - a, z - b) < rr) ? null : GRASS.heather;
   if (t === "copse") return GRASS.moss;
   // Lawn on the Green; the woods between the districts grow moss.
@@ -390,7 +444,7 @@ export function buildGreen() {
   const consumePillar = { block() {} };
   mothPillar(consumePillar, 0, 0, r); mothPillar(consumePillar, 0, 0, r);
   villageEntrance(Rn);
-  { const c = FIXTURES.carriage; carriage(fr(c.x - 2.2, c.z, c.facing), 0, 0, r); }
+  { const c = FIXTURES.carriage; pumpkinCoach(fr(c.x - 2.2, c.z, c.facing), r); }
   // The open arrival meadow gives the camera room to breathe and leads to four forage clearings.
   for (const [x,z] of [[53,-18],[63,-18],[53,-7],[63,-7]]) { lampPost(R,x,z,3,r,1); jackOLantern(fr(x,z),0,0,.4,r,0,.7); }
   // Trees about the arrival meadow, each drawn whole where its spot now stands.
@@ -513,10 +567,11 @@ export function buildGreen() {
 }
 
 // ---- The terraces' walls, stairs, the moat's bridge and the waterfalls -------------
+// The Marsh is built of its own cool, dark stone.
+const MARSH_STONE = [0x716a7c, 0x7c7586, 0x655e70, 0x878090];
 const WALL_STYLE = { "quarry": "cliff", "quarry-top": "cliff", manor: "crag", observatory: "crag", copse: "wall", moor: "wall", moat: "bank", marsh: "bank" };
 export function buildTerrainWorks({ gates = true } = {}) {
   const v = new ChunkedVoxels(30), r = seeded(613), R = onGround(v);
-  for(let j=1;j<MARSH_CAUSEWAY.length;j++){const a=MARSH_CAUSEWAY[j-1],b=MARSH_CAUSEWAY[j],dx=b.x-a.x,dz=b.z-a.z,n=Math.ceil(Math.hypot(dx,dz)*2);for(let i=0;i<n;i++){const t=i/n,x=a.x+dx*t,z=a.z+dz*t;v.block(x,H(x,z)-.12,-z,3.2,.18,.6,vary(0x71584b,.12,r));}}
   // A strand of ivy hanging from a wall's top down its face (out along the wall's normal by `face`), wandering a little.
   const rv = seeded(619), strand = (kind, x, z, nx, nz, y, size, face) => v.grow(kind, x + nx * face, -(z + nz * face), { y, size, ramp: rv() < .7 ? "hedge" : "green", shape: (rv() * 16) | 0, turn: wallTurn(nx, nz), light: .3 + rv() * .36, warm: rv() });
   const ivy = (x, z, nx, nz, along, top, len, face) => { if (v.grow) { strand("trail", x, z, nx, nz, top, Math.max(.6, Math.min(1.7, len / 2.1)), face - .04); return; } const off = (r() - .5) * .6; for (let y = 0; y < len; y += .22) { const wob = Math.sin(y * 2.6 + x) * .1 + off; v.block(x + (along ? wob : 0) + nx * face, top - y, -(z + (along ? 0 : wob) + nz * face), along ? .2 + r() * .16 : .08, .22, along ? .08 : .2 + r() * .16, vary(pick(C.hedge, r), .1, r)); if (r() < .25) v.block(x + (along ? wob + .14 : 0) + nx * (face + .03), top - y - .05, -(z + (along ? 0 : wob + .14) + nz * (face + .03)), .12, .12, .12, vary(pick(C.hedgeTop, r), .1, r)); } };
@@ -534,7 +589,8 @@ export function buildTerrainWorks({ gates = true } = {}) {
         if (hi - lo < .3 || (inY < outY && outT)) continue;
         const style = inY > outY ? WALL_STYLE[T.id] : WALL_STYLE[outT?.id] ?? "bank", seg = len / n;
         const put = (dx, y0, y1, w, d, c) => v.block(x + dx * nx, y0, -(z + dx * nz), along ? w : d, y1 - y0, along ? d : w, c);
-        if (style === "cliff" || style === "crag") {
+        if (style === "crag" && v.slab) rockFace(v, { x, z, nx, nz, lo, hi, seg }, r);
+        else if (style === "cliff" || style === "crag") {
           // Rough cliff: stacked blocks that jut and recess, with ledges, ivy and the odd lantern.
           const pal = style === "cliff" ? pale : dark;
           for (let y = lo - .6; y < hi; y += .7) { const j = (r() - .5) * .3, top = Math.min(hi, y + .7); put(j * .5 - .1, y, top + (top >= hi ? 0 : .02), seg + .08, 1.15 + j, vary(pick(pal, r), .06, r)); }
@@ -563,7 +619,7 @@ export function buildTerrainWorks({ gates = true } = {}) {
   for (const S of RAMPS) {
     if (S.bridge || S.id === "moor-ramp") continue;
     const along = S.axis === "z", len = along ? S.z1 - S.z0 : S.x1 - S.x0, wid = along ? S.x1 - S.x0 : S.z1 - S.z0, steps = Math.max(2, Math.round(Math.abs(S.to - S.from) / .28)), base = Math.min(S.from, S.to) - 2.4;
-    const pal = S.id.startsWith("quarry") || S.id.startsWith("marsh-stairs") ? pale : stone;
+    const pal = S.id.startsWith("quarry") ? pale : /^(marsh|observatory)/.test(S.id) ? MARSH_STONE : stone;
     for (let k = 0; k < steps; k++) {
       const t0 = k / steps, t1 = (k + 1) / steps, a = (along ? S.z0 : S.x0) + len * t0, b = (along ? S.z0 : S.x0) + len * t1, y = S.from + (S.to - S.from) * ((t0 + t1) / 2) + Math.abs(S.to - S.from) / steps / 2, m = (a + b) / 2;
       const cx = along ? (S.x0 + S.x1) / 2 : m, cz = along ? m : (S.z0 + S.z1) / 2;
@@ -588,18 +644,15 @@ export function buildTerrainWorks({ gates = true } = {}) {
     if(gates)for (const y of [.5, 1.4, 2.2]) v.block(cx, H(cx, B.z1) + .1 + y, -(B.z1 - .3), 5.8, .05, .05, C.iron); }
   // The moat's railing along the Green's side of the water, gapped for the bridge.
   { const mz = 37.25 + SHIFT.quarry[1]; for (const [a, b] of [[39.5, 54.6], [61.4, 86.4]]) { railing(R, a, mz, b, mz, 1.0); for (let x = a; x <= b; x += 5) brickPier(R, x, mz, 1.3, r, "lamp"); } }
-  // The waterfalls' rocks and foam where they land.
-  // Stones and foam where each fall lands, across its width.
-  for (const f of FALLS) { const across = (k) => (r() - .5) * f.w * k, at = (out, k) => [f.x + f.nx * out + (f.nx ? 0 : across(k)), f.z + f.nz * out + (f.nx ? across(k) : 0)];
-    for (let i = 0; i < 14; i++) { const [x, z] = at(.6 + r() * 1.6, 1.35); v.block(x, f.foot - .4, -z, .5 + r() * .5, .3 + r() * .4, .5 + r() * .5, vary(pick(pale, r), .06, r)); }
-    for (let i = 0; i < 10; i++) { const [x, z] = at(.4 + r() * 1.2, 1.1); v.block(x, f.foot + .02, -z, .3, .06, .3, 0x86a9c4, true); } }
+  // Wet boulders where each fall lands, across its width (the water itself is buildWater's).
+  { const M = realm(v), wet = [0x857c90, 0x746c80, 0x938a9a]; for (const f of FALLS) for (let i = 0; i < 9; i++) { const out = .75 + r() * 1.5, across = (r() < .5 ? -1 : 1) * (f.w * .3 + r() * f.w * .55), size = .45 + r() * .5; boulder(M, f.x + f.nx * out + f.nz * across, f.foot - .3 * size, f.z + f.nz * out - f.nx * across, size, r, wet); } }
   // The culverts: arches of pale voussoirs round dark mouths in the island's south face, a keystone, a sill and ivy.
   for (const c of CULVERTS) { const R2 = frame(v, c.x, c.z, "south", 0), sill = .5, spring = 1.9, rad = 1.05;
     R2.block(0, sill, .05, 1.8, spring - sill + rad * .9, .3, 0x0e0c14);
     for (const s of [-1, 1]) for (let y = -1.7; y < spring; y += .45) R2.block(s * (rad + .1), y, .1, .42, .44, .5, vary(pick(pale, r), .05, r));
-    for (let k = 0; k <= 8; k++) { const a = k / 8 * Math.PI; R2.block(Math.cos(a) * (rad + .1), spring + Math.sin(a) * (rad + .1) - .2, .12, .42, .42, .54, vary(k === 4 ? 0xcabfae : pick(pale, r), .04, r)); }
-    R2.block(0, spring + rad + .1, .16, .56, .5, .58, 0xcabfae); R2.block(0, sill - .14, .2, 2.1, .16, .6, QUARRY[1]);
-    if (R2.grow) for (const [x, size] of [[-1.75, .95], [-.75, .52], [.6, .6], [1.65, 1.05]]) onWall(R2, "trail", x + (rv() - .5) * .3, .36, rv, { y: spring + rad + .55, size: size * (.85 + rv() * .3) });
+    for (let k = 0; k <= 8; k++) { const a = k / 8 * Math.PI; R2.block(Math.cos(a) * (rad + .1), spring + Math.sin(a) * (rad + .1) - .2, .12, .42, .42, .54, vary(k === 4 ? 0xbcb399 : pick(pale, r), .04, r)); }
+    R2.block(0, spring + rad + .1, .16, .56, .5, .58, 0xbcb399); R2.block(0, sill - .14, .2, 2.1, .16, .6, QUARRY[1]);
+    if (R2.grow) for (const [x, size] of [[-2.1, .5], [-1.3, .2], [1.9, .56]]) onWall(R2, "trail", x + (rv() - .5) * .3, .36, rv, { y: spring + rad + .55, size: size * (.85 + rv() * .3) });
     else for (let k = 0; k < 9; k++) { const x = (r() - .5) * 3.4, len = .8 + r() * 1.8; for (let y = 0; y < len; y += .2) R2.block(x + Math.sin(y * 3 + k) * .08, spring + rad + .5 - y, .42, .18 + r() * .14, .2, .06, vary(pick(C.hedge, r), .1, r)); } }
   return v.build({ detailShadows: false, small: SMALL, glow: GLOW });
 }
@@ -689,7 +742,7 @@ export function buildBeyond({ closedGates = true } = {}) {
   // ---- Lantern Quarry (its island): Opal's studio and Cinder's restaurant on the lower tier,
   // the cut terraces, a crane, block stacks, a mine cart and the Lantern Spire on the upper.
   studio(fr(51.6, 54, "east"), r);
-  tavern(fr(66.6, 50, "west"), r);
+  restaurant(fr(66.6, 50, "west"), r);
   for (const [x, z, k] of [[47.6, 46, 1], [76.6, 46, .9], [79, 56, 1.1], [46.6, 67, .9], [75.4, 69.4, 1]]) canopyTree(R, x, z, k, r, pick([C.crimson, C.golden], r), { cell: .4 });
   // The cut face at the back, stepped where the blocks came out, moonstones in its seams and green creeping back.
   for (let k = 0; k < 4; k++) for (let i = 0; i < 6 - k; i++) { const x = 48 + i * 1.6 + k * .8, z = 66 + k * 1.2; R.block(x, k * .9, z, 1.6, .9, 1.6, vary(pick(QUARRY, r), .05, r)); if (k < 3 && r() < .4) onWall(R, r() < .5 ? "trail" : "creeper", x, z - .84, r, { y: k * .9 + (r() < .5 ? .86 : 0), size: .5 + r() * .3 }); }
@@ -704,7 +757,6 @@ export function buildBeyond({ closedGates = true } = {}) {
   // Its ore cart: planks in an iron frame on round wheels, stone and a moonstone in the load.
   { const c = fr(56, 63.1, "east"); c.block(0, .36, 0, .96, .12, 1.7, C.iron); for (const s of [-1, 1]) { for (let k = 0; k < 3; k++) c.slab?.(s * (.5 + k * .035), .62 + k * .24, 0, .07, .23, 1.66 + k * .06, vary(0x6a4a34, .08, r), { roll: s * -.14, whole: true }); c.block(0, .48, s * .84, .98, .72, .08, vary(0x6a4a34, .08, r)); for (const t of [-.5, .5]) { for (const a of [0, .785]) c.slab?.(s * .6, .28, t, .09, .46, .46, C.iron, { pitch: a, whole: true }); c.block(s * .62, .2, t, .12, .16, .16, C.brass); } for (const y of [.5, 1.12]) c.block(0, y, s * .9, 1.12, .07, .06, C.iron); }
     for (const [x, z, k] of [[-.2, -.4, .5], [.2, .1, .44], [-.12, .5, .4], [.22, -.5, .34]]) c.block(x, .84, z, k, k * .9, k, vary(pick(QUARRY, r), .05, r)); moonstones(c, .02, .2, r, .5, 1.16); }
-  for (let i = 0; i < 4; i++) { const t = fr(61.6 + (i % 2) * 1.8, 46.6 + (i >> 1) * 5.6); t.block(0, 0, 0, .9, .7, .9, C.wood); t.block(0, .7, 0, 1.1, .08, 1.1, C.cream); lantern(t, 0, .78, 0, .55); }
   for (const [x, z] of [[61.4, 44.6], [61.4, 52], [54.6, 51], [54.6, 57.4], [61.4, 59.6], [54.6, 64]]) jackOLantern(fr(x, z, x > 58 ? "west" : "east"), 0, 0, .5, r, (z * 7) | 0);
   lanternSpire(fr(64, 66.5), r);
   for (let i = 0; i < 30; i++) { const x = 45 + r() * 36, z = 44 + r() * 26; if (road(x, z, .8) || (x > 44 && x < 53 && z > 49 && z < 59) || (x > 60 && x < 76 && z > 44 && z < 56) || Math.hypot(x - 64, z - 66.5) < 3.5) continue; bush(R, x, z, .8, r, C.green); }
@@ -712,25 +764,23 @@ export function buildBeyond({ closedGates = true } = {}) {
   }
   {
   const { R, fr, road, dx, dz } = district("moor");
-  // ---- Carnival Moor (east, raised): Corvus's big top, booths and pennants, his caravan,
-  // and the Baron's velvet manor on its own crag behind iron railings.
-  bigTent(R, 97, 42, 4.6, 7.4, 0x7d4fa3, 0xf0c252, r);
-  bigTent(R, 94, 31.5, 3.4, 5.6, 0xa8172c, 0xf3e6c8, r);
-  bigTent(R, 114, 16, 2.8, 4.8, 0x4b3a8a, 0xf3e6c8, r);
-  caravan(fr(101.6, 48.4, "west"), r);
-  for (let i = 0; i < 5; i++) { const b = fr(88 + i * 3.2, 15.5, "north"); b.block(0, 0, 0, 2.4, 1, 1.4, i % 2 ? 0xa8172c : 0x4b3a8a); b.block(0, 1, .6, 2.5, .08, .3, C.cream); for (const s of [-1, 1]) b.block(s * 1.15, 1, 0, .1, 1.5, .1, C.timber); for (let k = 0; k < 5; k++) b.block(-1 + k * .5, 2.5, .2, .5, .12, 1.6, k % 2 ? C.cream : i % 2 ? 0xa8172c : 0x4b3a8a); lantern(b, 0, 2.62, .1, .6); }
-  for (const [ax, az, bx, bz] of [[86, 40, 90, 52], [88, 26, 88, 22], [90, 20, 106, 20], [100, 26, 106, 36]]) { if (road(ax, az, .4) || road(bx, bz, .4)) continue; for (const [x, z] of [[ax, az], [bx, bz]]) R.block(x, 0, z, .16, 3.6, .16, C.timber); festoon(base, ax + dx, 3.5, az + dz, bx + dx, 3.5, bz + dz, 18, .7, undefined, cables); }
-  // The carousel's round plinth and steps (it turns in the life layer), with hay bales and pumpkins about it.
-  for (let i = 0; i < 28; i++) { const t = i / 28 * Math.PI * 2; R.block(102 + Math.cos(t) * 2.35, 0, 35 + Math.sin(t) * 2.35, .9, .32, .9, vary(pick(C.stone, r), .05, r)); }
-  R.block(102, 0, 35, 3.6, .3, 3.6, C.stone[2]); for (const [x, z] of [[99.2, 35], [104.8, 35]]) R.block(x, 0, z, .5, .16, 1.2, C.stone[1]);
-  for (const [x, z, k] of [[99, 31.6, 0], [105, 38.6, 1], [99.4, 38.8, 0]]) { hayBale(R, x, z, r, k > 0); pumpkin(R, x + .7, z + .4, .4, r, k ? "gold" : "orange"); }
-  // The fair's market row east of the road: striped stalls under a string of lights, facing the road.
-  [[24, 0xa8172c, C.cream, "pumpkins"], [28.5, 0x3a5a9a, C.cream, "sweets"], [33, 0x3f7a4a, 0xf0c252, "apples"], [37.5, 0x6a3a8a, 0xf0c252, "potions"]].forEach(([z, a, b, goods]) => marketStall(fr(116.6, z, "west"), a, b, goods, r));
+  // ---- Carnival Moor (east, raised): an arch over the road in, Corvus's big top and his caravan, two smaller tents,
+  // game booths, a market row under lights, the carousel's steps, and the Baron's velvet manor on its own crag.
+  fairArch(fr(FAIR.arch.x, FAIR.arch.z, FAIR.arch.facing), { span: FAIR.arch.span, r });
+  for (const t of FAIR.tents) bigTop(fr(t.x, t.z, t.facing), { ...t, r });
+  caravan(fr(FAIR.caravan.x, FAIR.caravan.z, FAIR.caravan.facing), r);
+  FAIR.booths.forEach((b, i) => fairBooth(fr(b.x, b.z, b.facing), b.kind, [0xa8172c, 0x4b3a8a, 0x2a7a6a, 0xc8407a, 0x2f5a9a][i], C.cream, r));
+  [[0xa8172c, C.cream], [0x3a5a9a, C.cream], [0x3f7a4a, 0xf0c252], [0x6a3a8a, 0xf0c252]].forEach(([a, b], i) => { const s = FAIR.stalls[i]; marketStall(fr(s.x, s.z, s.facing), a, b, s.goods, r); });
+  carouselSteps(fr(FAIR.carousel.x, FAIR.carousel.z, "south"), 0, 0, r);
+  ringmastersMirror(fr(FAIR.mirror.x, FAIR.mirror.z, FAIR.mirror.facing), r); highStriker(fr(FAIR.striker.x, FAIR.striker.z, FAIR.striker.facing), r); popcornCart(fr(FAIR.popcorn.x, FAIR.popcorn.z, FAIR.popcorn.facing), r);
+  for (const h of FAIR.hay) { hayBale(R, h.x, h.z, r, h.high); pumpkin(R, h.x + .75, h.z + .4, .4, r, h.high ? "gold" : "orange"); }
+  // Fairy lights: along the booths, over the midway and down the market row.
+  for (const [ax, az, bx, bz] of [[86, 40, 90, 52], [88, 26, 88, 22], [86.4, 18.6, 102.6, 18.6]]) { if (road(ax, az, .4) || road(bx, bz, .4)) continue; for (const [x, z] of [[ax, az], [bx, bz]]) { R.block(x, 0, z, .16, 3.6, .16, C.timber); R.block(x, 3.6, z, .24, .24, .24, C.gold); } festoon(base, ax + dx, 3.5, az + dz, bx + dx, 3.5, bz + dz, 18, .7, undefined, cables); }
   for (const z of [21.8, 39.8]) { R.block(113.4, 0, z, .18, 4, .18, C.timber); R.block(113.4, 4, z, .3, .3, .3, C.gold); }
   festoon(base, 113.4 + dx, 3.9, 21.8 + dz, 113.4 + dx, 3.9, 39.8 + dz, 26, .9, [0xff9a30, 0xe85a9a, 0xffd06a, 0x9a8aff], cables);
   for (const [z0, z1] of [[21.8, 30.8], [30.8, 39.8]]) festoon(base, 113.4 + dx, 3.9, z0 + dz, 118.2 + dx, 3.2, (z0 + z1) / 2 + dz, 10, .4, [0xffb84a, 0xe85a9a], cables);
-  { const mirror = fr(91, 50, "east"); mirror.block(0, 0, 0, 1.2, .3, .8, C.stone[1]); mirror.block(0, .3, 0, 1, 2.2, .14, C.gold); mirror.block(0, .45, .08, .8, 1.9, .03, 0xb8d0ff, true); mirror.block(0, 2.5, 0, .5, .3, .14, C.gold); }
-  for (let i = 0; i < 46; i++) { const x = 86 + r() * 34, z = 13 + r() * 40; if (road(x, z, 1) || Math.hypot(x - 97, z - 42) < 6 || Math.hypot(x - 94, z - 31.5) < 4.6 || Math.hypot(x - 114, z - 16) < 4 || (z < 18 && x < 104) || x > 112.6 && z > 21 && z < 40.6 || Math.hypot(x - 102, z - 35) < 4.4) continue; const k = r(); k < .35 ? bush(R, x, z, .9, r, [0x6a4a7a, 0x7d5a8a, 0x5a4a3a]) : k < .55 ? pumpkin(R, x, z, .35 + r() * .3, r, pick(["orange", "gold", "white"], r)) : k < .7 ? jackOLantern(fr(x, z, "west"), 0, 0, .45, r, i) : k < .85 ? spookyTree(R, x, z, .9 + r() * .4, r) : canopyTree(R, x, z, 1 + r() * .4, r, pick([C.crimson, C.golden, C.violet], r), { cell: .42 }); }
+  const fair = (x, z, more) => FAIR_BODIES.some((b) => b.r ? Math.hypot(x - b.x, z - b.z) < b.r + more : Math.abs(x - b.x) < b.w / 2 + more && Math.abs(z - b.z) < b.d / 2 + more) || z < 19 && x < 104 || x > 112.6 && z > 21 && z < 40.6 || x > 105.6 && z > 39.4 && z < 48.8;
+  for (let i = 0; i < 46; i++) { const x = 86 + r() * 34, z = 13 + r() * 40; if (road(x, z, 1) || fair(x, z, 1.4)) continue; const k = r(); k < .35 ? bush(R, x, z, .9, r, [0x6a4a7a, 0x7d5a8a, 0x5a4a3a]) : k < .55 ? pumpkin(R, x, z, .35 + r() * .3, r, pick(["orange", "gold", "white"], r)) : k < .7 ? jackOLantern(fr(x, z, "west"), 0, 0, .45, r, i) : k < .85 ? spookyTree(R, x, z, .9 + r() * .4, r) : canopyTree(R, x, z, 1 + r() * .4, r, pick([C.crimson, C.golden, C.violet], r), { cell: .42 }); }
   manor(fr(97, 64, "east"), r);
   for (const [x0, z0, x1, z1] of [[90, 56, 104.6, 56], [90, 72, 104.6, 72], [104.6, 56, 104.6, 61.4], [104.6, 66.6, 104.6, 72]]) { railing(R, x0, z0, x1, z1, 1.4); for (const [x, z] of [[x0, z0], [x1, z1]]) brickPier(R, x, z, 1.8, r, "lamp"); }
   for (const [x, z] of [[101, 58], [101, 70], [92, 58.5], [92, 70]]) topiary(R, x, z, 1.1, r, true);
@@ -738,20 +788,10 @@ export function buildBeyond({ closedGates = true } = {}) {
 
   }
   {
-  const { R: Rl, fr, dx, dz } = district("marsh");
-  // ---- Mirror Marsh (low, behind it all): islands of reeds and dead trees, glowing wisps,
-  // stilt huts, boardwalks, a ruined arch, and the observatory's tower on its own island.
-  for (const I of MARSH_ISLANDS) { const R = base; if (Math.hypot(I.x - 85, I.z - 88.5) < 2) continue; for (let i = 0; i < I.rx * I.rz * 1.4; i++) { const a = r() * Math.PI * 2, d = Math.sqrt(r()), x = I.x + Math.cos(a) * I.rx * d * .9, z = I.z + Math.sin(a) * I.rz * d * .9, k = r(); k < .12 ? deadTree(R, x, z, .9 + r() * .7, r) : k < .2 ? spookyTree(R, x, z, .8 + r() * .5, r) : k < .65 ? reeds(R, x, z, r, 1.1) : k < .8 ? bush(R, x, z, .8, r, [0x3f5a4a, 0x4a6a52]) : glowShroom(R, x, z, r, 0x7fe8d0); } }
-  for (let i = 0; i < 90; i++) { const x = 40 + r() * 80, z = 77 + r() * 20; Rl.block(x, .4 + r() * 2.2, z, .16, .16, .16, 0x9ff8e8, true); }
-  for (let i = 0; i < 60; i++) { const x = 40 + r() * 80 + dx, z = 77 + r() * 20 + dz; if (!isWater(x, z)) continue; v.block(x, -1.02, -z, .5, .03, .5, 0x3f7a4a); if (i % 4 === 0) v.block(x + .1, -.98, -z, .16, .1, .16, 0xf0d0f0); }
-  stiltHut(fr(52, 86, "south"), r); stiltHut(fr(100, 86, "south"), r); stiltHut(fr(112, 92, "west"), r);
-  
-  for (let z = 112; z < 117.4; z += .5) v.block(85, H(85, z) - .1, -z, 3.6, .12, .45, vary(C.wood, .1, r));
-  for (let i = 0; i < 9; i++) { const a = i / 8 * Math.PI; Rl.block(70 + Math.cos(a) * 2.6, 0, 92 + Math.sin(a) * 0, .9, Math.sin(a) * 3.6 + 1, .9, vary(pick(C.stoneDark, r), .06, r)); }
-  { const R = Rl, ox = 85, oz = 88.5; // The observatory: a round stone tower with a broken dome and a brass telescope.
-    for (let i = 0; i < 24; i++) { const t = i / 24 * Math.PI * 2; for (let k = 0; k < 5; k++) R.block(ox + Math.cos(t) * 4.2, k * 1.1, oz + Math.sin(t) * 4.2, 1.3, 1.1, 1.3, vary(pick(C.stone, r), .05, r)); if (i % 4 === 0) R.block(ox + Math.cos(t) * 4.85, 2, oz + Math.sin(t) * 4.85, .1, 1.1, .6, C.window, true); }
-    for (let k = 0; k < 5; k++) for (let i = 0; i < 18 - k * 2; i++) { if (i % 5 === 2) continue; const t = i / (18 - k * 2) * Math.PI * 2, rr = 4.2 * Math.cos(k / 5 * Math.PI / 2); R.block(ox + Math.cos(t) * rr, 5.5 + Math.sin(k / 5 * Math.PI / 2) * 3.4, oz + Math.sin(t) * rr, .9, .5, .9, k % 2 ? 0x8fa6c8 : 0xa8bcd8); }
-    R.block(ox + .6, 6, oz, 1, .8, 3.4, C.brass); R.block(ox + .6, 5.4, oz - 1.2, .4, .8, .4, C.brass); }
+  const { fr, dz } = district("marsh");
+  // ---- Mirror Marsh (low, behind it all): village-marsh.js, and the observatory's tower on its own island.
+  buildMarsh({ v, R: base, H, isWater, islands: MARSH_ISLANDS, road: onRoad, tower: { x: OBSERVATORY.x, z: OBSERVATORY.z + dz, r: OBSERVATORY.r } });
+  observatory(fr(OBSERVATORY.x, OBSERVATORY.z, "south"));
   }
   // The districts' gates, shut for now: lantern-topped pillars.
   for (const g of GATES) if (g.id !== "copse-gate" && g.id !== "quarry-bridge") for (const s of [-1, 1]) { const moor = g.id.startsWith("moor"), p = at(v, g.x + (moor ? 0 : s * 3.6), g.z + (moor ? s * 3.6 : 0)); for (let k = 0; k < 5; k++) p.block(0, k * .6, 0, .9, .6, .9, C.stone[k % 4]); p.block(0, 3, 0, 1.1, .14, 1.1, C.stone[3]); lantern(p, 0, 3.14, 0, .8); }
@@ -773,12 +813,14 @@ export function buildWoods() {
   const clear = (x, z) => !(x>-101&&x<-30&&z>44&&z<118)&&!(x>-37&&x<3&&z>94&&z<109)&&!terraceAt(x, z) && !rampAt(x, z) && !isWater(x, z) && !(x > -1 && x < 121 && z < GREEN_NORTH+1.5);
   const open = (x, z, pad) => clear(x, z) && !nearRoad(x, z, pad) && !GATES.some((g) => Math.hypot(g.x - x, g.z - z) < 7) && [[pad, 0], [-pad, 0], [0, pad], [0, -pad]].every(([a, b]) => clear(x + a, z + b));
   const crowns = [C.violet, C.magenta, C.golden, C.crimson, C.teal, C.leaves, C.violet, C.golden];
+  // Nothing tall between the lanes and the falls.
+  const glade = (x, z) => FALLS.some((f) => f.nx && Math.abs(z - f.z) < 6.5 && (x - f.x) * f.nx > 0 && (x - f.x) * f.nx < 22);
   const patch = (x, z) => crowns[Math.floor((Math.sin(x * .085 + z * .047) + Math.sin(z * .103 - x * .041 + 1.3) + 2) * 2) % crowns.length];
   let trees = 0;
   // Grown over the spread realm, each spot asking the old grid whether it is woodland; the town square stays open.
   for (let gx = RL.x0 + 1.5; gx < RL.x1 - 1; gx += 4.2) for (let gz = RL.z0 + 1.5; gz < RL.z1 - 1; gz += 4.2) {
     const x = gx + (r() - .5) * 3.4, z = gz + (r() - .5) * 3.4, [ox, oz] = gather(x, z);
-    if (inTownSquare(x, z) || !open(ox, oz, 2.8)) continue;
+    if (inTownSquare(x, z) || !open(ox, oz, 2.8) || glade(ox, oz)) continue;
     const edge = Math.min(x - RL.x0, RL.x1 - x, z - RL.z0, RL.z1 - z), k = r();
     if (k < (edge < 14 ? .5 : .2)) pine(R, x, z, .95 + r() * .7, r);
     else if (k < .93) canopyTree(R, x, z, 1 + r() * .65, r, r() < .82 ? patch(x, z) : pick(crowns, r), { cell: .8, litter: false });
@@ -803,6 +845,13 @@ export function buildHorizon() {
     const z = side === 2 ? REALM.z0 - 40 + r() * 38 : side === 3 ? REALM.z1 + 2 + r() * 40 : REALM.z0 - 40 + r() * (REALM.z1 - REALM.z0 + 80);
     if (x > sx(-2, 0) && x < sx(122, 0) && z > -32 && z < 1) continue;
     const k = r(); k < .55 ? pine(R, x, z, 1.1 + r() * 1.3, r) : k < .8 ? canopyTree(R, x, z, 1 + r() * .6, r, pick([C.crimson, C.golden, C.violet], r), { cell: .8, litter: false }) : spookyTree(R, x, z, 1.2 + r() * .8, r);
+  }
+  // The slopes nearest the valley: copses of pine and autumn trees with glades between them, stones breaking through the
+  // turf, and ferns and gorse about their feet.
+  for (let i = 0; i < 420; i++) {
+    const side = i % 5, along = r(), out = 1.6 + r() * r() * 27, x = side < 3 ? REALM.x0 - 6 + along * (REALM.x1 - REALM.x0 + 12) : side === 3 ? REALM.x0 - out : REALM.x1 + out, z = side < 3 ? REALM.z1 + out : REALM.z0 + 14 + along * (REALM.z1 - REALM.z0 - 14), k = r(), wood = Math.sin(x * .11 + 1.3) * Math.cos(z * .13 - x * .04) + Math.sin(x * .27 - z * .19) * .4, size = r();
+    if (wood > -.12) k < .56 ? pine(R, x, z, .9 + size * 1.2, r) : k < .9 ? canopyTree(R, x, z, .9 + size * .7, r, pick([C.crimson, C.golden, C.violet, C.magenta, C.teal, C.leaves], r), { cell: .8, litter: false }) : spookyTree(R, x, z, 1.1 + size * .7, r);
+    else if (k < .3) boulder(R, x, -.1, z, .7 + size * 1.3, r); else if (k < .7) fern(R, x, z, r, size < .5 ? "rust" : "pine", 1.1 + size * .8); else bush(R, x, z, .8 + size * .5, r, size < .3 ? [0x6a4a8a, 0x7a58a0] : undefined);
   }
   group.add(native(v.build({ shadows: false })), native(buildMountains()));
   // The sky: a dome shaded from near-black overhead to plum at the horizon, with stars in it.
@@ -868,6 +917,11 @@ export function spreadVillage(root) {
         o.setMatrixAt(i, m.compose(pos, quat, scale));
       }
       o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); o.computeBoundingBox?.();
+    } else if (o.userData?.cloth) {
+      // Cloth is sewn sheet by sheet, four corners each: every sheet moves whole.
+      const a = o.geometry.attributes.position, corner = (i) => [a.getX(i), a.getY(i), a.getZ(i)];
+      for (let i = 0; i < a.count; i += 4) { const [dx, dz] = pieceUnder([corner(i), corner(i + 1), corner(i + 2), corner(i + 3)]); for (let k = i; k < i + 4; k++) { a.setX(k, a.getX(k) + dx); a.setZ(k, a.getZ(k) - dz); } }
+      a.needsUpdate = true; o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox();
     } else if (o.isMesh && !o.isInstancedMesh) {
       const at = o.position, still = !at.x && !at.y && !at.z && !o.rotation.x && !o.rotation.y && !o.rotation.z;
       if (still) { const a = o.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const [nx, nz] = spread(a.getX(i), -a.getZ(i)); a.setX(i, nx); a.setZ(i, -nz); } a.needsUpdate = true; o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox(); }

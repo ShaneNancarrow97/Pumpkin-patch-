@@ -85,11 +85,29 @@ export function growRow(seed, { cell = .1 } = {}) {
 }
 
 // Reeds: straight blades that part towards the top, with three brown heads among them.
-export function growReeds(seed, { cell = .07 } = {}) {
-  const r = dice(seed), u = .07 / cell, W = Math.ceil(6 * u) * 2 + 1, H = Math.ceil(21 * u), p = plot(W, H, W), c = W / 2;
-  for (let b = 0; b < 13 * Math.max(.6, u); b++) { const a = r() * TURN, d = r() * 3.4 * u, out = r() * 2.6 * u, long = (9 + r() * 9) * u, x = c + Math.cos(a) * d, z = c + Math.sin(a) * d; for (let y = 0; y < long; y++) { const t = y / long; p.set(Math.floor(x + Math.cos(a) * out * t * t), y, Math.floor(z + Math.sin(a) * out * t * t), LEAF, clamp(.2 + t * .52 + (r() - .5) * .14)); } }
-  for (let b = 0; b < 3; b++) { const a = b * 2.1 + r(), x = Math.floor(c + Math.cos(a) * 2.4 * u), z = Math.floor(c + Math.sin(a) * 2.4 * u), y = Math.floor((12 + r() * 4) * u); for (let j = 0; j < y; j++) p.set(x, j, z, LEAF, .34 + j / y * .2); for (let j = 0; j < Math.ceil(4 * u); j++) p.set(x, y + j, z, named("rust"), .34 + j * .07); if (u > .8) p.set(x, y + 4, z, named("straw"), .7); }
+export function growReeds(seed, { cell = .055 } = {}) {
+  const r = dice(seed), u = .055 / cell, W = Math.ceil(10 * u) * 2 + 1, H = Math.ceil(33 * u), p = plot(W, H, W), c = W / 2, n = Math.round(17 * Math.max(.6, u));
+  for (let b = 0; b < n; b++) { const a = b * 2.4 + r() * .9, d = (.8 + Math.sqrt(b / n) * 5) * u, out = (.8 + r() * 4) * u, long = (11 + r() * 14) * u, x = c + Math.cos(a) * d, z = c + Math.sin(a) * d, tone = r() * .12; for (let y = 0; y < long; y++) { const t = y / long, q = out * t ** 2.6; p.set(Math.floor(x + Math.cos(a) * q), y, Math.floor(z + Math.sin(a) * q), LEAF, clamp(.1 + tone + t * .5 + (r() - .5) * .08)); } }
+  for (let b = 0; b < 4; b++) { const a = b * 1.75 + r(), d = (1.4 + r() * 3) * u, x = Math.floor(c + Math.cos(a) * d), z = Math.floor(c + Math.sin(a) * d), y = Math.floor((19 + r() * 7) * u), head = Math.ceil(4.6 * u); for (let j = 0; j < y; j++) p.set(x, j, z, LEAF, .26 + j / y * .2); for (let j = 0; j < head; j++) p.set(x, y + j, z, named("bark"), .52 + j / head * .16); if (u > .8) p.set(x, y + head, z, named("straw"), .4); }
   return meshPlant(p, cell, { faces: ROUND, crowd: 1, sway: (x, y) => (y / H) ** 1.5 });
+}
+// Lily pads lying on the water: round leaves with a slit to the middle, paler at the rim, their edges curling up a
+// little, and on some of them a bloom of three rings of petals.
+export function growLily(seed, { cell = .06 } = {}) {
+  const r = dice(seed), u = .06 / cell, W = Math.ceil(11 * u) * 2 + 1, H = Math.max(4, Math.ceil(6 * u)), p = plot(W, H, W), c = W / 2, gold = named("gold"), petal = named(seed % 2 ? "cream" : "rose");
+  const pads = [[0, 0, 5.6], [-6.4, 3.4, 3.7], [5.2, 6.4, 3.1], [3.4, -7, 2.6]].slice(0, 2 + (seed % 3));
+  for (const [a, b, q] of pads) {
+    const slit = r() * TURN, tone = r() * .12, R = q * u, x0 = c + a * u, z0 = c + b * u;
+    for (let i = Math.floor(x0 - R); i <= x0 + R; i++) for (let k = Math.floor(z0 - R); k <= z0 + R; k++) {
+      const dx = i + .5 - x0, dz = k + .5 - z0, d = Math.hypot(dx, dz), at = Math.atan2(dz, dx); if (d > R || d > R * .22 && Math.abs(Math.atan2(Math.sin(at - slit), Math.cos(at - slit))) < .24) continue;
+      const rib = Math.abs(Math.sin(at * 4.5 + seed)) < .2 && d > 1.2 * u ? .1 : 0; p.set(i, 0, k, LEAF, clamp(.34 + tone + d / R * .24 + rib + (r() - .5) * .1)); if (d > R - 1.05 && r() < .34 * u) p.set(i, 1, k, LEAF, clamp(.62 + tone + r() * .1));
+    }
+  }
+  if (seed % 3 !== 1) { // the bloom, sitting on the largest leaf
+    const x0 = c + 1.6 * u, z0 = c - 1.2 * u; for (let i = -3; i <= 3; i++) for (let k = -3; k <= 3; k++) { const d = Math.hypot(i, k), a = Math.atan2(k, i), out = 3.05 * u, ring = Math.cos(a * 4) * .5; if (d < out + ring) p.set(Math.floor(x0 + i), 1 + (d > out - .9 ? 0 : d > out * .45 ? 1 : 0), Math.floor(z0 + k), petal, clamp(.5 + d / out * .3 + r() * .1)); if (d < out * .72 && d > .8) p.set(Math.floor(x0 + i), 2, Math.floor(z0 + k), petal, clamp(.72 + r() * .16)); }
+    p.set(Math.floor(x0), 2, Math.floor(z0), gold, .8); if (u > .8) p.set(Math.floor(x0), 3, Math.floor(z0), gold, .9);
+  }
+  return meshPlant(p, cell, { faces: ROUND, crowd: 1, sway: (x, y, z) => .22 * clamp(Math.hypot(x, z) / (W / 2)) });
 }
 // A fern: fronds that rise and arch over, a leaflet either side of each rib, shorter towards the tip.
 export function growFern(seed, { cell = .07 } = {}) {
@@ -215,7 +233,8 @@ export const VILLAGE_PLANTS = Object.freeze({
   cone: { shapes: 2, sway: 0, cast: 1, cells: [.07, .13, .26], to: [12, 32, 110], fine: 0, grow: (i, cell) => growTopiary(9 + i * 3, { cell, cone: true }) },
   row: { shapes: 3, set: true, sway: .02, cast: 1, cells: [.075, .15, .3], to: [11, 34, 150], grow: (i, cell) => growRow(17 + i * 3, { cell }) },
   tuft: { shapes: 4, sway: .09, cells: [.085, .17], to: [16, 42], fine: 0, grow: (i, cell) => growTuft(7 + i * 3, { cell, tall: (.8 + i * .16) * .085 / cell * (cell > .1 ? 1.2 : 1), blades: cell > .1 ? 4 : 8, ...round }) },
-  reeds: { shapes: 3, sway: .1, cells: [.07, .12], to: [30, 85], grow: (i, cell) => growReeds(29 + i * 7, { cell }) },
+  reeds: { shapes: 4, sway: .1, cells: [.055, .1], to: [26, 90], grow: (i, cell) => growReeds(29 + i * 7, { cell }) },
+  lily: { shapes: 6, sway: .02, cells: [.06, .12], to: [26, 95], fine: 0, grow: (i, cell) => growLily(3 + i, { cell }) },
   fern: { shapes: 3, sway: .06, cells: [.07], to: [34], grow: (i) => growFern(37 + i * 5) },
   glowcap: { shapes: 3, sway: 0, cells: [.06], to: [75], grow: (i) => growGlowcaps(5 + i * 9) },
   cabbage: { shapes: 2, sway: 0, cells: [.06], to: [32], grow: (i) => growVegetable(3 + i * 4) },

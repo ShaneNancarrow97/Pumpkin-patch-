@@ -26,15 +26,18 @@ export const COUNTRY = Object.freeze({
   copse: { from: 0x335f50, to: 0x4c8067, odd: 0x5d7a86, worn: .2, soil: 0x443a34, cover: COVER.grown },
   moor: { from: 0x5b4a68, to: 0x80688e, odd: 0x8f8150, worn: .24, soil: 0x5c4a45, cover: COVER.grown },
   marsh: { from: 0x2f5548, to: 0x4d7458, odd: 0x6b7a4a, worn: .42, soil: 0x3f3a30, cover: COVER.grown },
+  heath: { from: 0x2a4a38, to: 0x55486a, odd: 0x755636, worn: .12, soil: 0x3e3630, cover: COVER.grown },
+  fair: { from: 0x8a7350, to: 0xa58c5e, odd: 0xb9a26c, worn: .5, soil: 0x6f5a43, cover: COVER.earth },
   bed: { from: 0x2a3036, to: 0x384048, odd: 0x30404a, worn: 0, soil: 0x2a3036, cover: COVER.stone },
-  flags: { from: 0xa79e90, to: 0xc4baa9, odd: 0x8f9488, worn: 0, soil: 0x7a7062, cover: COVER.stone },
+  flags: { from: 0x9a927f, to: 0xb4ab96, odd: 0x868b78, worn: 0, soil: 0x7a7062, cover: COVER.stone },
 });
 
 // rect: the ground's extent { x0, z0, x1, z1 } and `scale` texels to a unit. regions, one over another:
 // { kind, x0, z0, x1, z1, blend } (blend: how far it wanders into what is beneath; 0 for a shelf's clean edge).
-// trails: { x0, z0, x1, z1, bare } worn to earth, `bare` a margin beyond the paving; rounds the same, { x, z, r, bare }.
+// trails: { x0, z0, x1, z1, bare } worn to earth, `bare` a margin beyond the paving; rounds the same, { x, z, r, bare },
+// and lines, which run any way: { ax, az, bx, bz, r, bare }.
 // Rows run from the south edge north, as a texture's do.
-export function paintVillageGround({ x0, z0, x1, z1, scale = 2 }, { base = "woods", regions = [], trails = [], rounds = [] } = {}) {
+export function paintVillageGround({ x0, z0, x1, z1, scale = 2 }, { base = "woods", regions = [], trails = [], rounds = [], lines = [] } = {}) {
   const w = Math.round((x1 - x0) * scale), h = Math.round((z1 - z0) * scale), n = w * h, data = new Uint8Array(n * 4), S = scale;
   const broad = cloud(w, h, 24 * S, 1), wide = cloud(w, h, 9 * S, 2), near = cloud(w, h, 3.4 * S, 3), fine = cloud(w, h, 1.3 * S, 4);
   const red = new Float32Array(n), green = new Float32Array(n), blue = new Float32Array(n), cover = new Float32Array(n);
@@ -67,6 +70,10 @@ export function paintVillageGround({ x0, z0, x1, z1, scale = 2 }, { base = "wood
   for (const q of rounds) {
     const bare = q.bare ?? .5, m = q.r + bare * 1.7 + .6, i0 = Math.max(0, Math.floor((q.x - m - x0) * S)), i1 = Math.min(w, Math.ceil((q.x + m - x0) * S)), j0 = Math.max(0, Math.floor((q.z - m - z0) * S)), j1 = Math.min(h, Math.ceil((q.z + m - z0) * S));
     for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) wear(j * w + i, Math.max(0, Math.hypot(x0 + (i + .5) / S - q.x, z0 + (j + .5) / S - q.z) - q.r), bare);
+  }
+  for (const q of lines) {
+    const bare = q.bare ?? .5, m = q.r + bare * 1.7 + .6, dx = q.bx - q.ax, dz = q.bz - q.az, long = dx * dx + dz * dz || 1, i0 = Math.max(0, Math.floor((Math.min(q.ax, q.bx) - m - x0) * S)), i1 = Math.min(w, Math.ceil((Math.max(q.ax, q.bx) + m - x0) * S)), j0 = Math.max(0, Math.floor((Math.min(q.az, q.bz) - m - z0) * S)), j1 = Math.min(h, Math.ceil((Math.max(q.az, q.bz) + m - z0) * S));
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const x = x0 + (i + .5) / S - q.ax, z = z0 + (j + .5) / S - q.az, t = Math.max(0, Math.min(1, (x * dx + z * dz) / long)); wear(j * w + i, Math.max(0, Math.hypot(x - dx * t, z - dz * t) - q.r), bare); }
   }
   for (let k = 0, o = 0; k < n; k++, o += 4) { data[o] = red[k]; data[o + 1] = green[k]; data[o + 2] = blue[k]; data[o + 3] = Math.round(cover[k] * 255); }
   return { data, w, h };

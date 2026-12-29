@@ -1,16 +1,18 @@
 // Low mist over the ravine, the marsh, the Copse and the Green's edges. Each bank is three thin sheets that follow the
-// ground, billow as they drift, take the colour of whatever lamps hang over them, and part round whoever walks through:
+// ground (over water they lie low and level, between its walls and under its boards), billow as they drift, take the colour of whatever lamps hang over them, and part round whoever walks through:
 // a figure wading in one never meets a hard waterline. All the banks are one draw.
 import * as THREE from "three";
 import { spread } from "./rules/village-spread.js";
-import { groundHeight } from "./village-terrain.js";
+import { groundSurface, groundIsWater } from "./village-terrain.js";
 import { PLAN_SCALE as K } from "./content/village.js";
 import { seeded } from "./voxels.js";
 import { LAMP_PARS, lampLight } from "./village-lamp-shader.js";
 
-// Where the banks lie (design grid: x, z, how far across).
-export const MIST_BANKS = Object.freeze([[48, 38, 14], [62, 38, 12], [76, 38, 12], [56, 84, 18], [80, 88, 18], [104, 84, 16], [12, 50, 14], [16, 74, 16], [30, 88, 14], [6, 18, 12], [110, 20, 14], [92, 6, 10], [40, 2, 12], [100, 60, 16]].map(Object.freeze));
-export const MIST_SHEETS = Object.freeze([[.1, .5], [.36, .34], [.7, .2]].map(Object.freeze));   // height above the ground (design units), share of the bank
+// Where the banks lie (design grid as placed: x, z, how far across): along the moat's arms, over the Marsh's pools, in the
+// Copse's glades and the orchard west of it, on the Moor's low ground and at the Green's edges.
+export const MIST_BANKS = Object.freeze([[41.5, 66, 13], [41.5, 85, 14], [84.5, 68, 13], [84.5, 86, 14], [49, 60, 12], [70, 60, 13], [53, 93.5, 14], [73, 93.5, 14],
+  [47, 121, 15], [60, 125, 15], [76, 124, 15], [95, 124, 16], [108, 119, 15], [-18, 66, 16], [-14, 91, 16], [0, 74, 13], [-62, 62, 16], [-82, 101, 16], [132, 73, 14], [158, 30, 13], [6, 18, 12], [92, 6, 10], [40, 2, 12]].map(Object.freeze));
+export const MIST_SHEETS = Object.freeze([[.12, .5], [.4, .34], [.78, .2]].map(Object.freeze));   // height above the ground or the water (design units), share of the bank
 const CELLS = [12, 8];
 
 // A small picture of billows that repeats: two octaves of smoothed noise and a third to fray them.
@@ -22,8 +24,8 @@ function billows(size = 128) {
 export function mistGeometry() {
   const [nx, nz] = CELLS, pos = [], bank = [], idx = [];
   MIST_SHEETS.forEach(([lift, share], sheet) => MIST_BANKS.forEach(([ox, oz, size], n) => {
-    const [cx, cz] = spread(ox, oz), base = pos.length / 3;
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = i / nx * 2 - 1, v = j / nz * 2 - 1, x = cx + u * size * .62, z = cz + v * size * .46; pos.push(x, groundHeight(x, z) + lift, -z); bank.push(u, v, share, n * 1.7 + sheet * .37); }
+    const [cx, cz] = spread(ox, oz), base = pos.length / 3, wet = groundIsWater(cx, cz), level = groundSurface(cx, cz), sunk = wet && level < -1.5, up = wet ? lift * .6 : lift;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = i / nx * 2 - 1, v = j / nz * 2 - 1, x = cx + u * size * .62, z = cz + v * size * .46; pos.push(x, (sunk ? level : groundSurface(x, z)) + up, -z); bank.push(u, v, share, n * 1.7 + sheet * .37); }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = base + j * (nx + 1) + i; idx.push(a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1); }
   }));
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("mistBank", new THREE.Float32BufferAttribute(bank, 4)); g.setIndex(idx); return g;

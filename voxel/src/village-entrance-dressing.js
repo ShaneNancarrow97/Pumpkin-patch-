@@ -3,7 +3,7 @@
 // the scene applies PLAN_SCALE once. Low masonry stays inside the old piers;
 // planting is soft detail outside the six-unit arrival road.
 import { seeded, vary } from "./voxels.js";
-import { C, shade, canopyTree, fallenLeaves, lantern, mothRelief } from "./village-models.js";
+import { C, shade, canopyTree, fallenLeaves, lantern, mothRelief, mothBanner } from "./village-models.js";
 
 export const VILLAGE_ENTRANCE_BUDGET = Object.freeze({ boxes: 1500, lights: 0, textureBytes: 0 });
 export const VILLAGE_FORECOURT_BUDGET = Object.freeze({ boxes: 700, lights: 0, maxHeight: .7 });
@@ -15,17 +15,6 @@ export const VILLAGE_FORECOURT_AREAS = Object.freeze([
   Object.freeze({ x0: 49.4, z0: -14, x1: 54.8, z1: 0 }),
   Object.freeze({ x0: 61.2, z0: -14, x1: 66.8, z1: 0 }),
 ]);
-
-function banner(f, x, z, side) {
-  const face = z + side * .574;
-  // Four narrow folds, gold selvedges and a notched hem, rather than one slab.
-  for (let i = 0; i < 4; i++) f.block(x - .3 + i * .2, 1.05 + (i % 2) * .045, face, .2, 1.76, .035, [0x32182e, 0x482039, 0x562741, 0x3b1b33][i]);
-  for (const s of [-1, 1]) f.block(x + s * .4, 1.1, face + side * .023, .026, 1.7, .025, C.gold);
-  f.block(x, 2.82, face, .94, .045, .07, C.brass);
-  for (let i = 0; i < 5; i++) f.block(x - .32 + i * .16, 1.035 + (i % 2) * .045, face + side * .025, .13, .035, .025, C.gold);
-  // mothRelief has a local front; mirror its shallow relief onto either face.
-  mothRelief({ block(bx, y, bz, w, h, d, c, g) { f.block(bx, y, face - side * bz, w, h, d, c, g); } }, x, 1.58, -.04, .48, C.gold);
-}
 
 function pier(f, x, z, r) {
   f.block(x, 0, z, 1.4, .22, 1.4, C.stone[2]);
@@ -44,7 +33,7 @@ function pier(f, x, z, r) {
   f.block(x, 3.48, z, .94, .88, .9, C.stone[1]);
   f.block(x, 4.36, z, 1.16, .1, 1.12, C.stone[3]);
   mothRelief(f, x, 3.48, z - .47, 1.05, C.brass);
-  for (const side of [-1, 1]) banner(f, x, z, side);
+  for (const side of [-1, 1]) mothBanner(f, x, 1.04, z + side * .63, .82);
   // Same front lantern anchor as the former pillar; the existing lamp pool is
   // still authoritative. These are small emissive panes, never new lights.
   f.block(x, 2.67, z - .68, .09, .08, .3, C.iron);

@@ -113,10 +113,12 @@ function claim(x, z, i, j) {
   }
   return null;
 }
+// Past what was drawn, out on the hills (the grid's own margin with it), the ground simply goes on.
+const beyond = (x, z) => x < NEW.x0 + 2 || z < NEW.z0 + 2 || x >= NEW.x1 - 2 || z >= NEW.z1 - 2;
 export function gather(x, z) {
   if (!grid) build();
   const i = Math.floor((x - NEW.x0) / CELL), j = Math.floor((z - NEW.z0) / CELL);
-  if (i < 0 || j < 0 || i >= NX || j >= NZ) { const [dx, dz] = PIECES[pieceAt(x, z)]; return [x - dx, z - dz]; }
+  if (beyond(x, z)) { const nx = Math.min(NEW.x1 - 2.01, Math.max(NEW.x0 + 2, x)), nz = Math.min(NEW.z1 - 2.01, Math.max(NEW.z0 + 2, z)), [a, b] = gather(nx, nz); return [a + x - nx, b + z - nz]; }
   // On a piece: exactly where it was drawn; on new ground, the edge it was let in along.
   const k = j * NX + i; return claim(x, z, i, j) ?? [grid.ox[k], grid.oz[k]];
 }
@@ -138,7 +140,7 @@ export const gatherWorld = (x, z, K = 1.5) => gather(x / K, z / K).map((v) => v 
 export function isGap(x, z) {
   if (!grid) build();
   const i = Math.floor((x - NEW.x0) / CELL), j = Math.floor((z - NEW.z0) / CELL);
-  if (i < 0 || j < 0 || i >= NX || j >= NZ) return false;
+  if (beyond(x, z)) return false;
   return !claim(x, z, i, j);
 }
 // The ground opened north of the cross road, between the Green and the Quarry: the town square's room.

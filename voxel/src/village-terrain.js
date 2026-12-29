@@ -9,6 +9,7 @@
 // three.js, so play mode and the tests can ask how high the ground is anywhere.
 import { DISTRICT_SHIFT } from "./content/village.js";
 import { gather, spreadRect } from "./rules/village-spread.js";
+import { WALK, onMarshWalk } from "./content/village-marsh.js";
 
 const shift = (district, r) => { const [dx, dz] = DISTRICT_SHIFT[district]; return Object.freeze({ ...r, x0: r.x0 + dx, x1: r.x1 + dx, z0: r.z0 + dz, z1: r.z1 + dz, ...(r.inner ? { inner: Object.freeze({ x0: r.inner.x0 + dx, x1: r.inner.x1 + dx, z0: r.inner.z0 + dz, z1: r.inner.z1 + dz }) } : {}) }); };
 // Flat shelves, highest priority first (each drawn up in its district's own place, then moved); anywhere else is ground at 0.
@@ -49,28 +50,19 @@ const inside = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
 // Low rolling rises in the woods between the districts, kept off roads.
 const ROLLS = [[22, 46, 9, 2.2], [92, 48, 10, 2.6], [104, 92, 9, 2], [26, 108, 10, 2.4], [130, 96, 9, 2.2], [-20, 30, 10, 1.8], [-24, 122, 10, 2.4]];
 
-// A continuous timber causeway joins the Marsh clues before its stone restoration.
-export const MARSH_CAUSEWAY=Object.freeze([[58,112],[75,112],[85,116],[77,118],[75,120],[85,122],[94,122]].map(([x,z])=>Object.freeze({x,z})));
-// Asked for every grass tuft and ground texel near water, so it rules out the rest of the valley at once.
-let causewayBounds=null;
-export function onMarshCauseway(x,z){
-  causewayBounds??=MARSH_CAUSEWAY.reduce((b,p)=>({x0:Math.min(b.x0,p.x-1.7),z0:Math.min(b.z0,p.z-1.7),x1:Math.max(b.x1,p.x+1.7),z1:Math.max(b.z1,p.z+1.7)}),{x0:Infinity,z0:Infinity,x1:-Infinity,z1:-Infinity});
-  if(!(x>=causewayBounds.x0&&x<=causewayBounds.x1&&z>=causewayBounds.z0&&z<=causewayBounds.z1))return false;
-  for(let i=1;i<MARSH_CAUSEWAY.length;i++){const a=MARSH_CAUSEWAY[i-1],b=MARSH_CAUSEWAY[i],dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1)));if(Math.hypot(x-a.x-dx*t,z-a.z-dz*t)<1.7)return true;}
-  return false;
-}
-// How high the ground is at (x, z) on the design grid.
-export function terrainHeight(x, z) {
+// How high the ground is at (x, z) on the design grid. boards: count the Marsh's boardwalks and the bridge as ground
+// (they are walked on). Without them it is the earth itself, whose banks shelve into the Marsh's pools.
+export function terrainHeight(x, z, boards = true) {
   // The western expansion joins the Copse at its existing three-metre shelf.
   if(x>=-100&&x<=-32&&z>=46&&z<=116)return 3;
   if(x>=-34&&x<=2&&z>=94&&z<=108)return 3;
   for (const r of RAMPS) if (inside(r, x, z)) {
-    if (r.bridge) return 0;
+    if (r.bridge) { if (boards) return 0; break; }
     const t = r.axis === "z" ? (z - r.z0) / (r.z1 - r.z0) : (x - r.x0) / (r.x1 - r.x0);
     return r.from + (r.to - r.from) * Math.min(1, Math.max(0, t));
   }
-  if(onMarshCauseway(x,z))return -.45;
-  for (const t of TERRACES) if (inside(t, x, z)) return t.id === "marsh" && islandAt(x, z) ? -.45 : t.y;
+  if (boards && onMarshWalk(x, z)) return WALK.y;
+  for (const t of TERRACES) if (inside(t, x, z)) return t.id === "marsh" ? marshBed(x, z) : t.y;
   const out = Math.max(REALM.x0 - x, x - REALM.x1, REALM.z0 - z, z - REALM.z1, 0);
   if (out > 0) return smooth(out / 26) * 14 + Math.sin(x * .13) * Math.cos(z * .11) * 1.4 * smooth(out / 10);
   if (z < 36.5 && x > 0 && x < 120) return 0;
@@ -82,8 +74,9 @@ export const terraceAt = (x, z) => TERRACES.find((t) => inside(t, x, z)) ?? null
 export const rampAt = (x, z) => RAMPS.find((r) => inside(r, x, z)) ?? null;
 // Whether a point is open water (nothing grows or stands there).
 export function isWater(x, z) {
-  // The causeway is asked only where water would otherwise be: the same answer, without walking it for dry land.
-  for (const w of WATERS) if (inside(w, x, z) && !(w.inner && inside(w.inner, x, z)) && !rampAt(x, z)) return !onMarshCauseway(x, z) && (w.kind === "ring" || !islandAt(x, z));
+  // The boards are asked only where water would otherwise be: the same answer, without walking them for dry land. The
+  // Marsh is dry right down its banks to the waterline.
+  for (const w of WATERS) if (inside(w, x, z) && !(w.inner && inside(w.inner, x, z)) && !rampAt(x, z)) return !onMarshWalk(x, z) && (w.kind === "ring" || marshEdge(x, z) > -.12);
   return false;
 }
 // The Marsh's islands and banks: where reeds, trees and huts stand clear of its pools.
@@ -92,10 +85,25 @@ const ISLANDS = [[52, 86, 6, 4], [66, 90, 5, 3.4], [100, 86, 7, 4], [112, 92, 5,
 export const MARSH_ISLANDS = Object.freeze(ISLANDS.map(([x, z, rx, rz]) => Object.freeze({ x, z, rx, rz })));
 export function islandAt(x, z) { return ISLANDS.some(([ix, iz, rx, rz]) => ((x - ix) / rx) ** 2 + ((z - iz) / rz) ** 2 <= 1) || (z > 109 && z < 115 && x > 55 && x < 155) || z > 128.5 || x > 118.5 + mx || x < 39.5 + mx; }
 
+// How far a point lies beyond the nearest of them (none within), and the earth there: level to the edge, then shelving
+// under the water, its line wandering. marshEdge: how far in from the waterline that is.
+const SHELF = 1.9, WET = 1.118; // of the shelf, how much is still dry
+const wander = (x, z) => .28 + .28 * Math.sin(x * 1.7 + Math.sin(z * 1.1) * 1.9) * Math.cos(z * 1.45 - Math.sin(x * .7) * 1.3);
+export function marshReach(x, z) {
+  let far = Math.min(x - 39.5 - mx, 118.5 + mx - x, 128.5 - z, Math.hypot(Math.max(55 - x, x - 155, 0), Math.max(109 - z, z - 115, 0)));
+  for (const [ix, iz, rx, rz] of ISLANDS) far = Math.min(far, (Math.hypot((x - ix) / rx, (z - iz) / rz) - 1) * Math.min(rx, rz));
+  return Math.max(0, far);
+}
+export const marshEdge = (x, z) => marshReach(x, z) - wander(x, z) - WET;
+function marshBed(x, z) { return -.45 - .95 * smooth((marshReach(x, z) - wander(x, z)) / SHELF); }
+
 // ---- The ground as it lies ---------------------------------------------------------------------------------------
 // Everything above is on the old tight grid the village was drawn on, which the world's builders still write in.
 // The village is then spread (rules/village-spread.js); play, walking and the view ask about the ground where it
 // now lies, so these take spread positions and gather them back.
 export const groundHeight = (x, z) => terrainHeight(...gather(x, z));
+export const groundBed = (x, z) => { const [a, b] = gather(x, z); return terrainHeight(a, b, false); };
 export const groundIsWater = (x, z) => isWater(...gather(x, z));
+// The top of whatever lies there, earth or water: what mist hangs over.
+export const groundSurface = (x, z) => { const [a, b] = gather(x, z); let h = terrainHeight(a, b, false); for (const w of WATERS) if (inside(w, a, b) && !(w.inner && inside(w.inner, a, b))) h = Math.max(h, w.y); return h; };
 export const GROUND_REALM = Object.freeze(spreadRect(REALM));

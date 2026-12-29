@@ -12,6 +12,8 @@ import { LAYOUT_DESIGN, LAMPS } from "./village-world.js";
 import { spread, gather, pieceAt, spreadWith } from "./rules/village-spread.js";
 import { DISTRICT_SHIFT, FIXTURES, PLAN_SCALE as K } from "./content/village.js";
 import { C } from "./village-models.js";
+import { FAIR } from "./content/village-fair.js";
+import { CAROUSEL_SIZE, carouselTop, horseCoat, horseTack, wheelStand, wheelRim, gondolaTub, gondolaTrim } from "./village-carnival.js";
 
 // Everything here is worked out on the old design grid; W places it where that spot now stands (the village is
 // spread apart, rules/village-spread.js), so a moth orbits its own lamp and a leaf falls under its own tree.
@@ -33,7 +35,6 @@ const PERCHES_DESIGN = [
 // the woods west and east of the Quarry, and the Marsh's banks.
 const [cx, cz] = DISTRICT_SHIFT.copse;
 // The Moor's carousel, in the Moor's own place (moved with it).
-export const CAROUSEL = Object.freeze({ x: 102, z: 35 });
 const FLY_ZONES = [[2 + cx, 40 + cz, 38 + cx, 92 + cz], [86, 2, 95, 10], [4, 28, 22, 35], [30, 5, 46, 10], [6, 40, 36, 100], [90, 40, 124, 104], [40, 104, 120, 109]];
 const TREES = [[52.2, 4], [63.8, 4], [70.6, 25.4], [79, 21], [31, 25.5], [31.5, 14.5], [25.4, 9.6], [35.5, 20], [58, 24.6]];
 
@@ -52,11 +53,6 @@ export function createVillageLife({ chimneyTops = [] } = {}) {
   const FS = D.fountains, H = D.height, arcs = 12, beads = 6, water = new THREE.InstancedMesh(new THREE.BoxGeometry(.05, .12, .05), glow(new THREE.Color(.75, .95, 1.15), .85), FS.length * arcs * beads);
   water.frustumCulled = false; group.add(water);
   const splash = new THREE.InstancedMesh(new THREE.BoxGeometry(.16, .02, .16), glow(new THREE.Color(.7, .85, 1), .45), FS.length * arcs); splash.frustumCulled = false; group.add(splash);
-  // ---- The waterfalls off the Quarry's island: water pouring down the cliff, white where it lands.
-  const fallBeads = 112, falls = new THREE.InstancedMesh(new THREE.BoxGeometry(.085, .62, .085), glow(new THREE.Color(.4, .56, .72), .86), D.falls.length * fallBeads); falls.frustumCulled = false; group.add(falls);
-  { const tint = new THREE.Color(); for (let i = 0; i < falls.count; i++) { const k = .34 + (i * .618 % 1) * .95; falls.setColorAt(i, tint.setRGB(k * .94, k, k * 1.04)); } } // strands, some in the dark and some catching the moon
-  const fallSpot = Array.from({ length: D.falls.length * fallBeads }, () => ({ z: (r() - .5) * 2.2, out: r() * .5, p: r(), s: .7 + r() * .5 }));
-
   // ---- Moths: pale wings fluttering round the lamps' heads.
   const mothCount = 34, moths = new THREE.InstancedMesh(new THREE.BoxGeometry(.11, .015, .07), lit(0xe8dcc4), mothCount); moths.frustumCulled = false; group.add(moths);
   const mothHome = Array.from({ length: mothCount }, (_, i) => { const l = LAMPS[i % 10]; return { x: l.x, y: l.y - .1, z: l.z, r: .4 + r() * .7, s: 1.6 + r() * 2.4, p: r() * 9 }; });
@@ -67,8 +63,9 @@ export function createVillageLife({ chimneyTops = [] } = {}) {
   const leaf = Array.from({ length: leafCount }, (_, i) => ({ tree: TREES[i % TREES.length], born: -r() * 14, life: 9 + r() * 6, ox: (r() - .5) * 3.4, oz: (r() - .5) * 3.4, h: 4.5 + r() * 2.5, sway: .8 + r() * 1.2, spin: 1 + r() * 3, p: r() * 9 }));
   leaf.forEach((_, i) => leaves.setColorAt(i, new THREE.Color(leafColours[i % leafColours.length])));
 
-  // ---- Chimney smoke: soft puffs rising, swelling and fading, all in one draw of points.
-  const chimneys = [...chimneyTops, ...[{ x: 70.7, y: 7.9, z: 22.2, home: "rowan-workshop" }, { x: 43.3, y: 8, z: 18.1, home: "elowen-conservatory" }].map(placed)];
+  // ---- Chimney smoke: soft puffs rising, swelling and fading, all in one draw of points. The falls' spray is the same,
+  // low, quick and pale.
+  const chimneys = [...chimneyTops, ...[{ x: 70.7, y: 7.9, z: 22.2, home: "rowan-workshop" }, { x: 43.3, y: 8, z: 18.1, home: "elowen-conservatory" }, ...D.falls.map((q) => ({ x: q.x + q.nx * 1.5, y: q.foot, z: q.z + q.nz * 1.5, spray: q.w }))].map(placed)];
   const PUFFS = 7, smokeCount = chimneys.length * PUFFS, smokePos = new Float32Array(smokeCount * 3), smokeSize = new Float32Array(smokeCount), smokeAlpha = new Float32Array(smokeCount);
   const smokeGeo = new THREE.BufferGeometry(); smokeGeo.setAttribute("position", new THREE.BufferAttribute(smokePos, 3)); smokeGeo.setAttribute("size", new THREE.BufferAttribute(smokeSize, 1)); smokeGeo.setAttribute("alpha", new THREE.BufferAttribute(smokeAlpha, 1));
   const smoke = new THREE.Points(smokeGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { tint: { value: new THREE.Color(0x9a90b8) } },
@@ -113,44 +110,23 @@ export function createVillageLife({ chimneyTops = [] } = {}) {
   const shells = [1, .8, .6, .42, .26].map((k) => { const g = new THREE.CylinderGeometry(.2 * k, 3.1 * k, 46, 20, 12, true); g.translate(0, -23, 0); const p = g.attributes.position, c = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const t = -p.getY(i) / 46, light = .0125 * (1 - t) ** 2.1 * Math.min(1, t * 26); c.set([light, light * .72, light * .4], i * 3); } g.setAttribute("color", new THREE.BufferAttribute(c, 3)); return g; });
   const shaft = mergeGeometries(shells); shells.forEach((g) => g.dispose()); shaft.rotateZ(Math.PI / 2 - .05);
   for (const a of [0, Math.PI]) { const m = new THREE.Mesh(shaft, beamAt); m.rotation.y = a; m.renderOrder = 4; beam.add(m); }
-  // The Moor's Ferris wheel: A-frame legs, a boarding deck and a ticket booth stand still; the wheel
-  // (two rims and sixteen spokes strung with bulbs) turns, and its gondolas hang upright as it does.
-  const WR = 5.4, wheelAt = W(115.5 + mx, 50 + mz, H(115.5 + mx, 50 + mz) + 6.6);
+  // The Moor's wheel: its stand is still, the rims, spokes and bulbs turn, and its gondolas hang upright as they go.
+  const WR = 5.4, wheelAt = W(FAIR.wheel.x + mx, FAIR.wheel.z + mz, H(FAIR.wheel.x + mx, FAIR.wheel.z + mz) + 6.6);
   const wheel = new THREE.Group(); wheel.position.copy(wheelAt); wheel.rotation.y = -Math.PI / 2; group.add(wheel);
   const wheelFrame = new THREE.Group(); wheelFrame.position.copy(wheelAt); wheelFrame.rotation.y = -Math.PI / 2; group.add(wheelFrame);
-  { const v = new Voxels(), iron = 0x27242d;
-    for (const sz of [-1.05, 1.05]) for (const sx of [-1, 1]) for (let k = 0; k <= 16; k++) { const t = k / 16; v.block(sx * 3.5 * (1 - t), -6.6 + t * 6.6, sz, .26, .44, .26, iron); }
-    for (const sz of [-1.05, 1.05]) { v.block(0, -3.4, sz, 3.7, .2, .2, iron); v.block(0, -5.6, sz, 5.6, .2, .2, iron); }
-    v.block(0, -.2, 0, .36, .36, 2.4, iron); for (const sz of [-1.2, 1.2]) v.block(0, -.28, sz, .5, .5, .1, C.gold);
-    v.block(0, -6.6, 0, 3.4, .3, 3.2, C.wood); for (let k = 0; k < 3; k++) v.block(2 + k * .3, -6.6, 0, .3, .3 - k * .1, 1.6, C.woodLight);
-    for (const sx of [-1.6, 1.6]) for (const sz of [-1.5, 1.5]) { v.block(sx, -6.3, sz, .1, .9, .1, iron); } v.block(0, -5.45, 1.5, 3.2, .06, .06, C.gold); v.block(0, -5.45, -1.5, 3.2, .06, .06, C.gold);
-    const bx = 3.9, bz = 2.4; v.block(bx, -6.6, bz, 1.4, 1.7, 1.2, 0x6a3a8a); v.block(bx, -5.2, bz + .61, .8, .5, .03, 0xffd08a, true); v.block(bx, -6.0, bz + .62, 1.2, .1, .1, C.gold);
-    for (let i = 0; i < 5; i++) v.block(bx - .56 + i * .28, -4.9, bz, .28, .14, 1.5, i % 2 ? C.cream : 0xa8172c);
-    const legs = v.build(); legs.position.copy(wheelAt); legs.rotation.y = wheel.rotation.y; group.add(legs); }
-  { const v = new Voxels(), iron = 0x2e2a36;
-    for (const sz of [-.45, .45]) for (let i = 0; i < 48; i++) { const t = i / 48 * Math.PI * 2; v.block(Math.cos(t) * WR, Math.sin(t) * WR - .08, sz, .2, .16, .16, iron); if (i % 2 === 0) v.block(Math.cos(t) * (WR + .12), Math.sin(t) * (WR + .12) - .07, sz, .14, .14, .14, i % 4 ? 0xe8b0ff : 0xffc06a, true); }
-    for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2; for (const sz of [-.45, .45]) for (let k = 1; k < 10; k++) { const d = WR * k / 10; v.block(Math.cos(t) * d, Math.sin(t) * d - .05, sz, .1, .1, .1, k % 3 === 0 ? 0xffd890 : iron, k % 3 === 0); } if (i % 2 === 0) v.block(Math.cos(t) * WR, Math.sin(t) * WR - .05, 0, .12, .12, 1.1, iron); }
-    v.block(0, -.5, 0, 1, 1, 1.2, iron); v.block(0, -.2, .62, .5, .5, .04, 0xffc06a, true); v.block(0, -.2, -.62, .5, .5, .04, 0xffc06a, true);
-    wheel.add(v.build({ glow: 1.95 })); }
-  const GONDOLAS = 8, gondolaGeo = mergeBoxes([[0, -.95, 0, .9, .7, .8], [0, -.25, 0, 1, .12, .9], [0, -.13, 0, .7, .1, .6], [0, -.95, 0, 1, .08, .9], [0, -.25, 0, .06, .3, .06]]);
-  const gondolas = new THREE.InstancedMesh(gondolaGeo, new THREE.MeshLambertMaterial(), GONDOLAS), gondolaLamps = new THREE.InstancedMesh(new THREE.BoxGeometry(.18, .14, .18), glow(new THREE.Color(1.9, 1.5, .8)), GONDOLAS);
-  for (const m of [gondolas, gondolaLamps]) { m.frustumCulled = false; wheelFrame.add(m); }
-  for (let i = 0; i < GONDOLAS; i++) gondolas.setColorAt(i, new THREE.Color([0xa8172c, 0x4b3a8a, 0xd9a441, 0x2a7a6a][i % 4]));
+  { const v = new Voxels(); wheelStand(v); wheelFrame.add(v.build({ glow: 1.7 })); }
+  { const v = new Voxels(); wheelRim(v, WR); wheel.add(v.build({ glow: 1.95 })); }
+  const GONDOLAS = 8, painted = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+  const gondolas = new THREE.InstancedMesh(gondolaTub(), painted(), GONDOLAS), gondolaTrims = new THREE.InstancedMesh(gondolaTrim(), painted(), GONDOLAS), gondolaLamps = new THREE.InstancedMesh(new THREE.BoxGeometry(.18, .14, .18), glow(new THREE.Color(1.9, 1.5, .8)), GONDOLAS);
+  for (const m of [gondolas, gondolaTrims, gondolaLamps]) { m.frustumCulled = false; wheelFrame.add(m); }
+  for (let i = 0; i < GONDOLAS; i++) gondolas.setColorAt(i, new THREE.Color([0xb8203a, 0x5a48a8, 0xe0a93c, 0x2f8a7a][i % 4]));
 
-  // ---- The Moor's carousel: a striped canopy ringed with bulbs over a mirrored column, turning slowly,
-  // its painted horses rising and falling on their gilt poles. (Its plinth is built with the Moor.)
-  const carousel = new THREE.Group(); carousel.position.copy(W(CAROUSEL.x + mx, CAROUSEL.z + mz, H(CAROUSEL.x + mx, CAROUSEL.z + mz) + .32)); group.add(carousel);
-  { const v = new Voxels();
-    for (let i = 0; i < 24; i++) { const t = i / 24 * Math.PI * 2; v.block(Math.cos(t) * 1.6, 0, Math.sin(t) * 1.6, 1.5, .14, .7, i % 2 ? C.woodLight : C.wood); v.block(Math.cos(t) * 2.38, .02, Math.sin(t) * 2.38, .7, .14, .3, C.gold); }
-    v.block(0, 0, 0, 1.4, .15, 1.4, C.woodLight); v.block(0, .15, 0, .7, 3.2, .7, 0xc8c0e0); for (let k = 0; k < 6; k++) v.block(0, .4 + k * .5, 0, .74, .08, .74, C.gold);
-    for (let k = 0; k < 5; k++) { const rr = 2.75 - k * .55; for (let i = 0; i < 16; i++) { const t = i / 16 * Math.PI * 2; v.block(Math.cos(t) * rr * .82, 3.35 + k * .24, Math.sin(t) * rr * .82, rr * .42, .24, rr * .42, (i + k) % 2 ? 0xa8172c : C.cream); } }
-    for (let i = 0; i < 24; i++) { const t = i / 24 * Math.PI * 2; v.block(Math.cos(t) * 2.62, 3.12, Math.sin(t) * 2.62, .62, .24, .62, i % 2 ? 0xa8172c : C.cream); v.block(Math.cos(t) * 2.72, 3.0, Math.sin(t) * 2.72, .12, .12, .12, i % 3 ? 0xffc06a : 0xe8b0ff, true); }
-    v.block(0, 4.55, 0, .3, .5, .3, C.gold); v.block(0, 5.05, 0, .06, .7, .06, 0x2a2430); v.block(.22, 5.5, 0, .4, .22, .03, 0x7d4fa3);
-    carousel.add(v.build({ glow: 1.95 })); }
-  const HORSES = 6, horseGeo = mergeBoxes([[0, 0, 0, .9, .38, .3, 0xf0e8dc], [.42, .3, 0, .22, .42, .22, 0xf0e8dc], [.58, .6, 0, .36, .2, .2, 0xf0e8dc], [.3, .44, 0, .28, .3, .06, 0xd8a83a], [-.05, .33, 0, .4, .1, .34, 0xa8172c],
-    [-.5, .05, 0, .24, .1, .1, 0xd8a83a], [.35, -.42, .09, .08, .42, .08, 0xf0e8dc], [.35, -.42, -.09, .08, .42, .08, 0xf0e8dc], [-.32, -.36, .09, .08, .36, .08, 0xf0e8dc], [-.32, -.36, -.09, .08, .36, .08, 0xf0e8dc], [.05, -.9, 0, .06, 3.9, .06, C.gold]], true);
-  const horses = new THREE.InstancedMesh(horseGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), HORSES); horses.frustumCulled = false; carousel.add(horses);
-  [0xffffff, 0x8a7a9a, 0xffffff, 0xd8b090, 0xffffff, 0x9aa0c8].forEach((c, i) => horses.setColorAt(i, new THREE.Color(c)));
+  // ---- The Moor's carousel, turning slowly, its horses rising and falling on their poles. (Its steps are built with the Moor.)
+  const carousel = new THREE.Group(); carousel.position.copy(W(FAIR.carousel.x + mx, FAIR.carousel.z + mz, H(FAIR.carousel.x + mx, FAIR.carousel.z + mz) + .34)); group.add(carousel);
+  { const v = new Voxels(); carouselTop(v); carousel.add(v.build({ glow: 1.7 })); }
+  const HORSES = 12, coats = new THREE.InstancedMesh(horseCoat(), painted(), HORSES), tack = new THREE.InstancedMesh(horseTack(), coats.material, HORSES);
+  for (const m of [coats, tack]) { m.frustumCulled = false; carousel.add(m); }
+  for (let i = 0; i < HORSES; i++) coats.setColorAt(i, new THREE.Color([0xffffff, 0x8a7a9a, 0xe8c8a0, 0xffffff, 0x9aa0c8, 0xd8a08a][i % 6]));
 
   // ---- Fireflies over the Copse, the moth-yard and the Green's edges.
   const flyCount = 160, flyPos = new Float32Array(flyCount * 3), fly = Array.from({ length: flyCount }, (_, i) => {
@@ -158,7 +134,14 @@ export function createVillageLife({ chimneyTops = [] } = {}) {
     return placed({ x, z, y: H(x, z) + .4 + r() * 1.6, p: r() * 9, s: .3 + r() * .5 });
   });
   const flyGeo = new THREE.BufferGeometry(); flyGeo.setAttribute("position", new THREE.BufferAttribute(flyPos, 3));
-  const fireflies = new THREE.Points(flyGeo, new THREE.PointsMaterial({ color: new THREE.Color(1.6, 1.9, .9), size: .16, transparent: true, opacity: .9, depthWrite: false, toneMapped: false })); fireflies.frustumCulled = false; group.add(fireflies);
+  const fireflies = new THREE.Points(flyGeo, new THREE.PointsMaterial({ color: new THREE.Color(1.15, 1.4, .5), size: .11, transparent: true, opacity: .9, depthWrite: false, toneMapped: false })); fireflies.frustumCulled = false; group.add(fireflies);
+
+  // ---- Will-o'-wisps over the Marsh: each wanders above its own pool, stops, sinks, brightens and moves on, drawing a
+  // tail of paler sparks after it. The same soft points as the smoke, lit.
+  const [mrx, mrz] = DISTRICT_SHIFT.marsh, WISPS = [[45, 84], [58, 88], [60, 82], [74, 88], [72, 85], [94, 86], [96, 91], [107, 89], [109, 83], [116, 88]], TAIL = 5, wispCount = WISPS.length * TAIL, wispPos = new Float32Array(wispCount * 3), wispSize = new Float32Array(wispCount), wispAlpha = new Float32Array(wispCount);
+  const wispHome = WISPS.map(([x, z], i) => placed({ x: x + mrx, z: z + mrz, p: i * 2.7, s: .16 + (i % 4) * .035 })), wispGeo = new THREE.BufferGeometry(); wispGeo.setAttribute("position", new THREE.BufferAttribute(wispPos, 3)); wispGeo.setAttribute("size", new THREE.BufferAttribute(wispSize, 1)); wispGeo.setAttribute("alpha", new THREE.BufferAttribute(wispAlpha, 1));
+  const wispLight = smoke.material.clone(); wispLight.blending = THREE.AdditiveBlending; wispLight.uniforms.tint.value.setRGB(.34, 1.25, 1.02);
+  const wisps = new THREE.Points(wispGeo, wispLight); wisps.frustumCulled = false; group.add(wisps);
 
   let built = {};
   // Scratch transforms belong to this layer, never to an individual animal.
@@ -200,21 +183,21 @@ export function createVillageLife({ chimneyTops = [] } = {}) {
   // The surface remains in memory inside homes/caves. Its invisible particle
   // buffers need no posing/upload work, but the shared indoor lamps still flicker.
   let ticks = 0, hiddenTicks = 0, bufferUpdates = 0, matrixWrites = 0, pointWrites = 0, visible = true;
-  const matricesPerTick = water.count + splash.count + falls.count + moths.count + leaves.count + CROWS * 5 + HORSES + GONDOLAS * 2;
-  const animatedBuffers = [water.instanceMatrix, splash.instanceMatrix, falls.instanceMatrix, moths.instanceMatrix, leaves.instanceMatrix,
+  const matricesPerTick = water.count + splash.count + moths.count + leaves.count + CROWS * 5 + HORSES * 2 + GONDOLAS * 3;
+  const animatedBuffers = [water.instanceMatrix, splash.instanceMatrix, moths.instanceMatrix, leaves.instanceMatrix,
     smokeGeo.attributes.position, smokeGeo.attributes.size, smokeGeo.attributes.alpha, crowBody.instanceMatrix, crowHead.instanceMatrix,
-    crowEyes.instanceMatrix, crowWings.instanceMatrix, horses.instanceMatrix, gondolas.instanceMatrix, gondolaLamps.instanceMatrix, flyGeo.attributes.position];
+    crowEyes.instanceMatrix, crowWings.instanceMatrix, coats.instanceMatrix, tack.instanceMatrix, gondolas.instanceMatrix, gondolaTrims.instanceMatrix, gondolaLamps.instanceMatrix, flyGeo.attributes.position, wispGeo.attributes.position, wispGeo.attributes.size, wispGeo.attributes.alpha];
   return {
     group,
     // Which homes are built, so their chimneys smoke.
     setBuilt(b) { built = b ?? {}; },
-    stats() { return { ticks, hiddenTicks, visible, bufferUpdates, matrixWrites, pointWrites, matricesPerTick, pointsPerTick: smokeCount + flyCount }; },
+    stats() { return { ticks, hiddenTicks, visible, bufferUpdates, matrixWrites, pointWrites, matricesPerTick, pointsPerTick: smokeCount + flyCount + wispCount }; },
     tick(time, dt, camera, pool) {
       ticks++; visible = true;
       // Candlelight belongs to the current place, not to the hidden surface.
       pool?.forEach((l, i) => { l.intensity = (l.userData.base ?? 48) * (.86 + .14 * noise(time * 7.3 + i * 3.1)); });
       for (let parent = group; parent; parent = parent.parent) if (!parent.visible) { visible = false; hiddenTicks++; return; }
-      matrixWrites += matricesPerTick; pointWrites += smokeCount + flyCount;
+      matrixWrites += matricesPerTick; pointWrites += smokeCount + flyCount + wispCount;
       // Water: beads along each arc, cycling; splashes where they land; a little jet over the moth.
       FS.forEach((F, fi) => {
         const k = F.r / 2.4, g = H(F.x, F.z);
@@ -224,8 +207,6 @@ export function createVillageLife({ chimneyTops = [] } = {}) {
           const s = .6 + .4 * Math.sin(time * 7 + a); W(F.x + Math.cos(ang) * 1.92 * k, F.z + Math.sin(ang) * 1.92 * k, g + .45 * k, dummy.position); dummy.scale.set(s, 1, s); dummy.updateMatrix(); splash.setMatrixAt(fi * arcs + a, dummy.matrix);
         }
       });
-      // Waterfalls: each bead pours over the lip, falls and quickens, then starts again at the top.
-      D.falls.forEach((f, fi) => { for (let i = 0; i < fallBeads; i++) { const b = fallSpot[fi * fallBeads + i], t = (time * .55 * b.s + b.p) % 1, y = f.top + .1 - (f.top - f.foot) * t * t; const out = .25 + b.out + t * .5, k = f.w / 2.2; W(f.x + f.nx * out + (f.nx ? 0 : b.z * k), f.z + f.nz * out + (f.nx ? b.z * k : 0), y, dummy.position); dummy.rotation.set(0, 0, 0); const thin = f.w < 2 && i % 3 ? 0 : 1; dummy.scale.set(thin, (1 + t * 1.5) * thin, thin); dummy.updateMatrix(); falls.setMatrixAt(fi * fallBeads + i, dummy.matrix); } });
       // Moths.
       mothHome.forEach((m, i) => { const t = time * m.s + m.p; W(m.x + Math.cos(t) * m.r + noise(t * 2.3) * .15, m.z + Math.sin(t * 1.3) * m.r, m.y + Math.sin(t * 2.1) * .35, dummy.position); dummy.rotation.set(0, -t, Math.sin(time * 40 + i) * .9); dummy.scale.setScalar(1); dummy.updateMatrix(); moths.setMatrixAt(i, dummy.matrix); });
       // Leaves.
@@ -236,18 +217,22 @@ export function createVillageLife({ chimneyTops = [] } = {}) {
         dummy.rotation.set(y > .05 ? Math.sin(age * L.spin) * 1.1 : 0, age * L.spin * .3, y > .05 ? Math.cos(age * L.spin * .7) * .8 : 0); dummy.scale.setScalar(1); dummy.updateMatrix(); leaves.setMatrixAt(i, dummy.matrix);
       });
       // Smoke.
-      chimneys.forEach((c, ci) => { const on = !c.home || built[c.home]; for (let k = 0; k < PUFFS; k++) { const i = ci * PUFFS + k, p = k / PUFFS, t = (time * .12 + p) % 1; const j = i * 3; smokePos[j] = c.x + t * 1.6 + Math.sin(time * .5 + p * 6) * .2; smokePos[j + 1] = c.y + .3 + t * 3.2; smokePos[j + 2] = -(c.z - t * .4); smokeSize[i] = .6 + t * 2.2; smokeAlpha[i] = on ? .34 * (1 - t) * Math.min(1, t * 6) : 0; } });
+      chimneys.forEach((c, ci) => { const on = !c.home || built[c.home]; for (let k = 0; k < PUFFS; k++) { const i = ci * PUFFS + k, p = k / PUFFS, j = i * 3;
+        if (c.spray) { const t = (time * .38 + p) % 1, a = k * 2.4; smokePos[j] = c.x + Math.sin(a) * c.spray * .42 + t * .3; smokePos[j + 1] = c.y + .1 + t * 1.1; smokePos[j + 2] = -(c.z + Math.cos(a) * .4); smokeSize[i] = .7 + t * 1.7; smokeAlpha[i] = .42 * (1 - t) * Math.min(1, t * 5); continue; }
+        const t = (time * .12 + p) % 1; smokePos[j] = c.x + t * 1.6 + Math.sin(time * .5 + p * 6) * .2; smokePos[j + 1] = c.y + .3 + t * 3.2; smokePos[j + 2] = -(c.z - t * .4); smokeSize[i] = .6 + t * 2.2; smokeAlpha[i] = on ? .34 * (1 - t) * Math.min(1, t * 6) : 0; } });
       // Birds and squirrels.
       crows.forEach((c, i) => tickCrow(c, i, time, dt));
       owl.head.rotation.y = Math.sin(time * .35) * 1.4 + (Math.sin(time * .9) > .97 ? .6 : 0);
       for (const q of squirrels) tickSquirrel(q, time, dt);
       // The spire turns its beam; the wheel turns.
       beam.rotation.y = time * .35; wheel.rotation.z = time * .12; carousel.rotation.y = time * .4;
-      for (let i = 0; i < HORSES; i++) { const t = i / HORSES * Math.PI * 2; dummy.position.set(Math.cos(t) * 1.85, 1.05 + Math.sin(time * 2.2 + i * 1.7) * .18, Math.sin(t) * 1.85); dummy.rotation.set(0, Math.PI / 2 - t, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); horses.setMatrixAt(i, dummy.matrix); }
-      for (let i = 0; i < GONDOLAS; i++) { const t = i / GONDOLAS * Math.PI * 2 + wheel.rotation.z; dummy.position.set(Math.cos(t) * WR, Math.sin(t) * WR, 0); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); gondolas.setMatrixAt(i, dummy.matrix); dummy.position.y -= .04; dummy.updateMatrix(); gondolaLamps.setMatrixAt(i, dummy.matrix); }
+      // Horses go round in pairs, each rising as its neighbour falls and leaning a little into the leap.
+      for (let i = 0; i < HORSES; i++) { const outer = i % 2, t = ((i >> 1) + outer * .5) / (HORSES / 2) * Math.PI * 2, R = outer ? CAROUSEL_SIZE.outer : CAROUSEL_SIZE.inner, go = time * 2.2 + i * 2.4; dummy.position.set(Math.cos(t) * R, 1.02 + Math.sin(go) * .19, Math.sin(t) * R); dummy.rotation.set(0, Math.PI / 2 - t, Math.cos(go) * .05); dummy.scale.setScalar(outer ? 1.06 : .9); dummy.updateMatrix(); coats.setMatrixAt(i, dummy.matrix); tack.setMatrixAt(i, dummy.matrix); }
+      for (let i = 0; i < GONDOLAS; i++) { const t = i / GONDOLAS * Math.PI * 2 + wheel.rotation.z; dummy.position.set(Math.cos(t) * WR, Math.sin(t) * WR, 0); dummy.rotation.set(0, 0, Math.sin(time * 1.3 + i * 1.9) * .035); dummy.scale.setScalar(1); dummy.updateMatrix(); gondolas.setMatrixAt(i, dummy.matrix); gondolaTrims.setMatrixAt(i, dummy.matrix); dummy.position.y -= .36; dummy.updateMatrix(); gondolaLamps.setMatrixAt(i, dummy.matrix); }
       // Fireflies.
       fly.forEach((f, i) => { const t = time * f.s + f.p; const j = i * 3; flyPos[j] = f.x + Math.sin(t) * .8; flyPos[j + 1] = f.y + Math.sin(t * 1.7) * .3; flyPos[j + 2] = -(f.z + Math.cos(t * .8) * .8); });
       fireflies.material.opacity = .6 + .3 * Math.sin(time * 2.2);
+      wispHome.forEach((w, wi) => { for (let k = 0; k < TAIL; k++) { const i = wi * TAIL + k, j = i * 3, t = (time - k * .42) * w.s + w.p, glow = .5 + .5 * Math.sin(time * .7 + w.p * 3); wispPos[j] = w.x + Math.sin(t * 2.1) * 2.6 + Math.sin(t * 5.3 + 1) * .5; wispPos[j + 1] = -.18 + Math.sin(t * 3.7) * .34 + glow * .22; wispPos[j + 2] = -(w.z + Math.sin(t * 1.3 + w.p) * 1.5 + Math.cos(t * 4.1) * .4); wispSize[i] = k ? .5 - k * .07 : 1.7 + glow * .7; wispAlpha[i] = k ? .5 * (1 - k / TAIL) : .5 + glow * .4; } });
       for (const buffer of animatedBuffers) buffer.needsUpdate = true;
       bufferUpdates += animatedBuffers.length;
     },
