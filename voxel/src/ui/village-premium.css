@@ -1,7 +1,7 @@
 /* Mothlight's shared plum surfaces and clear cream type. Loads last of the
    village's styles; layout and touch sizes belong to the earlier layers. */
 #village-game{--vg-gilt:var(--village-gold);--vg-gilt-soft:var(--village-line);--vg-gilt-faint:#e9c88c26;--vg-glass:linear-gradient(165deg,var(--village-surface),var(--village-surface-deep));--vg-lift:var(--village-shadow-small);--vg-rim:inset 0 1px #fff3d51f,inset 0 0 0 1px #ffffff08;--vg-paper:var(--village-surface);--vg-paper-deep:var(--village-surface-deep);--vg-cream:var(--village-ink);--vg-secondary:var(--village-muted);--vg-amber:var(--village-amber)}
-#village-game :is(.vg-heading>div,.vg-heading>button,#vg-coins,.vg-dock,.vg-farm-rate,.vg-objective,.vg-gather,.vg-tour){border:1px solid var(--vg-gilt-soft);background:var(--vg-glass);box-shadow:var(--vg-lift),var(--vg-rim)}
+#village-game :is(.vg-heading>div,.vg-heading>button,#vg-coins,.vg-dock,.vg-gather,.vg-tour){border:1px solid var(--vg-gilt-soft);background:var(--vg-glass);box-shadow:var(--vg-lift),var(--vg-rim)}
 /* The place's name sits on a plaque: a small spaced caption over a gilt title, a diamond at either end. */
 #village-game .vg-heading>div{position:relative;padding:7px 34px 8px;border-radius:18px;border-color:#e9c88c85;background:linear-gradient(180deg,#3d2c4bf5,#1d1528f7)}
 #village-game .vg-heading>div::before,#village-game .vg-heading>div::after{content:"";position:absolute;top:50%;width:7px;height:7px;margin-top:-4px;transform:rotate(45deg);background:linear-gradient(135deg,#ffe6b4,#c9964c);box-shadow:0 0 8px #f0c27a66}
@@ -32,8 +32,7 @@
 #vg-panel-tag{letter-spacing:.08em;text-transform:uppercase}
 #village-game :is(#vg-panel-close,#vg-panel-back){border-color:var(--vg-gilt-faint);background:#ffffff0a}
 #village-game :is(#vg-panel-close,#vg-panel-back):hover{border-color:var(--vg-gilt);background:#ffffff14}
-#village-game .vg-farm-rate b{color:#ffe2a8}
-#village-game .vg-objective{border-color:#e9c88c70}
+
 #vg-panel-tag{color:var(--village-muted)}
 #village-game .vg-legend-action.is-ready,#village-game .vg-action-button.is-ready{--ps5-ink:var(--village-action-ink);--ps5-accent:var(--village-action-ink);--ps5-frame:var(--village-action-ink)}
 @media(prefers-reduced-motion:reduce){#village-game .vg-nav-button{transition:none}#village-game .vg-nav-button:active{transform:none}}

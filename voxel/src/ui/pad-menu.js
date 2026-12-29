@@ -12,10 +12,10 @@ import { buyButton } from "./hold-to-buy.js";
 const FOCUSABLE = 'button:not(:disabled),a[href],input:not(:disabled):not([type="hidden"]),select:not(:disabled),textarea:not(:disabled),summary,[tabindex]:not([tabindex="-1"])';
 // Menus that sit over everything else, then the hub while Options has the
 // ring there, then the panels.
-const MODALS = [".house-goal-modal:not([hidden])", "#level-celebration:not([hidden])", "#intro:not([hidden])"];
+const MODALS = [".letter-page:not([hidden])", ".house-goal-modal:not([hidden])", "#level-celebration:not([hidden])", "#intro:not([hidden])"];
 const PANELS = ["#hayride-ride-ui:not([hidden]) .hayride-ride-panel", "#stock-popover:not([hidden])", "#upgrade-menu:not([hidden])", "#sheet:not([hidden])"];
-const HUB = ["#dock", "#actions", "#hud", "#place-bar", ".home-journey-chip", "#play-toggle", ".npc-reward", ".guest-card", ".chat-card", ".hollow-context", ".hayride-context", "#dialogue"];
-const FARM_BARS = ["#hud", "#actions", "#dock"];
+const HUB = ["#dock", "#actions", "#hud", "#place-bar", ".home-journey-chip", "#play-toggle", "#guide", "#away-note", ".guest-card", ".chat-card", ".hollow-context", ".hayride-context", "#dialogue"];
+const FARM_BARS = ["#guide", "#hud", "#actions", "#dock"];
 const FIRST_REPEAT = 380, REPEAT = 140, STICK = .5;
 
 // The nearest choice from `from` in the direction (dx, dy), as an index into

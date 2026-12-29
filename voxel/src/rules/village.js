@@ -34,7 +34,7 @@ const level = (s) => patchLevel(s).level;
 export function freshVillage() {
   return {
     expansion: freshVillageExpansion(),
-    invited: false, toured: false, visits: 0, seed: 20261105, clock: 0,
+    letter: false, invited: false, toured: false, visits: 0, seed: 20261105, clock: 0,
     quests: {}, claims: {}, unlocks: [], effects: [], built: {}, found: {},
     friends: Object.fromEntries(PLAYABLE.map((id) => [id, { xp: 0, met: false, chatIn: 0, gifts: [], seen: [] }])),
     materials: Object.fromEntries(MATERIALS.map((m) => [m.id, 0])),
@@ -53,7 +53,7 @@ export function restoreVillage(raw) {
   const v = freshVillage();
   if (!raw || typeof raw !== "object") return v;
   v.expansion = restoreVillageExpansion(raw.expansion);
-  v.invited = raw.invited === true; v.toured = raw.toured === true; v.visits = count(raw.visits);
+  v.invited = raw.invited === true; v.letter = v.invited || raw.letter === true; v.toured = raw.toured === true; v.visits = count(raw.visits);
   v.seed = Number.isSafeInteger(raw.seed) ? raw.seed >>> 0 : v.seed; v.clock = time(raw.clock);
   for (const [id, q] of Object.entries(raw.quests ?? {})) {
     const def = QUEST_BY_ID[id]; if (!def || !q || typeof q !== "object") continue;
@@ -109,9 +109,11 @@ function roll(v) {
 // Elowen comes to the farm once the patch reaches level 3 (or at once, for a farm already past it).
 export const villageDue = (s) => !s.village.invited && level(s) >= VILLAGE_LEVEL;
 export const villageOpen = (s) => s.village.invited;
+// The invitation comes in two parts: her letter on the farm, then the walk there.
+export function readVillageLetter(s) { if (s.village.letter || !villageDue(s)) return false; s.village.letter = true; return true; }
 export function inviteToVillage(s) {
   const v = s.village; if (v.invited) return false;
-  v.invited = true; startQuest(s, "invitation", true); meet(s, "elowen"); return true;
+  v.invited = v.letter = true; startQuest(s, "invitation", true); meet(s, "elowen"); return true;
 }
 export function finishTour(s) { const v = s.village; v.toured = true; return advanceQuests(s); }
 export function arriveInVillage(s) { s.village.visits++; return advanceQuests(s); }

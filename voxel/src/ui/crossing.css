@@ -1,0 +1,69 @@
+/* From the farm to Mothlight and back: Elowen's letter (letter-page.js), the
+   dusk that comes down between the two (travel-veil.js), the note about what
+   happened meanwhile (away-note.js) and the dock's own word on it. */
+.moth-mark { display: block; width: 100%; height: 100%; overflow: visible; }
+.moth-wing { transform-origin: 24px 18px; animation: moth-beat .46s ease-in-out infinite alternate; }
+@keyframes moth-beat { from { transform: scaleX(1); } to { transform: scaleX(.34); } }
+
+/* ---- The letter ---- */
+.letter-page { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 20px; overflow: auto; background: radial-gradient(80% 70% at 50% 46%, #3b2547e6, #140a20f2 78%); animation: letter-dusk .5s ease-out; }
+.letter-page[hidden] { display: none; }
+@keyframes letter-dusk { from { opacity: 0; } }
+.letter-stack { position: relative; display: grid; justify-items: center; gap: 22px; width: min(430px, 100%); animation: letter-land .7s cubic-bezier(.2, .8, .25, 1); }
+@keyframes letter-land { from { opacity: 0; transform: translateY(34px) rotate(-3deg) scale(.94); } }
+.letter-sheet { position: relative; width: 100%; box-sizing: border-box; padding: 34px 36px 46px; border-radius: 6px 9px 7px 10px; color: #4a2b3c; text-align: left;
+  background: linear-gradient(180deg, #fff6de00 60%, #d9ab7c40), radial-gradient(120% 90% at 20% 0, #fffaf0, #f7e6c6 58%, #e9cb9c); box-shadow: 0 22px 60px #07030d99, 0 2px 0 #fffbef inset, 0 0 0 1px #b98a5a59, 0 0 70px #ffcf8a2b; }
+/* Two folds, where it was tucked under a wing. */
+.letter-sheet::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(180deg, transparent 33.2%, #8a5a3a24 33.4%, #fff9e95c 34%, transparent 35.4%, transparent 66.2%, #8a5a3a24 66.4%, #fff9e95c 67%, transparent 68.4%); }
+.letter-sheet h2 { margin: 0 0 18px; font: 600 14px/1.35 var(--display, Fraunces, serif); letter-spacing: .01em; color: #96623f; }
+.letter-line { margin: 0 0 13px; font: 400 18.5px/1.5 Fraunces, Georgia, serif; text-wrap: pretty; animation: letter-ink .7s ease-out both, letter-waver 5s ease-in-out 1.6s infinite; }
+.letter-line[data-line="1"] { animation-delay: .35s, 1.6s; } .letter-line[data-line="2"] { animation-delay: .75s, 2.1s; } .letter-line[data-line="3"] { animation-delay: 1.2s, 1.8s; } .letter-line[data-line="4"] { animation-delay: 1.8s, 2.6s; } .letter-line[data-line="5"] { animation-delay: 2.2s, 3s; }
+@keyframes letter-ink { from { opacity: 0; transform: translateX(-7px); } }
+@keyframes letter-waver { 50% { transform: translateY(-1.6px) skewX(-.7deg); } }
+.letter-sign { margin: 20px 0 0; font: 600 24px/1.2 Fraunces, Georgia, serif; font-style: italic; color: #6b3350; }
+.letter-seal { position: absolute; right: 30px; bottom: -20px; display: grid; place-items: center; width: 66px; height: 66px; box-sizing: border-box; padding: 15px 13px 13px; border-radius: 47% 53% 50% 50% / 52% 47% 53% 48%; color: #ffd9a0; --moth-eye: #8c2f45; background: radial-gradient(circle at 36% 28%, #d8637a, #a7334f 56%, #7a1f3b); box-shadow: 0 7px 16px #3c102766, inset 0 2px 2px #ffb3b380, inset 0 -4px 7px #4c0f2799, inset 0 0 0 5px #a2304c, inset 0 0 0 6px #e27f8a59; }
+.letter-seal .moth-wing { animation: none; }
+.letter-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 6px; }
+.letter-choices button { min-height: 50px; padding: 10px 26px; border-radius: 16px; font: 700 15px/1.2 "DM Sans", system-ui, sans-serif; cursor: pointer; }
+.letter-follow { border: 1px solid #ffe7b5; background: linear-gradient(180deg, #ffe0a3, #e0a45c 88%); color: #35202b; box-shadow: 0 5px 26px #ffb45e59, inset 0 1px #fff6dd; }
+.letter-later { border: 1px solid #e4bd7e4d; background: #ffffff0f; color: #f3e3d2; }
+.letter-follow:hover { box-shadow: 0 6px 32px #ffb45e8c, inset 0 1px #fff6dd; } .letter-later:hover { background: #ffffff1c; }
+.letter-choices button:focus-visible { outline: 2px solid #ffe7b5; outline-offset: 3px; }
+.letter-air { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.letter-moth { position: absolute; width: 34px; height: 28px; color: #f7cf8f; opacity: .75; filter: drop-shadow(0 0 9px #ffc46f99); animation: letter-drift 17s linear infinite; }
+.letter-moth[data-moth="1"] { left: 10%; top: 70%; } .letter-moth[data-moth="2"] { left: 82%; top: 62%; width: 26px; animation-duration: 21s; animation-delay: -6s; } .letter-moth[data-moth="3"] { left: 22%; top: 20%; width: 22px; animation-duration: 19s; animation-delay: -11s; } .letter-moth[data-moth="4"] { left: 74%; top: 16%; width: 30px; animation-delay: -3s; } .letter-moth[data-moth="5"] { left: 50%; top: 90%; width: 20px; animation-duration: 23s; animation-delay: -15s; }
+@keyframes letter-drift { 0% { transform: translate(0, 0) rotate(-8deg); } 25% { transform: translate(46px, -52px) rotate(14deg); } 50% { transform: translate(-18px, -104px) rotate(-12deg); } 75% { transform: translate(-54px, -42px) rotate(10deg); } 100% { transform: translate(0, 0) rotate(-8deg); } }
+
+/* ---- The crossing ---- */
+.travel-veil { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; opacity: 0; background: radial-gradient(90% 80% at 50% 56%, #4a2f63, #21123a 52%, #0f0820); transition: opacity .36s ease-in-out; will-change: opacity; }
+.travel-veil[hidden] { display: none; }
+.travel-veil.is-down { opacity: 1; }
+.travel-veil[data-to="farm"] { background: radial-gradient(90% 80% at 50% 60%, #6b3a3c, #2b1533 52%, #120819); }
+.travel-words { position: relative; display: grid; justify-items: center; gap: 7px; padding: 0 24px; text-align: center; color: #fff0d8; transform: translateY(10px); transition: transform .7s cubic-bezier(.2, .8, .2, 1); }
+.is-down .travel-words { transform: none; }
+.travel-words small { font: 500 14px/1.4 "DM Sans", system-ui, sans-serif; color: #e6c79a; }
+.travel-words b { font: 600 clamp(30px, 6vw, 46px)/1.12 Fraunces, Georgia, serif; text-wrap: balance; text-shadow: 0 0 34px #ffb45e59; }
+.travel-air { position: absolute; inset: 0; overflow: hidden; }
+.travel-moth { position: absolute; left: -12%; width: 46px; height: 38px; color: #f5cd90; opacity: .9; filter: drop-shadow(0 0 12px #ffc46f80); animation: travel-cross 4.6s linear infinite; }
+.travel-veil[data-to="farm"] .travel-moth { animation-direction: reverse; }
+.travel-moth[data-moth="1"] { top: 24%; } .travel-moth[data-moth="2"] { top: 66%; width: 32px; animation-delay: -.8s; animation-duration: 5.4s; } .travel-moth[data-moth="3"] { top: 40%; width: 24px; opacity: .6; animation-delay: -2.1s; animation-duration: 6.4s; } .travel-moth[data-moth="4"] { top: 78%; animation-delay: -3s; } .travel-moth[data-moth="5"] { top: 14%; width: 28px; opacity: .7; animation-delay: -3.7s; animation-duration: 5.9s; } .travel-moth[data-moth="6"] { top: 54%; width: 20px; opacity: .5; animation-delay: -4.4s; animation-duration: 7s; } .travel-moth[data-moth="7"] { top: 88%; width: 26px; opacity: .6; animation-delay: -1.5s; animation-duration: 6.1s; }
+@keyframes travel-cross { 0% { transform: translate(0, 0) rotate(8deg); } 25% { transform: translate(31vw, -26px) rotate(-6deg); } 50% { transform: translate(62vw, 14px) rotate(10deg); } 75% { transform: translate(93vw, -22px) rotate(-4deg); } 100% { transform: translate(126vw, 0) rotate(8deg); } }
+
+/* ---- While you were away ---- */
+.guide-rail .away-note { position: relative; display: block; width: 100%; box-sizing: border-box; padding: 10px 38px 11px 14px; border: 1px solid #c79c6570; border-radius: 16px; background: linear-gradient(155deg, #38263ff2, #20152bf5 78%); box-shadow: 0 8px 28px #0a051061, inset 0 1px #fff0cc2b; color: #dccbdc; font: 400 13px/1.42 "DM Sans", system-ui, sans-serif; text-align: left; cursor: pointer; pointer-events: auto; animation: guide-in-a .42s cubic-bezier(.2, .8, .2, 1); }
+.guide-rail .away-note[hidden] { display: none; }
+.away-note b { display: block; margin-bottom: 1px; font: 600 14px/1.3 Fraunces, Georgia, serif; color: #fff0d8; }
+.away-note i { position: absolute; top: 8px; right: 13px; font: 400 18px/1 "DM Sans", system-ui, sans-serif; color: #bca9bf; }
+.away-note:hover { border-color: #e4bd7e99; }
+
+/* ---- The dock's Village tab ---- */
+.tab[data-tab="village"] { position: relative; }
+.tab[data-tab="village"][data-state="locked"] > :not(.badge) { opacity: .5; }
+.tab[data-tab="village"][data-state="locked"]::after { content: ""; position: absolute; top: 5px; left: calc(50% + 5px); width: 15px; height: 15px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 7V5.2a3 3 0 0 1 6 0V7' fill='none' stroke='%23f1d3a0' stroke-width='1.7'/%3E%3Crect x='3.3' y='6.8' width='9.4' height='7.2' rx='2' fill='%23f1d3a0'/%3E%3Ccircle cx='8' cy='10.3' r='1.2' fill='%2338263f'/%3E%3C/svg%3E") center / contain no-repeat; }
+.tab[data-tab="village"]:is([data-state="letter"], [data-state="waiting"])::after { content: ""; position: absolute; top: 5px; left: calc(50% + 9px); width: 9px; height: 9px; box-sizing: border-box; border: 1px solid #2a1d35; border-radius: 50%; background: #ffd48a; box-shadow: 0 0 9px #ffb45e; }
+.tab[data-tab="village"][data-state="letter"] { animation: tab-call 1.9s ease-in-out infinite; }
+@keyframes tab-call { 50% { background-color: #ffcf8a2b; } }
+
+@media (max-width: 480px) { .letter-sheet { padding: 28px 24px 42px; } .letter-line { font-size: 17px; } .letter-choices { width: 100%; } .letter-choices button { flex: 1 1 auto; } }
+@media (max-height: 520px) { .letter-page { padding: 10px 16px; } .letter-stack { width: min(560px, 100%); gap: 14px; } .letter-sheet { padding: 16px 26px 24px; } .letter-sheet h2 { margin-bottom: 6px; } .letter-line { margin-bottom: 5px; font-size: 15.5px; line-height: 1.4; } .letter-sign { margin-top: 6px; font-size: 19px; } .letter-seal { width: 50px; height: 50px; padding: 11px 10px 10px; } .letter-choices button { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .moth-wing, .letter-page, .letter-stack, .letter-line, .letter-moth, .travel-moth, .away-note, .tab[data-tab="village"] { animation: none !important; } .travel-words { transition: none; transform: none; } .travel-moth { display: none; } }

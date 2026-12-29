@@ -12,7 +12,7 @@ import { installVillageExpansionArt } from './ui/village-expansion-art.js';
 import { renderVillageExpansionEconomy, bindVillageExpansionEconomy } from './ui/village-expansion-economy.js';
 import { companionInfo, selectVillageCompanion, markExpansionNeighbourMet } from './rules/village-expansion-companions.js';
 import { expansionActivityMarkup, expansionRewardMarkup } from './ui/village-expansion-pages.js';
-import { villageObjectives, villageObjective, residentObjectivePriority } from './village-objectives.js';
+import { villageObjectives, villageObjective, residentObjectivePriority, followedVillageObjectiveId } from './village-objectives.js';
 import { renderVillageJournal, JOURNAL_TABS, nextJournalTab } from './ui/village-journal.js';
 import { fidelityIcon } from './ui/village-fidelity-icon-markup.js';
 import { villageSettingsMarkup, bindVillageSettings, updateVillageSettingsStatus, villageSettingsIcon, VILLAGE_SETTINGS_TABS } from './ui/village-settings.js';
@@ -49,7 +49,7 @@ import { resolveVillageResidentInteraction, resolveNearbyVillageResidentInteract
 import { createVillageDecorate } from "./ui/village-decorate.js";
 import { renderVillageChapter } from "./ui/village-chapters.js";
 import { createVillagePanelTrail, villagePanelSection } from "./ui/village-panel-trail.js";
-import { trackerPortraitMarkup, trackerDetailsMarkup, trackerToggleHintMarkup } from "./ui/village-quest-tracker.js";
+import { createGuideCard, guideCardMarkup, guideListMarkup, guideNeedsMarkup, guideWay } from "./ui/guide-card.js";
 import { gardenSpriteIcon } from "./ui/garden-icons.js";
 import { villageItemIcon } from "./ui/village-item-markup.js";
 import { installVillageItemArt } from "./ui/village-item-art.js";
@@ -66,17 +66,19 @@ const NAVIGATION = [["map","Map","map","Places and routes"],["people","People","
 function navigationMarkup(hub=false) {
   return NAVIGATION.map(([id,label,icon,hint])=>`<button ${id==="decorate"?(hub?'data-vg-decorate':'id="vg-decorate"'):`data-vg-page="${id}"`} class="${hub?'vg-nav-card':'vg-nav-button'}" aria-label="${label}" title="${label}">${fidelityIcon(id==="journal"?"journal":icon)}<span><b>${label}</b>${hub?`<small>${hint}</small>`:""}</span></button>`).join("")+(hub?`<button data-vg-page="settings" class="vg-nav-card" data-pad-label="Village settings">${villageSettingsIcon()}<span><b>Settings</b><small>Graphics for your device</small></span></button>`:"");
 }
-export function createVillageGame({ state, scene, save, notice, closeMenus = () => {}, onLeave = () => {}, onRender = () => {}, onGatherSound = () => {}, conversationView = createVillageConversation, portrait = villageSpritePortrait, narration, savePrefs = () => {}, prefs = {}, onFullscreen = () => {}, now = () => performance.now(), controlsView = createVillageControls, decorateView = createVillageDecorate, returnPromptView = createVillageReturnPrompt, questReceiptView = createVillageQuestReceipt, itemArt = item => item.kind === "home" ? decorIcon(item.id, 56) : gardenSpriteIcon(item.id) || villageItemIcon(item.id), settingsHost = null }) {
+// How the farm's getting on without you: the last row of the opened card, and the way to improve it.
+const FARM_ROW=`<div class="guide-foot"><button id="vg-farm-rate" class="guide-farm" aria-label="Farm production while exploring · open workshop">${villageUIIcon("farm",28)}<span class="guide-copy"><b>Back at the farm</b><small>Growing and selling at <span id="vg-rate">2.5%</span> · Rowan can help</small></span></button></div>`;
+export function createVillageGame({ state, scene, save, notice, closeMenus = () => {}, travel = go => go(), onLeave = () => {}, onRender = () => {}, onGatherSound = () => {}, conversationView = createVillageConversation, portrait = villageSpritePortrait, narration, savePrefs = () => {}, prefs = {}, onFullscreen = () => {}, now = () => performance.now(), controlsView = createVillageControls, decorateView = createVillageDecorate, returnPromptView = createVillageReturnPrompt, questReceiptView = createVillageQuestReceipt, itemArt = item => item.kind === "home" ? decorIcon(item.id, 56) : gardenSpriteIcon(item.id) || villageItemIcon(item.id), settingsHost = null }) {
   installVillageItemArt(); installFurnitureSetArt(); installVillageUIArt(); installVillageExpansionArt(); installVillageFidelityArt();
   const root=document.createElement("section");root.id="village-game";root.hidden=true;root.setAttribute("aria-label","Mothlight Village");
-  root.innerHTML=`<header class="vg-heading"><button id="vg-home" aria-label="Return to the farm">${villageUIIcon("farm",24)} <span>Farm</span></button><div id="vg-location" class="vf-location"><span class="vf-place-line">${fidelityIcon("moth")}<b id="vg-place">Hollow Green</b>${fidelityIcon("moth")}</span><small class="vf-clock" aria-label="Active village time" title="Active village time">${fidelityIcon("lantern")}<span id="vg-clock">Night</span></small></div><div id="vg-header-tools" class="vf-header-tools"><span id="vg-coins" aria-label="Coins"></span><button id="vg-person" aria-label="Switch playable character"><span id="vg-person-portrait" class="vf-owner-portrait" aria-hidden="true"></span><span id="vg-person-name">Shane</span></button><button id="vg-fullscreen" aria-label="Toggle fullscreen" title="Fullscreen">⛶</button><button id="vg-settings" aria-label="Village settings" title="Village settings" aria-expanded="false" aria-controls="vg-panel" data-pad-label="Village settings">${villageSettingsIcon()}</button></div></header><section id="vg-objective" class="vg-objective" aria-label="Followed quest" hidden><button id="vg-quest-toggle" class="vg-quest-toggle" aria-expanded="false" aria-controls="vg-quest-details" aria-keyshortcuts="T" title="Expand quest details · D-pad Up / T"><span id="vg-quest-portrait" class="vg-quest-portrait" aria-hidden="true"></span><span class="vg-quest-copy"><span class="vg-quest-heading"><strong id="vg-quest-title"></strong><small id="vg-quest-counts"></small></span><span id="vg-task"></span></span>${trackerToggleHintMarkup()}</button><div id="vg-quest-details" class="vg-quest-details" hidden></div><small id="vg-wayfinding" hidden></small></section><button id="vg-farm-rate" class="vg-farm-rate" aria-label="Farm production while exploring · open workshop"><span>Farm at work</span><b id="vg-rate">2.5%</b></button><div id="vg-gather" class="vg-gather" role="status" aria-live="polite" hidden><span id="vg-gather-art" aria-hidden="true"></span><div><b id="vg-gather-label"></b><span class="vg-gather-track"><i id="vg-gather-fill"></i></span></div></div><div id="vg-tour" class="vg-tour" hidden><b></b><span></span><button id="vg-tour-skip">Skip tour</button></div><nav class="vg-dock" aria-label="Village actions">${navigationMarkup()}</nav><aside id="vg-panel" hidden role="dialog" aria-modal="false" aria-labelledby="vg-panel-title"><header><button id="vg-panel-back" aria-label="Back to previous page" hidden><span aria-hidden="true">‹</span></button><div class="vg-panel-heading"><small id="vg-panel-tag"></small><div class="vf-panel-title-line"><span class="vf-panel-title-art" aria-hidden="true">${fidelityIcon("moth")}</span><h2 id="vg-panel-title"></h2></div></div><button id="vg-panel-close" aria-label="Close village panel">×</button></header><div id="vg-panel-body"></div></aside><div id="vg-stick-zone" aria-label="Movement thumbstick"><div id="vg-stick" hidden><i></i></div></div><button id="vg-interact" class="vg-interact" hidden>Talk</button><button id="vg-look" class="vg-look" aria-label="Centre the camera">◎</button>`;
+  root.innerHTML=`<header class="vg-heading"><button id="vg-home" aria-label="Return to the farm">${villageUIIcon("farm",24)} <span>Farm</span></button><div id="vg-location" class="vf-location"><span class="vf-place-line">${fidelityIcon("moth")}<b id="vg-place">Hollow Green</b>${fidelityIcon("moth")}</span><small class="vf-clock" aria-label="Active village time" title="Active village time">${fidelityIcon("lantern")}<span id="vg-clock">Night</span></small></div><div id="vg-header-tools" class="vf-header-tools"><span id="vg-coins" aria-label="Coins"></span><button id="vg-person" aria-label="Switch playable character"><span id="vg-person-portrait" class="vf-owner-portrait" aria-hidden="true"></span><span id="vg-person-name">Shane</span></button><button id="vg-fullscreen" aria-label="Toggle fullscreen" title="Fullscreen">⛶</button><button id="vg-settings" aria-label="Village settings" title="Village settings" aria-expanded="false" aria-controls="vg-panel" data-pad-label="Village settings">${villageSettingsIcon()}</button></div></header>${guideCardMarkup("village",FARM_ROW)}<div id="vg-gather" class="vg-gather" role="status" aria-live="polite" hidden><span id="vg-gather-art" aria-hidden="true"></span><div><b id="vg-gather-label"></b><span class="vg-gather-track"><i id="vg-gather-fill"></i></span></div></div><div id="vg-tour" class="vg-tour" hidden><b></b><span></span><button id="vg-tour-skip">Skip tour</button></div><nav class="vg-dock" aria-label="Village actions">${navigationMarkup()}</nav><aside id="vg-panel" hidden role="dialog" aria-modal="false" aria-labelledby="vg-panel-title"><header><button id="vg-panel-back" aria-label="Back to previous page" hidden><span aria-hidden="true">‹</span></button><div class="vg-panel-heading"><small id="vg-panel-tag"></small><div class="vf-panel-title-line"><span class="vf-panel-title-art" aria-hidden="true">${fidelityIcon("moth")}</span><h2 id="vg-panel-title"></h2></div></div><button id="vg-panel-close" aria-label="Close village panel">×</button></header><div id="vg-panel-body"></div></aside><div id="vg-stick-zone" aria-label="Movement thumbstick"><div id="vg-stick" hidden><i></i></div></div><button id="vg-interact" class="vg-interact" hidden>Talk</button><button id="vg-look" class="vg-look" aria-label="Centre the camera">◎</button>`;
   document.body.append(root);
   const farmReminder=createVillageFarmReminder(),reminder=document.createElement("div");reminder.className="vg-farm-reminder";reminder.hidden=true;reminder.setAttribute("role","status");reminder.setAttribute("aria-live","polite");reminder.innerHTML=`${villageUIIcon("farm",28)}<span>A little check on your farm?<small>Your pumpkins are still growing back home.</small></span>`;root.append(reminder);
-  const invitation=document.createElement("button");invitation.id="village-invitation";invitation.hidden=true;invitation.textContent="A letter from Elowen  ›";invitation.onclick=()=>open();document.body.append(invitation);
   const $=id=>root.querySelector("#"+id),view=scene.villageView;
+  const guideCard=createGuideCard(root,"village",{onToggle:()=>toggleQuest(),onWay:()=>guidePressed()});
   const proximity=createVillageProximity(view.scene,(x,z)=>view.expansionGroundAt?.(x,z)??view.groundAt(x,z));
   const wanderers=createVillageWanderers({scene:view.scene,state,createVisitor:kind=>scene.villageVisitor?.(kind),groundAt:(x,z)=>view.groundAt(x,z)});
-  let surveying=false,active=false,who="shane",actor=null,walkingAge=0,clock=0,idle=0,page=null,offered=null,oldPlayer=null,dialogueDone=null,chat=null,greeting=null,dialogueChoices=new Set(),dialogueCameraOwned=false,tourLine=null,waypoint=null,gather=null,gatherSerial=0,questExpanded=false,questHudSignature="",latestPad=null,returnPathArmed=true,wasPaused=!!state().paused,expansionSlot=null,expansionCached=[],expansionCachedAt=-1;
+  let surveying=false,active=false,who="shane",actor=null,walkingAge=0,clock=0,idle=0,page=null,offered=null,oldPlayer=null,dialogueDone=null,chat=null,greeting=null,dialogueChoices=new Set(),dialogueCameraOwned=false,tourLine=null,waypoint=null,gather=null,gatherSerial=0,questExpanded=false,latestPad=null,returnPathArmed=true,wasPaused=!!state().paused,expansionSlot=null,expansionCached=[],expansionCachedAt=-1,suggestedId=null,suggestedAt=-1;
   const tourVoices=createNarrationControls({mount:$("vg-tour"),narration,savePrefs,line:()=>view.director.active?tourLine:null});
   if(narration){$("vg-tour-skip").setAttribute("data-voice-skip","");tourVoices.element.append($("vg-tour-skip"));}
   const pos={x:ARRIVAL.spawn[0],z:ARRIVAL.spawn[1]},heading={x:0,z:-1},keys=new Set();
@@ -97,7 +99,7 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
     if(!besideNeighbour(chat.who)){dialogue.close(false);return{handled:true};}
     const result=M.answerChat(state(),chat.who,chat.id,index);if(!result)return false;changed(result.events);chat=null;return result.reply;
   },onContinue({finished}){if(!finished)return;const done=dialogueDone;dialogueDone=null;dialogue.close();done?.();},onClose(id){if(id)view.folk.mood(id,"idle");releaseInput();view.dialogueCamera?.end();dialogueDone=null;chat=null;greeting=null;dialogueChoices.clear();}});
-  const returnPrompt=returnPromptView({onConfirm(){releaseInput();close();},onCancel(){releaseInput();render();}});
+  const returnPrompt=returnPromptView({onConfirm(){releaseInput();travel(()=>close());},onCancel(){releaseInput();render();}});
   const questReceipts=questReceiptView({onOpenQuests(){if(active&&!dialogue.active&&!returnPrompt.active)showPanel("journal");}});
   const busy=()=>returnPrompt.active||!!page||dialogue.active||!!view.dialogueCamera?.active||view.director.active||state().paused||!!gather;
   const controls=controlsView({root,blocked:()=>busy()||decorate.active,onRelease:()=>keys.clear()});
@@ -117,13 +119,7 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
   function namedExpansionRewards(rows=[]){return rows.map(row=>{const catalog=row.kind==="costume"?M.costumeById:row.kind==="recipe"?M.RECIPE_BY_ID:row.kind==="village-decor"?VILLAGE_DECOR_BY_ID:row.kind==="estate-decor"?M.ESTATE_DECOR_BY_ID:M.decorById;const name=catalog?.[row.id]?.name??M.decorById?.[row.id]?.name??VILLAGE_DECOR_BY_ID[row.id]?.name??M.ESTATE_DECOR_BY_ID?.[row.id]?.name;return name?{...row,name}:row;});}
   function expansionRecords(){if(!M.expansionJournal)return[];if(clock-expansionCachedAt>.2||expansionCachedAt<0){expansionCached=M.expansionJournal(state()).map(chapter=>({...chapter,rewards:namedExpansionRewards(chapter.rewards)}));expansionCachedAt=clock;}return expansionCached;}
   function objectiveRecords(){return villageObjectives(state(),expansionRecords());}
-  function followedObjectiveId(){
-    for(const id of [prefs.villageTrackedQuest,state().village.expansion?.tracked]){
-      if(legacyQuest(id)){if(M.questStatus(state(),id)!=="done")return id;}
-      else if(expansionRecords().some(record=>record.id===id&&record.status!=="done"))return id;
-    }
-    return M.trackedQuest(state())?.id??null;
-  }
+  const followedObjectiveId=()=>followedVillageObjectiveId(state(),{preferredId:prefs.villageTrackedQuest,chapters:expansionRecords()});
   function followedObjective(){return villageObjective(state(),followedObjectiveId(),expansionRecords());}
   function trackedExpansion(){const id=followedObjectiveId();return !legacyQuest(id)?expansionRecords().find(record=>record.id===id)??null:null;}
   // Repair both tracking stores from old builds without replacing another
@@ -133,14 +129,14 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
     if(done(prefs.villageTrackedQuest)){prefs.villageTrackedQuest=null;savePrefs();cleared=true;}
     if(done(e?.tracked)){e.tracked=null;save();cleared=true;}
     if(done(waypoint?.objectiveId??waypoint?.chapter)){waypoint=null;cleared=true;}
-    if(cleared){questExpanded=false;questHudSignature="";}
+    if(cleared){questExpanded=false;suggestedAt=-1;}
   }
   function followObjective(id){
     const objective=villageObjective(state(),id,expansionRecords());if(!objective||!["active","available"].includes(objective.status))return false;
     const e=state().village.expansion,old=prefs.villageTrackedQuest;let changedSave=false;
     if(objective.source==="expansion"){if(e.tracked!==id){M.actVillageExpansion?.(state(),"track",{chapter:id});changedSave=true;}}
     else if(e.tracked){e.tracked=null;changedSave=true;}
-    if(old!==id){prefs.villageTrackedQuest=id;savePrefs();waypoint=null;questHudSignature="";}
+    if(old!==id){prefs.villageTrackedQuest=id;savePrefs();waypoint=null;}
     if(changedSave)save();return true;
   }
   function followExpansion(id){return !!expansionChapter(id)&&followObjective(id);}
@@ -428,26 +424,26 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
   function objectiveDestination(record){
     if(!record||record.status==="locked"||record.status==="done")return null;
     const metadata={objectiveId:record.id,objectiveStep:objectiveStepKey(record)};
-    if(record.chapter){const next=record.chapter.next;return next?{...next,...metadata,chapter:record.id,step:next.id}:null;}
+    if(record.chapter){const next=record.chapter.next;return next?{...next,...metadata,chapter:record.id,step:next.id,place:record.areaName}:null;}
     const step=M.questStep(state(),record.id),residentId=step?.who??record.giver;
     if(!step||["tour","talk","deliver","give","pay"].includes(step.kind)){
       const resident=residentInteraction(residentId),point=resident.destination;
-      return point?{...point,...metadata,name:record.task,area:point.area??record.area}:null;
+      return point?{...point,...metadata,name:record.task,place:point.hallId?`${resident.short} · ${resident.home.name}`:resident.short,area:point.area??record.area}:null;
     }
     if(["gather","root-out"].includes(step.kind)){
       const node=objectiveResource(step.kind==="root-out"?"cursed-spores":step.material,step.district??"green");
-      return node?{...node,...metadata,nodeId:node.id,name:record.task,area:step.district??"green",realm:"surface"}:null;
+      return node?{...node,...metadata,nodeId:node.id,name:record.task,place:step.kind==="root-out"?"The nearest knot":`Nearest ${M.villageItemName("material:"+step.material).replace(/^softwood /,"")}`,area:step.district??"green",realm:"surface"}:null;
     }
     if(step.kind==="find"&&step.item!=="page-3"){
       const object=M.storyObjectsHere(state(),"village").find(item=>item.id===step.item);
-      return object?{...object,...metadata,name:record.task,area:"green",realm:"surface"}:null;
+      return object?{...object,...metadata,name:record.task,place:"A page of the letter",area:"green",realm:"surface"}:null;
     }
     if(step.kind==="place"){
       const plan=Object.values(INSIDES).find(inside=>inside.host===step.near);
       if(!plan)return null;const [nx,nz]=DOOR_NORMAL[plan.door.facing];
-      return{x:(plan.door.x+nx*3.2)*K,z:(plan.door.z+nz*3.2)*K,...metadata,name:record.task,area:"green",realm:"surface"};
+      return{x:(plan.door.x+nx*3.2)*K,z:(plan.door.z+nz*3.2)*K,...metadata,name:record.task,place:plan.name,area:"green",realm:"surface"};
     }
-    if(["carve","cook","harvest","sell","earn","fish"].includes(step.kind)||step.item==="page-3")return{x:ARRIVAL.back[0],z:ARRIVAL.back[1],...metadata,name:"Farm path",area:"green",realm:"surface"};
+    if(["carve","cook","harvest","sell","earn","fish"].includes(step.kind)||step.item==="page-3")return{x:ARRIVAL.back[0],z:ARRIVAL.back[1],...metadata,name:"Farm path",place:"The road home",area:"green",realm:"surface"};
     return null;
   }
   // Changing a step replaces only its own marker. A manually chosen garden or
@@ -456,7 +452,7 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
     const record=followedObjective(),target=objectiveDestination(record);guidedObjectiveStep=objectiveStepKey(record);
     if(!target||!Number.isFinite(target.x)||!Number.isFinite(target.z)){if(waypoint?.objectiveId)waypoint=null;return false;}
     const here=currentArea();if(record.chapter&&target.area!==here&&(target.area.startsWith("cave")||here.startsWith("cave"))){waypoint=null;return false;}
-    waypoint={...target,label:target.name};return true;
+    waypoint={...target,label:target.place??target.name};return true;
   }
   const introSeen=new Set();
   // A chapter opens with its giver's scene, once, before its first step can be done.
@@ -536,24 +532,58 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
   }
   function close(){if(!active)return;returnPrompt.close({restoreFocus:false});questReceipts.clear();farmReminder.reset();reminder.hidden=true;wanderers.clear();proximity.hide();cancelGather();waypoint=null;guidedObjectiveStep=null;narration?.stop();tourLine=null;dialogueDone=null;chat=null;greeting=null;dialogue.close();view.dialogueCamera?.end({immediate:true});decorate.close();closePanel();panelTrail.reset();active=false;surveying=false;questExpanded=false;root.hidden=true;$("vg-tour").hidden=true;document.body.classList.remove("in-village");releaseInput();controls.reset();offered=null;latestPad=null;dialogueCameraOwned=false;if(view.inside)view.goOutside();if(view.activeExpansionArea)view.leaveExpansionArea?.();if(actor){view.scene.remove(actor);actor.userData.dispose?.();actor=null;}save();scene.leavePlace();if(oldPlayer?.enabled)scene.player.setEnabled(true,oldPlayer.who);onLeave();}
   const setText=(id,text)=>{const el=$(id);if(el.textContent!==text)el.textContent=text;};
+  // ---- The guide card (ui/guide-card.js): the story you follow, or else whoever has something to ask. ----
+  // Only the menus read every story, so a suggestion is looked for once a second at most.
+  function openObjectives(){return objectiveRecords().filter(r=>["active","available"].includes(r.status)).sort((a,b)=>(a.status==="active"?0:1)-(b.status==="active"?0:1)||(a.optional?1:0)-(b.optional?1:0));}
+  function suggestedObjective(){
+    if(suggestedAt<0||clock<suggestedAt||clock-suggestedAt>1){suggestedAt=clock;suggestedId=openObjectives()[0]?.id??null;}
+    return suggestedId?villageObjective(state(),suggestedId,expansionRecords()):null;
+  }
+  const AWAY_ARROWS=["↑","↗","→","↘","↓","↙","←","↖"];
+  function wayTo(target){
+    const dx=target.x-pos.x,dz=-(target.z-pos.z),right=new THREE.Vector3(1,0,0).applyQuaternion(view.camera.quaternion),forward=view.camera.getWorldDirection(new THREE.Vector3());right.y=forward.y=0;right.normalize();forward.normalize();
+    const a=Math.atan2(dx*right.x+dz*right.z,dx*forward.x+dz*forward.z),distance=Math.hypot(dx,dz),near=target.folkId?residentInteraction(target.folkId).nearby:distance<(target.nodeId?GATHER_REACH:3);
+    return{arrow:near?"●":AWAY_ARROWS[(Math.round(a/(Math.PI/4))+8)%8],distance:near?null:`${Math.round(distance)} m`};
+  }
+  const farmStep=q=>q?.status==="active"&&!q.chapter&&["carve","cook","harvest","sell","earn","fish"].includes(M.questStep(state(),q.id)?.kind)||M.questStep(state(),q?.id)?.item==="page-3"||q?.chapter?.next?.type==="farm"&&q.chapter.next.canAct===false;
+  // Where the card points: the live route while one is set, else the suggestion's own giver.
+  function guideTarget(q,followed){
+    if(view.inside)return null;
+    if(waypoint)return waypoint.realm==="surface"&&view.activeExpansionArea?null:waypoint;
+    const target=followed?null:objectiveDestination(q),here=currentArea();
+    return target&&Number.isFinite(target.x)&&Number.isFinite(target.z)&&!(target.area!==here&&(target.area?.startsWith?.("cave")||here.startsWith("cave")))?{...target,label:target.place??target.name}:null;
+  }
+  function renderGuide(followed){
+    const q=view.director.active?null:followed??suggestedObjective();if(!q)questExpanded=false;
+    root.classList.toggle("quest-expanded",!!q&&questExpanded);if(!q){guideCard.show(null);return;}
+    const rows=q.requirements??[],extra=q.chapter,one=rows.length===1?rows[0]:null,ready=q.status==="active"&&!!rows.length&&rows.every(r=>r.complete);
+    const count=extra?`${extra.completed??0}/${extra.need??1}`:one?one.key==="coins"?`${money(Math.min(one.have,one.need))}/${money(one.need)}`:`${Math.min(one.have,one.need)}/${one.need}`:rows.length?`${rows.filter(r=>r.complete).length}/${rows.length} ready`:"";
+    const target=guideTarget(q,!!followed),home=farmStep(q),place=(target?.objectiveId===q.id&&q.chapter?q.areaName:target?.label)??q.areaName??"Hollow Green",way=target?wayTo(target):{};
+    guideCard.show({id:q.id,kind:"story",ready,face:portrait(q.giver),title:q.title,count,task:q.task.replace(/ \(\d+\/\d+\)$/,""),progress:rows.length?rows.reduce((n,r)=>n+Math.min(1,r.have/Math.max(1,r.need)),0)/rows.length:extra?(extra.completed??0)/(extra.need??1):null,
+      way:guideWay({...way,name:place,press:home?"Go home":"Map"}),open:questExpanded,more:questExpanded?guideDetails(q,rows):undefined,bind:bindGuide});
+  }
+  function guideDetails(q,rows){
+    const others=openObjectives().filter(r=>r.id!==q.id).slice(0,3).map(r=>({id:r.id,title:r.title,task:r.task,who:r.giver,kind:"story"}));
+    return `${guideNeedsMarkup(rows,q.hint??"")}${guideListMarkup(others,step=>portrait(step.who))}<button id="vg-quest-journal" class="guide-all">Open quests <span aria-hidden="true">›</span></button>`;
+  }
+  function bindGuide(box){
+    const quests=box.querySelector("#vg-quest-journal");if(quests)quests.onclick=()=>showPanel("journal");
+    box.querySelectorAll("[data-guide-step]").forEach(b=>b.onclick=()=>{if(followObjective(b.dataset.guideStep)){guideTracked();render();}});
+  }
+  // The card's way line: home for a farm step, else the map with the spot on it.
+  function guidePressed(){if(busy()||decorate.active)return;const q=followedObjective()??suggestedObjective();if(farmStep(q))requestReturn("header");else showPanel("map");}
   function render(){
     hudRefresh.rendered(now());
-    invitation.hidden=active||!!scene.place||!M.villageDue(state());if(!active)return;const surface=villageResidentLocation(pos),local=["green","square"].includes(surface?.area)?villagePlaceAt(pos.x,pos.z):null;setText("vg-coins",money(state().coins));setText("vg-place",INSIDES[view.inside]?.name??Expansion.EXPANSION_AREA_BY_ID[view.activeExpansionArea]?.name??local?.name??surface?.name??"Hollow Green");setText("vg-person-name",who==="shane"?"Shane":"Natalie");
+    if(!active)return;const surface=villageResidentLocation(pos),local=["green","square"].includes(surface?.area)?villagePlaceAt(pos.x,pos.z):null;setText("vg-coins",money(state().coins));setText("vg-place",INSIDES[view.inside]?.name??Expansion.EXPANSION_AREA_BY_ID[view.activeExpansionArea]?.name??local?.name??surface?.name??"Hollow Green");setText("vg-person-name",who==="shane"?"Shane":"Natalie");
     const ownerImage=scene.portrait?.(state().wardrobe?.equipped?.[who]??who)??portrait(who)??"";if(ownerImage!==ownerPortraitUrl){ownerPortraitUrl=ownerImage;$("vg-person-portrait").innerHTML=ownerImage?`<img src="${escape(ownerImage)}" alt="">`:"";$("vg-person-portrait").hidden=!ownerImage;}
     const phase=villageAtmosphereAt(null,state().village.clock,clockGrade).phase;setText("vg-clock",phase[0].toUpperCase()+phase.slice(1));
-    const rate=typeof M.villageFarmRate==="function"?M.villageFarmRate(state()):.025;setText("vg-rate",`${+(rate*100).toFixed(1)}%`);$("vg-farm-rate").setAttribute("aria-label",`Farm production while exploring: ${+(rate*100).toFixed(1)}%. Open workshop to improve it.`);$("vg-farm-rate").title=`Farm growth and trade run at ${+(rate*100).toFixed(1)}% while you explore. Improve this at Rowan’s workshop.`;$("vg-farm-rate").hidden=!!view.director.active||decorate.active;
-    const q=followedObjective(),extra=q?.chapter,text=q?`${extra?`${q.areaName??"Mothlight"} · `:""}${q.task}`:"Meet your neighbours",rows=q?.requirements??[];
-    const objective=$("vg-objective");objective.hidden=!!view.director.active||!q;if(!q)questExpanded=false;setText("vg-task",text);setText("vg-quest-title",q?.title??"Hollow Green");$("vg-quest-title").title=q?.title??"Hollow Green";
-    const count=$("vg-quest-counts");count.hidden=!extra&&!rows.length;setText("vg-quest-counts",extra?`${extra.completed??0}/${extra.need??1}`:rows.length===1?`${rows[0].key==="coins"?money(Math.min(rows[0].have,rows[0].need)):Math.min(rows[0].have,rows[0].need)}/${rows[0].key==="coins"?money(rows[0].need):rows[0].need}`:rows.length?`${rows.filter(r=>r.complete).length}/${rows.length} ready`:"");
-    const toggle=$("vg-quest-toggle");toggle.setAttribute("aria-expanded",String(questExpanded));toggle.setAttribute("aria-label",`${questExpanded?"Collapse":"Expand"} followed quest details`);root.classList.toggle("quest-expanded",questExpanded);$("vg-quest-details").hidden=!questExpanded;
-    const hint=q?.hint??"Meet Elowen and Rowan to discover the village’s stories.",questPortrait=q?portrait(q.giver):null,signature=JSON.stringify([q?.id,rows,hint,questPortrait]);
-    if(signature!==questHudSignature){questHudSignature=signature;$("vg-quest-portrait").innerHTML=trackerPortraitMarkup(q,questPortrait);$("vg-quest-details").innerHTML=trackerDetailsMarkup(rows,hint);$("vg-quest-journal").onclick=()=>showPanel("journal");}
+    const rate=typeof M.villageFarmRate==="function"?M.villageFarmRate(state()):.025;setText("vg-rate",`${+(rate*100).toFixed(1)}%`);$("vg-farm-rate").setAttribute("aria-label",`Farm production while exploring: ${+(rate*100).toFixed(1)}%. Open workshop to improve it.`);$("vg-farm-rate").title=`Farm growth and trade run at ${+(rate*100).toFixed(1)}% while you explore. Improve this at Rowan’s workshop.`;
+    const q=followedObjective();
     const routeKey=objectiveStepKey(q);if(waypoint?.objectiveId&&(waypoint.objectiveId!==q?.id||waypoint.objectiveStep!==routeKey)||!waypoint&&q&&(q.chapter||guidedObjectiveStep!==routeKey))guideTracked();
     if(waypoint?.folkId){const resident=residentInteraction(waypoint.folkId);if(resident.destination)Object.assign(waypoint,resident.destination,{label:resident.destination.hallId?`${resident.short} · ${resident.home.name}`:resident.short});else waypoint=null;}
     if(waypoint?.nodeId){if(!M.nodeReady(state(),waypoint.nodeId)){waypoint=null;guidedObjectiveStep=null;}else Object.assign(waypoint,villageNodePosition(state(),waypoint.nodeId));}
     if(waypoint?.placeId){const place=gardenDestination(waypoint.placeId);if(place)Object.assign(waypoint,place);else waypoint=null;}
-    const finder=$("vg-wayfinding");finder.hidden=!waypoint||!!view.inside||waypoint.realm==="surface"&&!!view.activeExpansionArea;
-    if(waypoint&&!finder.hidden){const dx=waypoint.x-pos.x,dz=-(waypoint.z-pos.z),right=new THREE.Vector3(1,0,0).applyQuaternion(view.camera.quaternion),forward=view.camera.getWorldDirection(new THREE.Vector3());right.y=forward.y=0;right.normalize();forward.normalize();const a=Math.atan2(dx*right.x+dz*right.z,dx*forward.x+dz*forward.z),arrows=["↑","↗","→","↘","↓","↙","←","↖"],arrow=arrows[(Math.round(a/(Math.PI/4))+8)%8],distance=Math.hypot(dx,dz);setText("vg-wayfinding",`${(waypoint.folkId?residentInteraction(waypoint.folkId).nearby:distance<(waypoint.nodeId?GATHER_REACH:3))?"●":arrow} ${waypoint.label} · ${Math.round(distance)} m`);}
+    renderGuide(q);
     root.querySelectorAll('.vg-dock [data-vg-page]').forEach(b=>b.setAttribute("aria-current",villagePanelSection(page?.kind)===b.dataset.vgPage?"page":"false"));
   }
   // Whatever else the frame held (a panel, a tool at work, a talk), a modelled owner goes on breathing.
@@ -604,7 +634,7 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
   function interact(){if(offered)pick(offered);}
   function centre(){surveying=false;if(actor){if(view.play.recenter)view.play.recenter(actor.position,heading);else view.play.reset(actor.position);}}
   function back(){if(returnPrompt.active){returnPrompt.cancel();return;}if(gather){cancelGather();return;}if(decorate.active){decorate.back();return;}if(view.director.active){view.director.skip();return;}if(dialogue.active){dialogue.close();return;}if(page){panelBack();return;}if(view.activeExpansionArea){leaveExpansion();return;}if(view.inside){leaveHall();return;}requestReturn("back");}
-  $("vg-settings").onclick=()=>dockPage("settings");$("vg-farm-rate").onclick=()=>showPanel("upgrades");$("vg-fullscreen").onclick=onFullscreen;$("vg-decorate").onclick=()=>openDecorate();$("vg-home").onclick=()=>requestReturn("header");$("vg-panel-close").onclick=()=>closePanel(true);$("vg-panel-back").onclick=panelBack;$("vg-quest-toggle").onclick=toggleQuest;$("vg-person").onclick=()=>{if(busy()||decorate.active)return;who=who==="shane"?"natalie":"shane";makeActor();render();};$("vg-tour-skip").onclick=()=>view.director.skip();$("vg-look").onclick=()=>!busy()&&!decorate.active&&centre();$("vg-interact").onclick=interact;
+  $("vg-settings").onclick=()=>dockPage("settings");$("vg-farm-rate").onclick=()=>showPanel("upgrades");$("vg-fullscreen").onclick=onFullscreen;$("vg-decorate").onclick=()=>openDecorate();$("vg-home").onclick=()=>requestReturn("header");$("vg-panel-close").onclick=()=>closePanel(true);$("vg-panel-back").onclick=panelBack;$("vg-person").onclick=()=>{if(busy()||decorate.active)return;who=who==="shane"?"natalie":"shane";makeActor();render();};$("vg-tour-skip").onclick=()=>view.director.skip();$("vg-look").onclick=()=>!busy()&&!decorate.active&&centre();$("vg-interact").onclick=interact;
   root.querySelectorAll('.vg-dock [data-vg-page]').forEach(b=>b.onclick=()=>dockPage(b.dataset.vgPage));
   function releaseInput(){keys.clear();controls.release();}
   const keydown=e=>{if(!active||decorate.active)return;if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)back();return;}if(["INPUT","TEXTAREA","SELECT"].includes(e.target?.tagName))return;const key=e.key.toLowerCase();if(busy())return;if(key==="c"){e.preventDefault();centre();return;}if(key==="t"&&!e.repeat){e.preventDefault();toggleQuest();return;}if([" ","enter"].includes(key)&&e.target?.closest?.("button,summary"))return;if(key!=="e")keys.add(key);if([" ","enter","f","x","e"].includes(key)&&!e.repeat){e.preventDefault();interact();}else if(key.startsWith("arrow"))e.preventDefault();};const keyup=e=>keys.delete(e.key.toLowerCase());addEventListener("keydown",keydown,{capture:true});addEventListener("keyup",keyup);addEventListener("blur",releaseInput);
@@ -612,5 +642,5 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
   return {open,close,requestReturn,enterExpansion,leaveExpansion,tick,render,onEvent,pick,meet,showPanel,openDecorate,decorate,enterHall,leaveHall,back,
     // For checking the village by eye (tools and the console): stand the owner somewhere and look along a bearing.
     place(x,z,look){if(!active)return false;pos.x=x;pos.z=z;if(look){heading.x=look.x;heading.z=look.z;}placeActor();if(actor)view.play.reset(actor.position,look?{heading:{...heading}}:{});render();return true;},
-    dispose(){unsubscribeLooks?.();close();returnPrompt.destroy();questReceipts.destroy();proximity.dispose();controls.dispose();decorate.dispose();dialogue.dispose?.();tourVoices.dispose();removeEventListener("keydown",keydown,{capture:true});removeEventListener("keyup",keyup);removeEventListener("blur",releaseInput);root.remove();invitation.remove();},get active(){return active;},get blocked(){return busy();},get decorating(){return decorate.active;},get gesture(){return decorate.gesture;},get status(){return{area:currentArea(),expansionTracked:trackedExpansion(),returnPrompt:returnPrompt.active,returnPathArmed,panelDepth:panelTrail.depth,panelParent:panelTrail.parent?.kind??null,proximity:proximity.status,wanderers:wanderers.status,active,inside:view.inside,who,position:{...pos},targetScan:{...resourceTargetStats,surface:!view.inside&&!view.activeExpansionArea},panel:page?.kind??null,panelId:page?.id??null,journalTab:page?.kind==="journal"?journalTab:null,touring:view.director.active,surveying,decorating:decorate.active,input:root.dataset.input,questExpanded,trackedQuest:followedObjectiveId(),waypoint:waypoint?{...waypoint}:null,gathering:gather?{id:gather.id,material:gather.material,progress:gather.elapsed/gather.duration,tool:gatherTool(gather.material)}:null};}};
+    dispose(){unsubscribeLooks?.();close();returnPrompt.destroy();questReceipts.destroy();proximity.dispose();controls.dispose();decorate.dispose();dialogue.dispose?.();tourVoices.dispose();removeEventListener("keydown",keydown,{capture:true});removeEventListener("keyup",keyup);removeEventListener("blur",releaseInput);root.remove();},get active(){return active;},get blocked(){return busy();},get decorating(){return decorate.active;},get gesture(){return decorate.gesture;},get status(){return{area:currentArea(),expansionTracked:trackedExpansion(),returnPrompt:returnPrompt.active,returnPathArmed,panelDepth:panelTrail.depth,panelParent:panelTrail.parent?.kind??null,proximity:proximity.status,wanderers:wanderers.status,active,inside:view.inside,who,position:{...pos},targetScan:{...resourceTargetStats,surface:!view.inside&&!view.activeExpansionArea},panel:page?.kind??null,panelId:page?.id??null,journalTab:page?.kind==="journal"?journalTab:null,touring:view.director.active,surveying,decorating:decorate.active,input:root.dataset.input,questExpanded,trackedQuest:followedObjectiveId(),waypoint:waypoint?{...waypoint}:null,gathering:gather?{id:gather.id,material:gather.material,progress:gather.elapsed/gather.duration,tool:gatherTool(gather.material)}:null};}};
 }

@@ -62,8 +62,8 @@ body.village-conversation-open #village-game.vg-input-pad .vg-dock{visibility:hi
    unscaled. Conversation is a separate sibling and already owns one zoom. */
 .tv-mode #village-game{zoom:1;--vg-ui-zoom:max(1,var(--tv-zoom,1))}
 .tv-mode #village-game.vg-input-pad{--vg-ui-zoom:var(--tv-zoom,1)}
-.tv-mode #village-game>:is(.vg-heading,.vg-objective,.vg-dock,.vg-tour,#vg-panel,.vg-pad-legend){zoom:var(--vg-ui-zoom,1)}
-.tv-mode #village-game .vg-objective{max-width:min(430px,calc(100vw / var(--vg-ui-zoom,1) - 28px))}
+.tv-mode #village-game>:is(.vg-heading,.guide-card,.vg-dock,.vg-tour,#vg-panel,.vg-pad-legend){zoom:var(--vg-ui-zoom,1)}
+
 .tv-mode #vg-panel{width:min(520px,calc(100vw / var(--vg-ui-zoom,1) - 28px));max-height:calc(100dvh / var(--vg-ui-zoom,1) - 108px);top:70px;bottom:64px}
 .tv-mode #village-game .vg-tour{max-width:min(540px,calc(100vw / var(--vg-ui-zoom,1) - 28px))}
 .tv-mode #village-game .vg-pad-legend{max-width:calc(100vw / var(--vg-ui-zoom,1) - 24px)}
@@ -71,7 +71,7 @@ body.village-conversation-open #village-game.vg-input-pad .vg-dock{visibility:hi
 .tv-mode #village-game .vg-action-button :is(strong,small){font-size:18px}
 .tv-mode.in-village:has(#village-game:not(.vg-input-pad)) #village-dialogue{zoom:max(1,var(--tv-zoom,1));max-height:calc(100dvh / max(1,var(--tv-zoom,1)) - 170px)}
 .tv-mode #village-game :is(.vg-heading,.vg-pad-legend){--ink-soft:#eadbed}
-@media(min-width:1600px) and (min-height:900px){.tv-mode #vg-panel{right:3%;top:84px;bottom:72px}.tv-mode #village-game .vg-objective{top:82px}.tv-mode #village-game .vg-pad-legend{font-size:14px}}
+@media(min-width:1600px) and (min-height:900px){.tv-mode #vg-panel{right:3%;top:84px;bottom:72px}.tv-mode #village-game .vg-pad-legend{font-size:14px}}
 
 /* The Fold's cover screen and open screen use the same layout rules as any
    viewport with those dimensions; unfolding needs no device detection. */

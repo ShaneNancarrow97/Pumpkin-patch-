@@ -41,7 +41,11 @@ import { customerCareSheet } from "./ui/customer-care-sheet.js";
 import { createGuestCard } from "./ui/guest-card.js";
 import { createChatCard } from "./ui/chat-card.js";
 import { createUpgradeMenu } from "./ui/upgrade-menu.js";
-import { createNpcRewards } from "./ui/npc-rewards.js";
+import { createFarmGuide } from "./ui/farm-guide.js";
+import { guideSpot } from "./guide-steps.js";
+import { createLetterPage } from "./ui/letter-page.js";
+import { createTravelVeil } from "./ui/travel-veil.js";
+import { createAwayNote, awayFrom, awayNews } from "./ui/away-note.js";
 import { festivalMeadowSheet } from "./ui/festival-meadow-sheet.js";
 import { estateSheet } from "./ui/estate-sheet.js";
 import { createEstateControls } from "./ui/estate-controls.js";
@@ -66,6 +70,7 @@ import { leaveHouse } from "./play-ways.js";
 import { createPlaceVeil } from "./ui/place-veil.js";
 import { createCarvingUI } from "./ui/carving-ui.js";
 import { createVillageGame } from "./village-game.js";
+import { villageSpritePortrait } from "./village-sprite-actors.js";
 import { createDeferredFarmNews } from "./ui/deferred-farm-news.js";
 
 const SAVE_KEY = "pumpkin-patch-voxel-reference-v1";
@@ -146,7 +151,7 @@ const scene = createScene($("world"), state, {
     if (!scene.place && scene.player.enabled && !villageGame?.active) {
       const atGate = atVillageGateway(scene.player.state().position, state);
       if (!atGate) villageGateArmed = true;
-      if (atGate && villageGateArmed && !state.paused && !openTab && !intro.active && !celebration.active && M.patchLevel(state).level >= M.VILLAGE_LEVEL) openVillage();
+      if (atGate && villageGateArmed && !state.paused && !openTab && !intro.active && !celebration.active && M.patchLevel(state).level >= M.VILLAGE_LEVEL && !letterPage.isOpen) { villageGateArmed = false; goToVillage(); }
     }
     if (villageGame?.active) { villageGame.tick(dt); return; }
     if (!state.paused && !scene.place && scene.player.enabled) {
@@ -208,8 +213,8 @@ const scene = createScene($("world"), state, {
   onChat(spot) { guestCard.clear(); chatCard.open(spot); },
   onPick(what) {
     if (what.type === 'village') {
-      if (playControls?.active && scene.player.enabled) scene.player.walkTo({...villageGateway(state).approach,near:.35,then:()=>openVillage()});
-      else openVillage();
+      if (playControls?.active && scene.player.enabled) scene.player.walkTo({...villageGateway(state).approach,near:.35,then:goToVillage});
+      else goToVillage();
       return;
     }
     if (what.type === "village-page") { if(!state.paused)collectVillagePage(what.id); return; }
@@ -627,7 +632,7 @@ function renderPlace() {
   const p = scene.place, inside = !!p;
   document.body.classList.toggle("inside-place", inside);
   document.body.classList.toggle("house-estate", p?.kind === "estate");
-  $("place-bar").hidden = !inside; $("actions").hidden = inside; $("goal").hidden = inside;
+  $("place-bar").hidden = !inside; $("actions").hidden = inside;
   if (inside) $("place-title").textContent = p.kind === "village" ? "Mothlight Village" : p.kind === "carving" ? "The carving bench" : p.kind === "hayride" ? "The Hollow Hayride" : p.kind === "estate" ? "Home & Garden" : p.kind === "maze" ? "The Hollow House · Walkthrough" : p.kind === "foyer" ? "The Hollow House · Foyer" : p.kind === "shop" ? "The Honest Pumpkin" : "The " + M.houseRooms.find((r) => r.id === p.id).name;
   $("place-back").setAttribute("aria-label", p?.kind === "room" && interiorFromEstate ? "Back to the garden" : "Back to the patch");
   $("place-back").querySelector(".place-back-text").textContent = p?.kind === "room" && interiorFromEstate ? "Back to garden" : "Back to farm";
@@ -655,7 +660,7 @@ let sheetDrawnAt = 0;
 function render() {
   villageGame?.render();
   if (villageGame?.active) return;
-  const controlsBlocked=!!openTab || celebration.active || intro.active || upgradeMenu?.open || mazeUI.active || hayrideUI.active || state.paused || !!homeJourney?.active || !!carvingUI?.isOpen || !!fishingUI?.isOpen;
+  const controlsBlocked=!!openTab || letterPage.isOpen || travelVeil.busy || celebration.active || intro.active || upgradeMenu?.open || mazeUI.active || hayrideUI.active || state.paused || !!homeJourney?.active || !!carvingUI?.isOpen || !!fishingUI?.isOpen;
   // Fishing ends if the garden is left (the dock, a doorway).
   if (fishingUI?.isOpen && scene.place?.kind !== "estate") fishingUI.close();
   fishingUI?.update();
@@ -685,7 +690,11 @@ function render() {
   foyerTools.tick(!!openTab || celebration.active);
   hollowContext.tick(mazeUI.active || hayrideUI.active || !!openTab || celebration.active);
   hayrideContext.tick(mazeUI.active || hayrideUI.active || !!scene.place || !!openTab || celebration.active);
-  npcRewards.tick(!!playControls?.active || mazeUI.active || hayrideUI.active || !!scene.place || !!openTab || !!home.tools.selected || celebration.active || state.paused || document.hidden);
+  farmGuide.tick(controlsBlocked || !!scene.place || !!home.tools.selected || !!playControls?.radial);
+  scene.setGuideSpot(farmGuide.spot); awayNote.tick(controlsBlocked || !!scene.place);
+  markVillageTab();
+  // A first lesson lights the button it's about.
+  for (const [id, press] of [["plant-all", "plant"], ["boost", "boost"], ["harvest-all", "pick"]]) { const on = farmGuide.button === press && !$(id).disabled; if ($(id).hasAttribute("data-guide") !== on) $(id).toggleAttribute("data-guide", on); }
   $("level-bar").style.width = (lvl.progress * 100).toFixed(1) + "%";
   $("hud-level").title = `Level ${lvl.level}: ${lvl.name}. ${lvl.tagline}.`;
   text("level-name", lvl.name);
@@ -702,10 +711,7 @@ function render() {
   const batch = Math.min(harvestable, M.helperStatus(state, farmOwner()).capacity);
   $("harvest-all").classList.toggle("idle", !harvestable); $("harvest-all").disabled = !harvestable || state.paused; text("harvest-count", starBlocked ? "Need 10 spaces" : full ? "Barn full" : batch); $("harvest-all").classList.toggle("barn-full", full || starBlocked);
   $("harvest-all").setAttribute("aria-label", starBlocked ? "A fountain pumpkin needs 10 free barn spaces" : full ? "Barn full: sell pumpkins, add storage or buy a market cart" : `${farmOwner() === "shane" ? "Shane" : "Natalie"}: pick ${batch} ready ${batch === 1 ? "plot" : "plots"}`);
-  const ready = M.claimable(state), next = M.FAVOURS.find((f) => !state.claimed.includes(f.id));
-  $("goal").classList.toggle("ready", ready.length > 0);
-  text("goal-text", ready.length ? (ready.length > 1 ? `${ready.length} favours are ready to claim` : ready[0].guest + " has a reward for you") : next ? `${next.title} · ${M.favourProgress(state, next)}/${next.target}` : "Every favour done. The neighbours adore you.");
-  $("journal-badge").hidden = !ready.length;
+  $("journal-badge").hidden = !M.claimable(state).length;
   // The streak chip: the streak and its visitor bonus while it's hot, then the bonus fading once it ends.
   const streak = state.streak, on = streak.count >= 2 && state.time <= streak.until, boost = streakBoostText(), chip = $("streak");
   chip.hidden = (!on && !boost) || !!scene.place;
@@ -731,7 +737,6 @@ function render() {
   // anything the player does redraws it at once (ui.draw).
   if (openTab && performance.now() - sheetDrawnAt > 200) { sheetDrawnAt = performance.now(); draw(); }
 }
-$("goal").onclick = () => { sheets.journal.setTab("favours"); openSheet("journal"); };
 
 // Pumpkin thumbnails rendered from the real voxel models, once.
 const thumbs = (() => {
@@ -837,9 +842,21 @@ const villageSettingsHost = (() => {
 })();
 villageGame = createVillageGame({ state: () => state, scene, save, notice, narration, savePrefs, prefs, settingsHost: villageSettingsHost, onGatherSound: event => audio.gather(event), onFullscreen: () => $("fullscreen").click(),
   closeMenus() { playControls?.releaseInput?.(); closeSheet(); upgradeMenu?.close(); home.tools.select(null); lifeActivity?.cancel(); playControls?.close(); playControls?.cursor.hide(); },
-  onLeave() { playControls?.releaseInput?.(); audio.setVillageActive(false); renderPlace(); render(); for (const row of deferredFarmNews.take()) whisper(row.text, row.kind); }, onRender() { clearTimeout(noticeTimer); $("notice").classList.remove("show"); audio.setVillageActive(true); renderPlace(); },
+  travel(go) { travelVeil.pass("farm", go); },
+  onLeave() { playControls?.releaseInput?.(); audio.setVillageActive(false); renderPlace(); awayNote.show(awayNews(leftFarm, state)); leftFarm = null; render(); for (const row of deferredFarmNews.take()) whisper(row.text, row.kind); }, onRender() { clearTimeout(noticeTimer); $("notice").classList.remove("show"); audio.setVillageActive(true); renderPlace(); },
 });
-function openVillage() { const opened=villageGame.open();if(opened)villageGateArmed=false;return opened; }
+function openVillage() { const from=awayFrom(state),opened=villageGame.open();if(opened){villageGateArmed=false;leftFarm=from;}return opened; }
+// The crossing: Elowen's letter first if it hasn't been read, then dusk comes down and Mothlight is made ready behind it.
+const travelVeil = createTravelVeil();
+let leftFarm = null;
+function goToVillage() {
+  if (villageGame.active || travelVeil.busy || letterPage.isOpen) return false;
+  if (M.villageDue(state) && !state.village.letter && !state.paused) return letterPage.open();
+  if (M.patchLevel(state).level < M.VILLAGE_LEVEL || state.paused) return openVillage();
+  playControls?.releaseInput?.(); return travelVeil.pass("village", openVillage);
+}
+const letterPage = createLetterPage({ sound: () => audio.tone(660), onRead: () => { M.readVillageLetter(state); save(); farmGuide.refresh(); },
+  onFollow: () => { const gate = guideSpot(state, "gate"); if (gate && !scene.place) scene.guideTo(gate); audio.tone(880); }, onLater: () => audio.tone(440) });
 function collectVillagePage(id) { const events=M.findObject(state,id);if(!events)return false;for(const event of events)handle(event);save();notice("A page of Elowen's letter · bring it back to the village");return true; }
 const home = homeSheets(ui), collection = collectionSheets(ui);
 const sheets = { fishing: fishingSheet(ui), ...farmSheets(ui), home: home.home, shelf: home.shelf, ...collection, ...festivalMeadowSheet(ui), ...customerCareSheet(ui), ...estateSheet(ui), ...hollowSheets(ui), ...hayrideSheets(ui), ...cookingSheets(ui), ...contractsSheet(ui), ...carvingStandSheet(ui), ...moreSheet(ui), ...homeLifeSheet(ui), ...settingsSheet(ui) };
@@ -853,8 +870,25 @@ const holdToBuy = null;
 // Menus that work on the world (furnishing, the garden, the foyer) stay at the side; the rest sit in the middle over a dimmed farm.
 const WORLD_MENUS = new Set(["home", "shelf", "estate", "foyer"]);
 const menuMemory = createMenuMemory($("sheet-body"));
-const celebration = createLevelCelebration({ state: () => state, audio, save, openHome: () => enterEstate(), openVillage: () => openVillage(), openRewards: () => { sheets.journal.setTab("levels"); openSheet("journal"); } });
-const npcRewards = createNpcRewards({ state: () => state, portrait: (kind, id) => scene.portrait(M.favourFace(M.FAVOURS.find((f) => f.id === id) ?? { kind })), save, tone: f => audio.tone(f), notice });
+const celebration = createLevelCelebration({ state: () => state, audio, save, openHome: () => enterEstate(), openVillage: () => goToVillage(), openRewards: () => { sheets.journal.setTab("levels"); openSheet("journal"); } });
+// What to do next (ui/farm-guide.js): its card, and what its presses do on the farm.
+const farmGuide = createFarmGuide({ state: () => state, prefs, portrait: (who) => scene.portrait(who) ?? villageSpritePortrait(who), act: guideAct, look: (spot) => scene.guideTo(spot), where: (spot) => scene.guideBearing(spot),
+  openLevels: () => celebration.preview(), openFavours: () => { sheets.journal.setTab("favours"); openSheet("journal"); }, save, tone: (f) => audio.tone(f), notice, below: [$("streak"), $("whispers")] });
+const awayNote = createAwayNote({ host: farmGuide.rail });
+function guideAct(act) {
+  if (state.paused) { notice("Tea break. Resume the farm first."); return false; }
+  if (act.do === "sheet") { if (act.sub) sheets[act.tab]?.setTab?.(act.sub); openSheet(act.tab); }
+  else if (act.do === "cook") openCookingSheet();
+  else if (act.do === "carve") openCarving();
+  else if (act.do === "fish") openSheet("fishing");
+  else if (act.do === "furnish") { enterRoom(state.house.activeRoom); sheets.home.setTab("decorate"); openSheet("home"); }
+  else if (act.do === "home-goal") followHomeGoal();
+  else if (act.do === "village") goToVillage();
+  else if (act.do === "letter") letterPage.open();
+  else if (act.do === "gate") { if (playControls?.active && scene.player.enabled) scene.player.walkTo({ ...villageGateway(state).approach, near: .35, then: goToVillage }); else goToVillage(); }
+  else return false;
+  return true;
+}
 const guestCard = createGuestCard({ state: () => state, portrait: id => scene.portrait(id), onListen: spot => chatCard.open(spot) });
 const chatCard = createChatCard({ state: () => state, portrait: id => scene.portrait(id), onGuest: id => { chatCard.clear(); guestCard.open(id); } });
 const stockPopover = createStockPopover({ state: () => state, onOpen() { closeSheet(); hollowContext.close(); hayrideContext.close(); guestCard.clear(); chatCard.clear(); }, onManagePumpkins() { sheets.shop.setTab("farm"); openSheet("shop"); }, onManageCocoa() { sheets.festival.setTab("cocoa"); openSheet("festival"); }, onContracts() { openSheet("contracts"); } });
@@ -912,6 +946,12 @@ function openSheet(tab) {
   $("sheet-close").focus({ preventScroll: true, focusVisible: keysInUse });
 }
 function closeSheet() { const wasOpen=!!openTab;sheets[openTab]?.closed?.();scene.setMenuOpen(false);menuMemory.leave();holdToBuy?.cancel();document.body.classList.remove("menu-open","menu-centred"); openTab = null; $("sheet").hidden = true; markTab();if(wasOpen&&sheetReturnFocus?.isConnected&&!sheetReturnFocus.closest("#sheet")&&sheetReturnFocus.getClientRects().length)sheetReturnFocus.focus({preventScroll:true});sheetReturnFocus=null; }
+// The dock's way to Mothlight says how things stand: shut, a letter come, or somebody waiting there.
+const VILLAGE_TAB = { locked: `Mothlight Village · opens at level ${M.VILLAGE_LEVEL}`, letter: "Mothlight Village · a letter has come", waiting: "Travel to Mothlight Village · someone is waiting for you", open: "Travel to Mothlight Village" };
+function markVillageTab() {
+  const tab = document.querySelector('.tab[data-tab="village"]'), at = M.patchLevel(state).level < M.VILLAGE_LEVEL && !state.village.invited ? "locked" : M.villageDue(state) && !state.village.letter ? "letter" : farmGuide.waiting ? "waiting" : "open";
+  if (tab.dataset.state !== at) { tab.dataset.state = at; tab.setAttribute("aria-label", VILLAGE_TAB[at]); }
+}
 function markTab() {
   const active = openTab ? TABS[openTab] : ["foyer", "maze", "hayride"].includes(scene.place?.kind) ? "attractions" : ["room", "estate"].includes(scene.place?.kind) ? "home" : scene.place?.kind === "shop" ? "shop" : "patch";
   document.querySelectorAll(".tab").forEach((t) => { const on = t.dataset.tab === active; t.classList.toggle("active", on); t.setAttribute("aria-pressed", String(on)); });
@@ -920,7 +960,7 @@ function markTab() {
 const upgradeMenu = createUpgradeMenu({ button: document.querySelector('.tab[data-tab="shop"]'), choose(section) { if(section === "homelife") openSheet("homelife"); else if (section === "contracts") openSheet("contracts"); else if (section === "carving-stand") openSheet("carvingStand"); else if (section === "cooking") openCookingSheet(); else if(section === "cocoa") openCocoaSheet(); else { sheets.shop.setTab(section); openSheet("shop"); } } });
 document.querySelectorAll(".tab").forEach((t) => (t.onclick = () => {
   const tab = t.dataset.tab;
-  if (tab === "village") { upgradeMenu.close(); openVillage(); return; }
+  if (tab === "village") { upgradeMenu.close(); goToVillage(); return; }
   if (tab === "shop") { upgradeMenu.toggle(); return; }
   upgradeMenu.close();
   if (tab === "patch") { leavePlace(); closeSheet(); scene.fitView(); }
@@ -932,6 +972,7 @@ $("sheet-close").onclick = closeSheet;
 $("menu-scrim").onclick = () => { if (upgradeMenu.open) upgradeMenu.close(); else closeSheet(); };
 
 document.addEventListener("keydown", (e) => {
+  if (letterPage.key(e) || travelVeil.busy) return;
   if (fishingUI?.isOpen && fishingUI.key(e)) return;
   // The carving bench has the keyboard to itself while it is open (ui/carving-ui.js).
   if (intro.active || mazeUI.active || hayrideUI.active || homeJourney?.active || carvingUI?.isOpen) return;
@@ -962,6 +1003,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === " ") { e.preventDefault(); boost(); }
   if (e.key === "p" || e.key === "P") plantOne();
   if (e.key === "h" || e.key === "H") pickSome();
+  if (e.key === "t" || e.key === "T") farmGuide.toggle();
 });
 
 // The controller layer uses the same purchases and farming rules as taps.
@@ -1017,7 +1059,7 @@ function interactAsPlayer(tool='hand',options={}) {
   if(options.phase && !['tap','start'].includes(options.phase))return false;
   if(tool!=='hand'){notice('Choose Interact for doors, cooking and furniture.');return false;}
   if(t.type==='pumpkin'){boost();scene.player.act('harvest',.7);}
-  else if(t.type==='village')openVillage();
+  else if(t.type==='village')goToVillage();
   else if(t.type==='home'){const way=wayOut(w=>w.id==='arch');if(way)passThrough(way);else enterEstate();}
   else if(t.type==='shop'){if(state.shop.unlocked)enterShop();else openShopSheet('shop');}
   else if(t.type==='cooking')openCookingSheet('recipes',t.station??'truck');
@@ -1040,7 +1082,7 @@ function interactAsPlayer(tool='hand',options={}) {
 }
 function followHomeGoal(){
   const g=M.homeGoal?.(state);if(!g){openSheet('homelife');return;}
-  const a=g.action;if(a==='village'){openVillage();}
+  const a=g.action;if(a==='village'){goToVillage();}
   else if(a==='upgrade-house'){enterRoom('parlour');sheets.home.setTab('house');openSheet('home');}
   else if(a==='wardrobe'){enterRoom('parlour');M.recordHomeActivity?.(state,'wardrobe');openSheet('wardrobe');}
   else if(a==='cook'||a==='equipment'){enterKitchen({tab:a==='equipment'?'equipment':'recipes'});}
@@ -1069,7 +1111,7 @@ const padArrange=createPadArrange({scene,house:home.tools,estate:()=>estateTools
 playControls=createPlayControls({feel:playFeel,holdToBuy,farmAction,arrange:padArrange,quick:{
   // Create or the touchpad in play mode: what's useful where the owner stands.
   label:()=>scene.place?.kind==='room'?'Furnish':scene.place?.kind==='estate'?'Garden':!scene.place?'Stock':'',
-  open(){const k=scene.place?.kind;if(k==='room'){sheets.home.setTab('decorate');openSheet('home');}else if(k==='estate')openEstateSheet('garden');else if(!scene.place)$('open-stock').click();}},placement:createPadPlacement({scene,state:()=>state,house:home.tools,estate:()=>estateTools,foyer:()=>foyerTools,feel:playFeel,placed:(id)=>padArrange.focus(id)}),hubAllowed:()=>!carvingUI?.isOpen&&!mazeUI.active&&!hayrideUI.active&&!homeJourney?.active,getActivity:()=>lifeActivity.state(),scene,state:()=>state,tools:home.tools,action:interactAsPlayer,openHome,openManage:()=>{closeSheet();upgradeMenu.toggle();},editNearby(){const t=scene.player.state().target;scene.player.stand();if(t?.instance)home.tools.select(t.instance);else {notice("Walk close to a piece of furniture to move it.");}},openWardrobe(){if(scene.place?.kind==='room')M.recordHomeActivity?.(state,'wardrobe');save();openSheet('wardrobe');},decorate(){scene.player.stand();if(scene.place?.kind!=='room')enterRoom(state.house.activeRoom);sheets.home.setTab('decorate');openSheet('home');},portrait:who=>scene.portrait(state.wardrobe.equipped[who]),notice,back(){if(fishingUI?.isOpen){queueMicrotask(()=>fishingUI.close());return;}if(carvingUI?.isOpen){queueMicrotask(closeCarving);return;}if(lifeActivity.state().active){lifeActivity.cancel();return;}if(intro.active)intro.skip();else if(homeJourney?.active)homeJourney.close();else if(celebration.active)document.querySelector(".level-continue")?.click();else if(hayrideUI.active){if(hayrideUI.stage==="running")hayrideUI.pause(true);else if(hayrideUI.stage==="pause")hayrideUI.pause(false);else exitHayrideRide();}else if(stockPopover.open)stockPopover.close(true);else if(upgradeMenu.open)upgradeMenu.close();else if(openTab)closeSheet();else if(home.tools.selected)home.tools.act("done");else if(scene.player.state().pose)scene.player.stand();else if(scene.place)leavePlace();else scene.player.setEnabled(false);}});
+  open(){const k=scene.place?.kind;if(k==='room'){sheets.home.setTab('decorate');openSheet('home');}else if(k==='estate')openEstateSheet('garden');else if(!scene.place)$('open-stock').click();}},placement:createPadPlacement({scene,state:()=>state,house:home.tools,estate:()=>estateTools,foyer:()=>foyerTools,feel:playFeel,placed:(id)=>padArrange.focus(id)}),hubAllowed:()=>!carvingUI?.isOpen&&!mazeUI.active&&!hayrideUI.active&&!homeJourney?.active,getActivity:()=>lifeActivity.state(),scene,state:()=>state,tools:home.tools,action:interactAsPlayer,openHome,openManage:()=>{closeSheet();upgradeMenu.toggle();},editNearby(){const t=scene.player.state().target;scene.player.stand();if(t?.instance)home.tools.select(t.instance);else {notice("Walk close to a piece of furniture to move it.");}},openWardrobe(){if(scene.place?.kind==='room')M.recordHomeActivity?.(state,'wardrobe');save();openSheet('wardrobe');},decorate(){scene.player.stand();if(scene.place?.kind!=='room')enterRoom(state.house.activeRoom);sheets.home.setTab('decorate');openSheet('home');},portrait:who=>scene.portrait(state.wardrobe.equipped[who]),notice,back(){if(letterPage.isOpen){letterPage.close();return;}if(fishingUI?.isOpen){queueMicrotask(()=>fishingUI.close());return;}if(carvingUI?.isOpen){queueMicrotask(closeCarving);return;}if(lifeActivity.state().active){lifeActivity.cancel();return;}if(intro.active)intro.skip();else if(homeJourney?.active)homeJourney.close();else if(celebration.active)document.querySelector(".level-continue")?.click();else if(hayrideUI.active){if(hayrideUI.stage==="running")hayrideUI.pause(true);else if(hayrideUI.stage==="pause")hayrideUI.pause(false);else exitHayrideRide();}else if(stockPopover.open)stockPopover.close(true);else if(upgradeMenu.open)upgradeMenu.close();else if(openTab)closeSheet();else if(home.tools.selected)home.tools.act("done");else if(scene.player.state().pose)scene.player.stand();else if(scene.place)leavePlace();else scene.player.setEnabled(false);}});
 homeJourney=createHomeJourney({state:()=>state,blocked:()=>!!openTab||celebration.active||intro.active||mazeUI.active||hayrideUI.active||!!home.tools.selected||!!playControls.radial||state.paused,follow:followHomeGoal,open:()=>openSheet('homelife')});
 scene.setRenderQuality(prefs.renderQuality); scene.setTvProfile(!!prefs.tvMode); scene.setFramePacing({ mode: prefs.frameRate, tv: !!prefs.tvMode }); scene.setBloom(prefs.glow); scene.setAmbience({ mist: prefs.mist, lake: prefs.lakeLights }); if (!prefs.shadows) scene.setShadows(false); scene.setVoxelCharacters(prefs.voxelCharacters);
 scene.setVillageGraphics(prefs);

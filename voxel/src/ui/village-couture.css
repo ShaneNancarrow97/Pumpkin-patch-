@@ -61,9 +61,7 @@
 #village-game .vg-heading>#vg-location{border-radius:8px;border-color:#d4ad7290;background:linear-gradient(145deg,#39233dc9,#21162bd9);box-shadow:inset 0 0 0 3px #d6aa660a,0 3px 10px #08030e33;padding-inline:13px}
 #village-game .vg-heading #vg-place{font-size:20px}
 #village-game .vf-place-line>.vf-art{--vf-art-size:20px}
-#village-game .vg-objective{background:linear-gradient(115deg,#302038d9,#21172bd9);border-color:#b9925d66;border-radius:12px;box-shadow:0 5px 15px #08030e26}
-#village-game .vg-quest-toggle{min-height:60px}
-#village-game .vg-farm-rate{background:#24192dd9;border-color:#b9925d50;border-radius:12px}
+
 #village-game .vg-dock{width:550px;max-width:calc(100% - 32px);padding:5px 10px;border-radius:22px;background:linear-gradient(180deg,#39223de8,#1c1426f5);border-color:#cba06291;box-shadow:0 8px 28px #07020c66,inset 0 1px #fce8bd45,inset 0 0 0 4px #cba05f08}
 #village-game .vg-dock .vg-nav-button{border-radius:14px;min-height:66px;gap:3px}
 #village-game .vg-dock .vg-nav-button>.vf-art{--vf-art-size:34px;filter:drop-shadow(0 2px 3px #0b04164d)}

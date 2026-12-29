@@ -62,7 +62,7 @@ try{
  const unrelated=await page.evaluate(()=>{const s=PumpkinVoxel.state();return JSON.stringify({house:s.house,estate:s.estate,wardrobe:s.wardrobe,stock:s.stock,farmWork:s.farmWork});});
  await click('[data-tab="more"]');check(await page.locator('[data-more="village"]').isVisible(),"More contains a visible Mothlight journey");await click('[data-more="village"]');await settle();
  let s=await state();check(s.status.active&&s.place==="village"&&s.village.invited,"More enters the actual village and accepts Elowen's invitation");
- check(s.status.touring,"the first visit starts Elowen's tour");check(await page.locator('.npc-reward').isHidden(),"farm favour cards stay off the village playfield");await shot("desktop-first-tour");await click("#vg-tour-skip");await settle();
+ check(s.status.touring,"the first visit starts Elowen's tour");check(await page.locator('#guide').isHidden(),"the farm's guide card stays off the village playfield");await shot("desktop-first-tour");await click("#vg-tour-skip");await settle();
  s=await state();check(s.village.toured&&s.village.quests.invitation.step===1,"Skip tour completes the tour step through its visible control");
  await click("#vg-home");await click('[data-tab="more"]');await click('[data-more="homelife"]');await click('[data-life="goal"]');await settle();
  s=await state();check(s.status.active&&!s.status.touring&&s.village.quests.invitation.step===1,"the home-goal action returns to the saved village quest");

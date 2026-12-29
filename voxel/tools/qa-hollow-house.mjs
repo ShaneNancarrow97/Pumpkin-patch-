@@ -9,7 +9,7 @@ try{
  await page.addInitScript(()=>localStorage.setItem("pumpkin-patch-voxel-reference-v1-prefs",JSON.stringify({glow:false,shadows:false,music:false})));await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForSelector("body[data-ready]");
  const settle=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
  const tap=async(x,y,z)=>{await settle();const p=await page.evaluate(([x,y,z])=>PumpkinVoxel.scene.screenPoint(x,y,z),[x,y,z]);const b=await page.locator("#world").boundingBox();await page.mouse.click(b.x+p.x,b.y+p.y);};
- check(await page.locator(".dock .tab").count()===5&&await page.locator("#goal").isHidden(),"default farm has five compact navigation choices and no permanent quest banner");
+ check(await page.locator("#guide").isVisible(),"the farm greets a newcomer with one card saying what to do next");
  await page.screenshot({path:path.join(out,"desktop-minimal-farm.png")});
  await page.evaluate(()=>{const s=PumpkinVoxel.state();s.coins=100000;s.earned=2200;s.progression.claimed=[1,2,3,4,5];s.progression.pending=[];s.festival.meadow=true;s.visitorTimer=s.shop.arrivalTimer=1e6;PumpkinVoxel.scene.refreshEstate();PumpkinVoxel.openHollowSheet();});
  check(await page.locator('[data-hollow-action="purchase"]').isDisabled(),"derelict property purchase stays locked at level five");

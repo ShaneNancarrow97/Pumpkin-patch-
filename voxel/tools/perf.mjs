@@ -49,7 +49,7 @@ async function open(viewport) {
     });
   });
   await page.goto(file.includes("://") ? file : pathToFileURL(path.resolve(file)).href); await page.waitForSelector("body[data-ready]");
-  await page.addStyleTag({ content: "#level-celebration,.npc-reward{display:none!important}" });
+  await page.addStyleTag({ content: "#level-celebration,.guide-rail{display:none!important}" });
   await page.evaluate(() => {
     PumpkinVoxel.intro.skip();
     const s = PumpkinVoxel.state(), M = PumpkinVoxel.rules;

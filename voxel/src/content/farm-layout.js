@@ -13,6 +13,8 @@ export const fieldDepth = s => [26, 31, 36][farmExpansionTier(s)] + DROP;
 export const GATE_Z = 30 + DROP, LANE_BEND_Z = 28.5 + DROP;
 // The hedge arch in the back fence: the way home to Shane and Natalie's garden.
 export const HEDGE_ARCH = Object.freeze({ x: 20, z: 3 });
+// The big pumpkin every boost taps, west of the patch.
+export const BIG_PUMPKIN = Object.freeze({ x: 7, z: 15.5 + DROP });
 export const farmPathEnd = s => [30, 34, 39][farmExpansionTier(s)] + DROP;
 // The guests' path from the lane's gate up to Skyla's counter, and from the
 // counter out to the road (world.js lays them; rules/cleanliness.js walks them).

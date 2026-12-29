@@ -1,3 +1,8 @@
+/* The place's name keeps to one line, and a conversation has the screen to itself. */
+#village-game .vg-heading>div{align-self:center;min-height:0;padding:7px 12px;border-radius:12px}
+#village-game .vg-heading>div>small{display:none}
+#village-game .vg-heading #vg-place{font-size:15px;line-height:1.2;letter-spacing:0;white-space:nowrap}
+body.village-conversation-open #village-game :is(.vg-heading,.guide-card,.vg-dock,.vg-pad-legend,.vg-farm-reminder){visibility:hidden}
 /* Travel and completed stories share the village's restrained plum and amber. */
 #village-return-prompt[hidden],#village-quest-receipt[hidden],#village-quest-receipt [hidden]{display:none!important}
 #village-return-prompt,#village-quest-receipt{font-family:var(--font-ui,system-ui,sans-serif);color:var(--village-ink);box-sizing:border-box}

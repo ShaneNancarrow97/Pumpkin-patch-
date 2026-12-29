@@ -29,12 +29,7 @@
 #village-game .vg-dock .vg-nav-button[aria-current=page] b{color:var(--vf-ivory)}
 #village-game .vg-dock .vg-nav-button[aria-current=page]::after{left:23%;right:23%;height:1px;background:var(--vf-gold);bottom:2px}
 #village-game .vg-nav-card>.vf-art{--vf-art-size:38px;flex:none}
-#village-game .vg-objective{top:82px;left:max(20px,env(safe-area-inset-left));width:330px;max-width:calc(100% - 170px);border-radius:7px;border-color:var(--vf-rule);background:linear-gradient(125deg,#2b2033f4,#1b1624f7);box-shadow:0 4px 18px #08040c38}
-#village-game .vg-quest-toggle{padding:8px 10px;gap:8px;min-height:58px}
-#village-game .vg-quest-portrait{width:34px;height:38px;flex-basis:34px}
-#village-game .vg-quest-heading strong{font-size:12px;letter-spacing:.02em;color:var(--vf-gold)}
-#village-game #vg-task{font-size:13px;line-height:1.35;color:var(--vf-ivory)}
-#village-game .vg-farm-rate{top:82px;border-radius:7px;border-color:var(--vf-rule);background:#241c2df7;box-shadow:none}
+
 /* The journal occupies just under one third of a 1280px playfield. */
 #village-game[data-panel=journal] #vg-panel{left:auto;right:max(20px,env(safe-area-inset-right));top:82px;bottom:96px;width:min(400px,calc(100vw - 40px));max-width:none;max-height:none;border:1px solid #d4b37b85;border-radius:8px;background:radial-gradient(ellipse at 4% 0%,#e2b47c1b,transparent 60%),linear-gradient(150deg,#443044,#32243d 54%,#291e34);box-shadow:0 14px 42px #08040d66,inset 0 0 0 4px #23162d33,inset 0 1px #ffeac724;overflow:hidden;isolation:isolate}
 #village-game[data-panel=journal] #vg-panel::before{content:"";position:absolute;inset:5px;border:1px solid #d8b78022;border-radius:4px;pointer-events:none;z-index:5}
@@ -153,8 +148,7 @@
 .tv-mode #village-game .vg-heading :is(small,#vg-clock){font-size:var(--vf-small)}
 .tv-mode #village-game :is(#vg-person-name,#vg-coins){font-size:max(13px,var(--vf-small))}
 .tv-mode #village-game .vg-heading #vg-place{font-size:max(22px,var(--vf-small))}
-.tv-mode #village-game #vg-task{font-size:max(13px,var(--vf-small))}
-.tv-mode #village-game :is(.vg-quest-heading strong,#vg-quest-counts,.vg-farm-rate span,.vg-farm-rate b){font-size:var(--vf-small)}
+
 .tv-mode #village-game .vg-dock{width:min(520px,calc(100vw / var(--vg-ui-zoom,1) - 32px))}
 .tv-mode #village-game .vg-dock .vg-nav-button{min-width:var(--vf-target);min-height:max(66px,var(--vf-target))}
 .tv-mode #village-game .vg-dock .vg-nav-button b{font-size:max(13px,var(--vf-small))}
@@ -187,8 +181,7 @@
  #village-game .vg-heading>#vg-location>small.vf-clock{position:static;transform:none;min-height:18px;padding:0;border:0;background:none;box-shadow:none}
  #village-game .vf-clock>.vf-art{--vf-art-size:18px}
  #village-game #vg-coins{grid-column:2/5;grid-row:2;justify-self:end;min-height:24px;padding:0 5px;font-size:12px;border:0;background:none;box-shadow:none}
- #village-game .vg-objective,#village-game .vg-farm-rate{top:88px}
- #village-game .vg-objective{left:10px;max-width:calc(100% - 144px)}
+
  #village-game .vg-dock{left:10px;right:10px;width:auto;max-width:none;transform:none;bottom:max(10px,env(safe-area-inset-bottom));gap:0;padding:4px}
  #village-game .vg-dock .vg-nav-button{flex:1;min-width:var(--vf-target)!important;width:auto;min-height:max(56px,var(--vf-target));padding:4px 2px!important}
  #village-game[data-panel=journal] #vg-panel{left:max(9px,env(safe-area-inset-left));right:max(9px,env(safe-area-inset-right));top:auto;bottom:calc(80px + env(safe-area-inset-bottom));width:auto;height:min(69dvh,calc(100dvh - 174px));max-height:none;border-radius:10px 10px 6px 6px}

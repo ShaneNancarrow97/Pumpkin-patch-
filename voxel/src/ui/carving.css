@@ -2,7 +2,7 @@
    panel beside it on wide screens or as a sheet at the bottom on phones. */
 .carving{position:fixed;inset:0;z-index:40;pointer-events:none;color:var(--ink);font-family:var(--body)}
 .carving[hidden]{display:none}
-.carving-open #dock,.carving-open #actions,.carving-open #place-bar,.carving-open #play-controls,.carving-open #goal,.carving-open #streak,.carving-open #piece-bar,.carving-open .estate-controls{display:none!important}
+.carving-open #dock,.carving-open #actions,.carving-open #place-bar,.carving-open #play-controls,.carving-open #piece-bar,.carving-open .estate-controls{display:none!important}
 .carving-top{position:absolute;top:calc(env(safe-area-inset-top) + 64px);left:max(12px,env(safe-area-inset-left));display:flex;align-items:center;gap:12px;flex-wrap:wrap;pointer-events:auto;max-width:calc(100% - 24px)}
 .carving-close{width:46px;height:46px;border-radius:14px;border:1px solid var(--edge-soft);background:var(--panel-glass);display:grid;place-items:center;box-shadow:var(--shadow);cursor:pointer}
 .carving-close svg{width:22px;height:22px;fill:none;stroke:var(--gold-bright);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}

@@ -649,8 +649,8 @@ test('Cross gathers a visible ready resource in a later district using the same 
 });
 
 test('a saved expansion follow and a journal walking route show the actual chapter, area and giver',t=>{
- const s=expansionFarm();assert.equal(M.actVillageExpansion(s,'track',{chapter:'copse-threads'}).ok,true);const h=harness(t,s,null,{portrait:id=>`data:image/png;base64,${id}`});h.game.open();const q=M.expansionJournal(s).find(c=>c.id==='copse-threads');assert.equal(h.$('#vg-quest-title').textContent,q.title);assert.match(h.$('#vg-task').textContent,/Moonroot Copse.*Study Mabel/);assert.equal(h.$('#vg-quest-counts').textContent,'0/3');assert.match(h.$('#vg-quest-portrait').innerHTML,/base64,mabel/);assert.equal(h.game.status.trackedQuest,'copse-threads');
- const before={...h.game.status.position};h.game.showPanel('journal');h.click('[data-vgx-guide="green-research"]');assert.equal(s.village.expansion.tracked,'green-research');assert.equal(h.$('#vg-quest-title').textContent,'The Ink Beneath the Roots');assert.match(h.$('#vg-task').textContent,/Hollow Green.*moth-marked page/);assert.match(h.$('#vg-quest-portrait').innerHTML,/base64,elowen/);assert.deepEqual(h.game.status.position,before,'following a route does not teleport');assert.equal(M.expansionActivityInfo(s,'green-research:1').done,false,'following does not complete an activity');
+ const s=expansionFarm();assert.equal(M.actVillageExpansion(s,'track',{chapter:'copse-threads'}).ok,true);const h=harness(t,s,null,{portrait:id=>`data:image/png;base64,${id}`});h.game.open();const q=M.expansionJournal(s).find(c=>c.id==='copse-threads');assert.equal(h.$('#vg-quest-title').textContent,q.title);assert.match(h.$('#vg-task').textContent,/Study Mabel/);assert.match(h.$('#vg-wayfinding').innerHTML,/Moonroot Copse/,'the line beneath says where');assert.equal(h.$('#vg-quest-counts').textContent,'0/3');assert.match(h.$('#vg-quest-portrait').innerHTML,/base64,mabel/);assert.equal(h.game.status.trackedQuest,'copse-threads');
+ const before={...h.game.status.position};h.game.showPanel('journal');h.click('[data-vgx-guide="green-research"]');assert.equal(s.village.expansion.tracked,'green-research');assert.equal(h.$('#vg-quest-title').textContent,'The Ink Beneath the Roots');assert.match(h.$('#vg-task').textContent,/moth-marked page/);assert.match(h.$('#vg-wayfinding').innerHTML,/Hollow Green/);assert.match(h.$('#vg-quest-portrait').innerHTML,/base64,elowen/);assert.deepEqual(h.game.status.position,before,'following a route does not teleport');assert.equal(M.expansionActivityInfo(s,'green-research:1').done,false,'following does not complete an activity');
 });
 test('a completed chapter leaves the tracker and keeps its archived named rewards',t=>{
  const s=expansionFarm();M.actVillageExpansion(s,'track',{chapter:'green-research'});for(const id of ['green-research:1','green-research:2','green-research:3'])assert.equal(M.actVillageExpansion(s,id,id.endsWith(':2')?{solve:true}:{}).ok,true);const prefs={villageTrackedQuest:'green-research'},h=harness(t,s,null,{prefs});h.game.open();assert.equal(s.village.expansion.tracked,null);assert.equal(prefs.villageTrackedQuest,null);assert.notEqual(h.game.status.trackedQuest,'green-research');assert.notEqual(h.$('#vg-quest-title').textContent,'The Ink Beneath the Roots');assert.equal(h.game.status.questExpanded,false);
@@ -666,11 +666,15 @@ test('live chapter completion clears the pin, expanded details and route and que
  const receipt=h.chapterReceipts.at(-1);assert.equal(receipt.id,'green-research');assert.equal(receipt.title,'The Ink Beneath the Roots');assert.equal(h.$('#village-game').children.some(el=>el.className==='vgx-milestone'),false,'chapter receipts share the notification presenter');h.game.tick(9.1);assert.equal(h.chapterReceipts.length,1);assert.equal(JSON.stringify(M.saveData(s)),after,'clearing the marker never grants rewards again');
 });
 
-test('an imported completed pin is removed and an empty tracker cannot expand with the D-pad',t=>{
+test('an imported completed pin is removed, the card suggests who is waiting, and an empty one cannot expand',t=>{
  const s=expansionFarm();s.village.expansion.chapters['green-research']=true;s.village.expansion.receipts['green-research']={claimed:true};s.village.expansion.tracked='green-research';
  for(const q of Object.values(QUEST_BY_ID))s.village.quests[q.id]={done:true,step:q.steps.length,base:null};
  const restored=M.restoreState(JSON.parse(JSON.stringify(M.saveData(s)))),prefs={villageTrackedQuest:'green-research'},h=harness(t,restored,null,{prefs});h.game.open();
- assert.equal(prefs.villageTrackedQuest,null);assert.equal(h.game.status.trackedQuest,null);assert.equal(h.$('#vg-objective').hidden,true);h.press(12);assert.equal(h.game.status.questExpanded,false);
+ assert.equal(prefs.villageTrackedQuest,null);assert.equal(h.game.status.trackedQuest,null);
+ const waiting=M.expansionJournal(restored).filter(c=>c.status==='available'),before=JSON.stringify(M.saveData(restored));assert.ok(waiting.length);
+ assert.equal(h.$('#vg-objective').hidden,false,'the card is never blank while someone is waiting');assert.ok(waiting.some(c=>c.title===h.$('#vg-quest-title').textContent));assert.equal(h.game.status.trackedQuest,null,'a suggestion is not a pin');assert.equal(JSON.stringify(M.saveData(restored)),before);
+ for(const c of M.expansionJournal(restored)){restored.village.expansion.chapters[c.id]=true;restored.village.expansion.receipts[c.id]={claimed:true};}
+ h.game.tick(1.1);h.game.tick(1.1);h.game.render();assert.equal(h.$('#vg-objective').hidden,true);h.press(12);assert.equal(h.game.status.questExpanded,false);
 });
 
 test('following a legacy story replaces the chapter in the journal, HUD, map and live walking route',t=>{

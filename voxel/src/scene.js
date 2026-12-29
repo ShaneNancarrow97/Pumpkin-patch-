@@ -70,6 +70,7 @@ import { createMazeRideView } from "./maze-ride-view.js";
 import { createHayrideView } from "./hayride-view.js";
 import { createFoyerView } from "./foyer-view.js";
 import { createAmbience } from "./ambience.js";
+import { createGuideMoth } from "./farm-guide-moth.js";
 import { mistClearings } from "./content/ambience.js";
 import { playerOrbitStep, createPlayerControl } from "./player-control.js";
 import { playerDirectionTextures } from "./player-sprite-directions.js";
@@ -448,6 +449,9 @@ export function createScene(canvas, state, hooks) {
       else {farmFollow.setDistance(farmFollowDistance());const f=farmFollow.step(pos,dt,motion);view.x=f.target.x;view.z=f.target.z;playerOrbit.yaw=f.yaw;playerOrbit.pitch=f.pitch;playerLook.x=f.yaw;playerLook.z=f.pitch-PITCH;}
       frame();},
   });
+  // The guide moth over the next thing to do (ui/farm-guide.js says what and where).
+  const guideMoth = createGuideMoth(); scene.add(guideMoth.group);
+  const calmly = () => hooks.villageReducedMotion?.() ?? window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   let farmView = null;
   let bloomOn = true, shadowsOn = true;
   let villageGraphics = normaliseVillageGraphics();
@@ -906,9 +910,9 @@ export function createScene(canvas, state, hooks) {
       }
     }
     if (glide) {
-      glide.t = Math.min(1, glide.t + dt / 0.35);
+      glide.t = Math.min(1, glide.t + dt / (glide.to.zoom ? .7 : .35));
       const k = 1 - (1 - glide.t) ** 3;
-      view.x = glide.x + (glide.to.x - glide.x) * k; view.z = glide.z + (glide.to.z - glide.z) * k; frame();
+      view.x = glide.x + (glide.to.x - glide.x) * k; view.z = glide.z + (glide.to.z - glide.z) * k; if (glide.to.zoom) view.zoom = glide.zoom + (glide.to.zoom - glide.zoom) * k; frame();
       if (glide.t === 1) glide = null;
     }
     // A piece dragged to the canvas's left or right edge slides the room along
@@ -1038,6 +1042,7 @@ export function createScene(canvas, state, hooks) {
     if (view.place === "hayride") hayrideView.tick(dt);
     player.update(dt, time);
     if (view.place === "estate") gardenPlay.tick();
+    if (!view.place) { const walking = player.state().enabled; guideMoth.tick({ time, dt, camera: active(), calm: calmly(), owner: walking ? player.state().position : null, pixels: canvas.clientWidth / Math.max(1, camera.right - camera.left) }); }
     const orbit=orbiting();if(orbit){faceCast(playerOrbit.yaw,playerOrbit.pitch,!!view.place,time);hadOrbit=true;}else if(hadOrbit){restoreCast();hadOrbit=false;}
     cleanlinessView.update(state.paused ? 0 : dt, !view.place);
 
@@ -1195,6 +1200,21 @@ export function createScene(canvas, state, hooks) {
     refreshHollow() { hollowFarm.sync(); },
     refreshHayride() { hayrideWorld.sync(); frame(); },
     refreshCooking() { cookingWorld.sync(); places.refreshFood?.(); wilds.sync(); frame(); },
+    // The guide: which spot its moth marks; turning the view to one; and, for someone walking, which way it lies.
+    setGuideSpot(spot) { guideMoth.set(spot); },
+    guideTo(spot) {
+      if (view.place) return false;
+      const p = player.state();
+      if (p.enabled) { farmFollow.recenter({ x: spot.x - p.position.x, z: spot.z - p.position.z }); return true; }
+      const wide = canvas.clientWidth >= 740;
+      glide = { x: view.x, z: view.z, zoom: view.zoom, to: { x: spot.x, z: spot.z - 1, zoom: Math.max(view.zoom, wide ? 1.7 : 1.3) }, t: calmly() ? 1 : 0 }; return true;
+    },
+    guideBearing(spot) {
+      const p = player.state(); if (view.place || !p.enabled) return null;
+      const dx = spot.x - p.position.x, dz = spot.z - p.position.z, ahead = active().getWorldDirection(new THREE.Vector3()); ahead.y = 0; ahead.normalize();
+      const distance = Math.hypot(dx, dz); return { angle: Math.atan2(-dx * ahead.z + dz * ahead.x, dx * ahead.x + dz * ahead.z), distance, near: distance < (spot.near ?? 2) };
+    },
+    get guide() { return { spot: guideMoth.spot, visible: guideMoth.group.visible }; },
     focusCarvingStand() { if (view.place) return; view.x = STAND_SITE.x + .6; view.z = STAND_SITE.z - 2.6; view.zoom = canvas.clientWidth < 740 ? 2.2 : 3.1; frame(); },
     focusCooking() { if (view.place) return; const p = COOKING_SITE.focus; view.x = p.x; view.z = p.z; view.zoom = canvas.clientWidth < 740 ? 2 : p.zoom ?? 3.2; frame(); },
     // For screenshots and QA: put the farm camera anywhere.

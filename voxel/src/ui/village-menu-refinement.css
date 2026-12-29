@@ -31,7 +31,7 @@
 #vg-panel-body .vg-resident-task>button{margin-bottom:0}
 #vg-panel-body details>summary{min-height:44px}
 #vg-panel-body .vg-choice-list button{background:#b68fc115;border-color:#ba95cb30;color:#f4e4d4;text-align:left;font-weight:500}
-#village-game.has-panel .vg-objective{visibility:hidden}
+
 #village-game .vg-nav-button[aria-current=page]{box-shadow:inset 0 1px #f6dc9c12}
 @media(prefers-reduced-motion:no-preference){#vg-panel:not([hidden]){animation:vg-menu-arrive .17s ease-out}@keyframes vg-menu-arrive{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
 @media(max-width:540px){

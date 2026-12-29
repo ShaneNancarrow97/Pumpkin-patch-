@@ -9,7 +9,7 @@
 .button.gold:disabled, .sheet .button.gold:disabled { background: #ffffff0a; border-color: #f0d2a224; color: #bba58a; box-shadow: none; text-shadow: none; opacity: 1; }
 .button.gold small { color: #4a2c14; }
 /* Secondary actions: glass with a hairline. */
-.sheet .button:not(.gold):not(.purchase-button):not(.is-destructive), .npc-reward .button:not(.gold) { background: linear-gradient(180deg, #ffffff0d, #ffffff05); border-color: #f0d2a22b; box-shadow: inset 0 1px #ffe6c00d; }
+.sheet .button:not(.gold):not(.purchase-button):not(.is-destructive) { background: linear-gradient(180deg, #ffffff0d, #ffffff05); border-color: #f0d2a22b; box-shadow: inset 0 1px #ffe6c00d; }
 .sheet .button[aria-pressed="true"]:not(.gold) { background: #f2c27a24; border-color: #f2c27a73; color: #ffdca0; }
 
 /* Sheets: a glass frame with a lit top edge. */
@@ -33,8 +33,7 @@
 .tab.active { color: #ffdca0; background: linear-gradient(180deg, #f2c27a1f, #f2c27a08) no-repeat, linear-gradient(90deg, transparent, #f2c27a, transparent) no-repeat 50% 100% / 46% 2px; }
 
 /* Floating panels share the glass. */
-.hud, .notice, .npc-reward { border-color: #f0d2a22b; box-shadow: 0 8px 26px #0007, inset 0 1px #ffe6c012; }
-.npc-reward .button.gold { min-height: 40px; }
+.hud, .notice { border-color: #f0d2a22b; box-shadow: 0 8px 26px #0007, inset 0 1px #ffe6c012; }
 
 /* On a phone the home tool bar fills the foot of the screen, so Play waits up
    by the top bar instead of covering "Enter home". */

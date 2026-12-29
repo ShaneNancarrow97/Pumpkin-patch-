@@ -1,5 +1,5 @@
 /* Village overlays own their palette; the farm keeps its existing tokens. */
-.village-root,#village-game,#village-dialogue,#village-return-prompt,#village-quest-receipt,#village-invitation{
+.village-root,#village-game,#village-dialogue,#village-return-prompt,#village-quest-receipt{
   --village-night:#21182c;
   --village-surface:#30243bf2;
   --village-surface-raised:#493253f2;

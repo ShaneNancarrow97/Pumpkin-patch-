@@ -39,6 +39,17 @@ export function villageObjective(state, id, chapters) {
   const chapter = (chapters ?? M.expansionJournal(state)).find(record => record.id === id);
   return chapter ? chapterObjective(chapter) : null;
 }
+// The story on the quest card, on the farm and in the village alike: the one
+// the player follows (either store), else the first that's under way.
+export function followedVillageObjectiveId(state, { preferredId, chapters } = {}) {
+  let list = chapters;
+  for (const id of [preferredId, state.village.expansion?.tracked]) {
+    if (!id) continue;
+    if (legacyQuest(id)) { if (M.questStatus(state, id) !== "done") return id; }
+    else if ((list ??= M.expansionJournal(state)).some(record => record.id === id && record.status !== "done")) return id;
+  }
+  return M.trackedQuest(state)?.id ?? null;
+}
 export function selectVillageObjective(records, { preferredId, savedExpansionId, fallbackLegacyId } = {}) {
   const find = id => id && records.find(record => record.id === id && record.status !== "done");
   return find(preferredId) || find(savedExpansionId) || find(fallbackLegacyId) || null;

@@ -172,15 +172,6 @@
 .upgrade-menu .manage-menu-group button:is(:hover, :focus-visible) { border-color: #e2b67559; background: #edc47a17; }
 .upgrade-menu b { font: 600 15px/1.3 var(--body); }
 
-/* The favour card, with Play mode kept out from under it on a phone. */
-.npc-reward { border-color: #c79c6580; background: var(--fc-frame); box-shadow: 0 10px 30px #09040f80, inset 0 1px #fff0cc3d; }
-.npc-reward-copy b { font: 600 15px/1.3 var(--display); }
-@media (max-width: 600px) {
-  .npc-reward { width: calc(100% - 84px); max-width: 320px; }
-  body:has(.npc-reward:not([hidden]):not(.suspended):not(.fading)) .play-chip { width: 48px; min-width: 48px; padding: 0; justify-content: center; gap: 0; }
-  body:has(.npc-reward:not([hidden]):not(.suspended):not(.fading)) .play-chip > span { display: none; }
-}
-
 /* On a television: closer rows, and TV mode's own frame size. */
 .tv-mode #sheet .sheet-head { min-height: 58px; padding-block: 8px; }
 .tv-mode #sheet .sheet-body { padding: 12px 20px 16px; gap: 9px; }

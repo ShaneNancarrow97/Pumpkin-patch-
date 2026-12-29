@@ -7,7 +7,7 @@ import { pumpkinBlock } from "./pumpkins.js";
 import { bed, wander } from "./ground.js";
 import { buildTerrain, LAYER } from "./farm-terrain.js";
 import { Face } from "./face.js";
-import { PLOT_POSITIONS, inFarmPatch, DROP, GATE_Z, patchShape, HEDGE_ARCH, ROUTE_IN, ROUTE_OUT } from "./content/farm-layout.js";
+import { PLOT_POSITIONS, inFarmPatch, DROP, GATE_Z, patchShape, HEDGE_ARCH, BIG_PUMPKIN, ROUTE_IN, ROUTE_OUT } from "./content/farm-layout.js";
 
 // World units: 1 = one ground tile. x runs west to east (0-40), z north to
 // south (0-29, the camera sits to the south), y is up. Everything from the
@@ -28,13 +28,12 @@ export const PITCH = THREE.MathUtils.degToRad(36);
 export const LEAN = PITCH - THREE.MathUtils.degToRad(27.4), STRETCH = 1 / Math.cos(PITCH - LEAN);
 // The first twelve IDs retain their positions; purchased south-field rows follow.
 export const PLOTS = PLOT_POSITIONS;
-export const BIG_PUMPKIN = { x: 7, z: 15.5 + DROP };
 export const COTTAGE = { x: 7, z: 6.4 };
 export const SHOP = { x: 32, z: 5.6, counterZ: 8.6 };
 export const HOMES = { natalie: { x: 13.2, z: 13.6 + DROP }, shane: { x: 27, z: 13.6 + DROP } };
 // Visitors walk in from the south edge, up the path to the fork, along the
 // spur to Skyla's counter, then back to the fork and out to the north-east.
-export { ROUTE_IN, ROUTE_OUT };
+export { ROUTE_IN, ROUTE_OUT, BIG_PUMPKIN };
 const PATH = [[33, 27 + DROP], ...ROUTE_IN.slice(1, 6), [31.7, 11.4], [35, 10.6], [38, 8.6], [41, 7]];
 
 export const COL = {
