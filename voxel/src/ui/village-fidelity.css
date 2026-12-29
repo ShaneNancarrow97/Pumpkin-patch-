@@ -202,7 +202,7 @@
  /* Between the thumbs: clear of the left stick, and of the action beside the right one. */
  #village-game:not(.vg-input-pad) .vg-dock{left:max(140px,calc(env(safe-area-inset-left) + 134px));right:auto;bottom:max(8px,env(safe-area-inset-bottom));transform:none;width:auto;max-width:calc(100% - 502px);gap:0;padding:3px 5px;overflow:visible}
  #village-game .vg-dock .vg-nav-button{min-height:48px;min-width:44px!important;width:54px;padding:3px 0!important}
- #village-game .vg-dock .vg-nav-button b{font-size:11px}
+ #village-game .vg-dock.vg-dock .vg-nav-button b{font:500 11px/1.15 var(--village-body);letter-spacing:-.01em}
  #village-game[data-panel=journal] #vg-panel,.tv-mode #village-game[data-panel=journal] #vg-panel{left:auto;right:max(10px,env(safe-area-inset-right));top:10px;bottom:10px;width:min(400px,52vw);height:auto;max-height:none}
  #village-game[data-panel=journal] #vg-panel>header{min-height:52px;padding-block:5px}
  #village-game[data-panel=journal] #vg-panel-body{padding-top:0}
