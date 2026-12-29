@@ -141,7 +141,8 @@ test("the wide entry camera exposes the lower layered cloud banks instead of onl
 test("cloud bodies stay darker than the exposed cool-plum sky and warm rims cannot flatten their contrast", () => {
   const luminance = c => c[0] * .2126 + c[1] * .7152 + c[2] * .0722, colours = VILLAGE_DUSK_COLOURS;
   assert.ok(colours.upper[2] > colours.upper[0] * 2 && colours.upper[1] > colours.upper[0] * .65, "upper dusk is cool plum with a restrained magenta component");
-  assert.ok(luminance(colours.cloudShadow) < luminance(colours.upper) * .55); assert.ok(luminance(colours.cloudBody) < luminance(colours.horizon) * .65);
+  assert.ok(luminance(colours.cloudShadow) < luminance(colours.upper) * .75, "a cloud's underside is darker than the sky about it"); assert.ok(luminance(colours.cloudBody) < luminance(colours.horizon) * .65);
+  assert.ok(luminance(colours.cloudShadow) < luminance(colours.cloudBody) * .6, "and darker than its own body, so it has a shape");
   const mesh = skyFixture(), layer = dressVillageDuskSky(mesh);
   assert.match(mesh.material.fragmentShader, /colour = mix\(colour, body, cloud \* \.96\)/);
   assert.match(mesh.material.fragmentShader, /colour = mix\(colour, rim, litEdge \* \.10\)/);

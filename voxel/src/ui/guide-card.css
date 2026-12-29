@@ -53,7 +53,7 @@
 :is(.guide-card, #_) .guide-act:not([hidden]) + .guide-way { display: none; }
 
 /* The farm's row in the village stays put while the rest redraws, and shows only with the card open. */
-:is(.guide-card, #_):not(.is-open) .guide-farm { display: none; }
+:is(.guide-card, #_):not(.is-open) :is(.guide-farm, .guide-foot) { display: none; }
 :is(.guide-card, #_) .guide-foot { padding: 0 11px 12px; }
 /* Opened: what it needs, what else is worth doing, and how the level is coming on. */
 :is(.guide-card, #_) .guide-more { display: flex; flex-direction: column; gap: 9px; min-height: 0; max-height: min(430px, calc(100dvh - 330px)); padding: 11px 11px 13px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #ac855b80 transparent; border-top: 1px solid var(--g-line); }

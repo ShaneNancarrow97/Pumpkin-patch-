@@ -26,20 +26,20 @@ function buffers(life) {
   return [...attributes];
 }
 
-// Recorded from the released life layer before scratch reuse. These cover
-// water, smoke, animal flights/climbs, dropped leaves and the carnival at once.
-test("allocation reuse keeps every visible pose and light at the released values", () => {
+// Recorded from the life layer as the new fair was finished: smoke, animal flights and climbs, dropped leaves and
+// the rides at once. A change that is meant to move something records them again.
+test("allocation reuse keeps every visible pose and light at the recorded values", () => {
   const random = Math.random;
   Math.random = seeded(444);
   const life = createVillageLife({ chimneyTops: [{ x: 30, y: 12, z: 8 }] });
   life.setBuilt({ "rowan-workshop": true, "elowen-conservatory": true });
   const camera = new THREE.PerspectiveCamera(), pool = [{ userData: { base: 48 } }, { userData: {} }];
   const expected = new Map([
-    [1, "b4582a7120a82f07a63ef782bdd88a43472e4c790976f1bde1f80963a1d020c2"],
-    [5, "7f9f7c50667711270d991c3ccb9a24e0143f9350c558eb16a4681af780de8fa6"],
-    [10, "9234ad84692b8610f5eac9ddf5db6acc5dcdff0876a30184a8d562ba462bb8da"],
-    [40, "7f518be6a5711d165e75da617a351bcf5f87e5a501082a20a376b8229e3b49c1"],
-    [80, "deec1ef462ee0eda38a9afefb2461a20335b5156416509ff46d1851deb793b44"],
+    [1, "64b63251cb248f37662504f881c9a71b0f2a9dff1117f12bd8458aaf4dca1e29"],
+    [5, "c86be068ac54267e8015f985bb108fb54dd154803e2ab503b99704be58027be0"],
+    [10, "988925c5c636c7c3a5cad64ba6be16b0aa5db05aa44c86933f5639830c621ebc"],
+    [40, "7c454d6ea3a56707b7408258a822f65f6eab471017982ed8ddc25c9cdface9c2"],
+    [80, "018be1f03762ae43d3a2bfad50a03d86a246292c14e275e439153a05af7b8674"],
   ]);
   try {
     for (let i = 1; i <= 80; i++) {
@@ -58,7 +58,7 @@ test("hidden surface performs no matrix writes or buffer invalidations while ind
     life.tick(.2, .2, camera, pool);
     const posed = writes, before = snapshot(life), attrs = buffers(life), versions = attrs.map(a => a.version), initial = life.stats(), light = pool[0].intensity;
     assert.equal(posed, initial.matricesPerTick);
-    assert.equal(initial.bufferUpdates, 16);
+    assert.equal(initial.bufferUpdates, 20);
     for (const parent of [life.group, surface, scene]) {
       parent.visible = false;
       for (let i = 0; i < 40; i++) life.tick(1 + i * .1, .1, camera, pool);
@@ -90,8 +90,8 @@ test("returning outside resumes the same buffers with one frame of animation wor
     assert.equal(after.visible, true);
     assert.equal(after.matrixWrites - before.matrixWrites, before.matricesPerTick);
     assert.equal(after.pointWrites - before.pointWrites, before.pointsPerTick);
-    assert.equal(after.bufferUpdates - before.bufferUpdates, 16);
-    assert.equal(attrs.filter((a, i) => a.version === versions[i] + 1).length, 16);
+    assert.equal(after.bufferUpdates - before.bufferUpdates, 20);
+    assert.equal(attrs.filter((a, i) => a.version === versions[i] + 1).length, 20);
     for (const [o, geometry, material, matrix] of objects) { assert.equal(o.geometry, geometry); assert.equal(o.material, material); assert.equal(o.instanceMatrix, matrix); }
     life.group.traverse(o => { if (o.instanceMatrix) assert.ok(o.instanceMatrix.array.every(Number.isFinite)); });
   } finally { dispose(life); }

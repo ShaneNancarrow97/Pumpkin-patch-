@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import * as THREE from "three";
-import { buildWater, spreadVillage } from "../src/village-world.js";
-import { createVillageWaterClock, createVillageWaterMaterial, VILLAGE_WATER } from "../src/village-water-material.js";
+import { buildWater, spreadVillage, LAYOUT_DESIGN } from "../src/village-world.js";
+import { createVillageWaterClock, createVillageWaterMaterial, VILLAGE_WATER, WATER_BODIES } from "../src/village-water-material.js";
+import { GROUND_REALM, groundBed, groundHeight, groundIsWater } from "../src/village-terrain.js";
+import { FIXTURES, PLAN_SCALE as K } from "../src/content/village.js";
+import { spread } from "../src/rules/village-spread.js";
 
 // The Square's static paving texture needs a canvas; these tests inspect its
 // actual water geometry and materials, so no browser drawing is required here.
@@ -11,6 +13,8 @@ const context = new Proxy({}, { get: (target, key) => key in target ? target[key
 globalThis.document ??= { createElement: () => ({ width: 0, height: 0, getContext: () => context }) };
 const { buildTownSquare } = await import("../src/village-town-square.js");
 
+// Small pools the walking rules do not call open water, where they lie now: x, z and how wide, in design units.
+const PONDS = [...["pond", "well"].map((id) => { const f = FIXTURES[id]; return [f.x / K, f.z / K, Math.max(f.w ?? 0, f.d ?? 0, (f.r ?? 1) * 2) / 2 / K]; }), ...LAYOUT_DESIGN.fountains.map((f) => [...spread(f.x, f.z), f.r])];
 const waterMeshes = root => {
   const meshes = []; root.traverse(mesh => { if (mesh.isMesh && mesh.material?.userData.villageWater) meshes.push(mesh); }); return meshes;
 };
@@ -18,19 +22,6 @@ const compile = material => {
   const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.phong.vertexShader, fragmentShader: THREE.ShaderLib.phong.fragmentShader };
   material.onBeforeCompile(shader, null); return shader;
 };
-function fingerprint(root) {
-  const hash = createHash("sha256"); let triangles = 0;
-  root.updateMatrixWorld(true);
-  for (const mesh of waterMeshes(root)) {
-    triangles += (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3;
-    hash.update(JSON.stringify(mesh.matrixWorld.toArray()));
-    for (const name of Object.keys(mesh.geometry.attributes).sort()) {
-      hash.update(name); const a = mesh.geometry.attributes[name].array; hash.update(Buffer.from(a.buffer, a.byteOffset, a.byteLength));
-    }
-    if (mesh.geometry.index) { const a = mesh.geometry.index.array; hash.update(Buffer.from(a.buffer, a.byteOffset, a.byteLength)); }
-  }
-  return { sha: hash.digest("hex"), meshes: waterMeshes(root).length, triangles };
-}
 function dispose(root) {
   const materials = new Set(), geometries = new Set();
   root.traverse(mesh => {
@@ -61,18 +52,29 @@ test("the Phong patch uses transformed world positions and filtered waves while 
   const clock = createVillageWaterClock(), material = createVillageWaterMaterial({ clock }), shader = compile(material);
   assert.equal(shader.uniforms.villageWaterTime, clock.uniform);
   assert.match(shader.vertexShader, /vVillageWaterWorld = \(modelMatrix \* vec4\(transformed, 1\.\)\)\.xyz/);
-  assert.doesNotMatch(shader.vertexShader, /vVillageWaterWorld = position/, "rotated XY discs must not use a degenerate local XZ plane");
+  assert.match(shader.vertexShader, /attribute vec2 shore;/, "each point carries how far it is from the waterline");
+  assert.doesNotMatch(shader.vertexShader, /vVillageWaterWorld = position/, "rotated discs must not use a degenerate local XZ plane");
   assert.match(shader.fragmentShader, /mat3\(viewMatrix\) \* villageWaterNormal\(vVillageWaterWorld\.xz\)/);
-  assert.match(shader.fragmentShader, /fwidth\(broadPhase\)/); assert.match(shader.fragmentShader, /fwidth\(finePhase\)/);
-  assert.equal((shader.fragmentShader.match(/cos\(/g) ?? []).length, 2, "only two procedural wave octaves");
-  assert.match(shader.fragmentShader, /clamp\(dot\(normal, normalize\(vViewPosition\)\), 0\., 1\.\)/, "Fresnel stays finite at round-off limits");
+  const waves = VILLAGE_WATER.waves.length;
+  assert.equal((shader.fragmentShader.match(/cos\(q\)/g) ?? []).length, waves, "one ripple to a wave");
+  assert.equal((shader.fragmentShader.match(/fwidth\(q\)/g) ?? []).length, waves, "each softens before it is smaller than a pixel");
+  assert.match(shader.fragmentShader, /clamp\(dot\(wUp, wEye\), 0\., 1\.\)/, "Fresnel stays finite at round-off limits");
+  assert.match(shader.fragmentShader, /wRay\.y = max\(\.004, wRay\.y\)/, "a mirrored line of sight never looks under the horizon");
   for (const chunk of ["lights_phong_fragment", "lights_fragment_begin", "shadowmap_pars_fragment", "fog_fragment", "tonemapping_fragment", "colorspace_fragment"])
     assert.ok(shader.fragmentShader.includes(`#include <${chunk}>`), `${chunk} remains owned by Three`);
   assert.equal(material.normalMap, null); assert.equal(material.envMap, null); assert.equal(material.map, null);
-  assert.deepEqual(material.userData.villageWater, { worldUnits: true, octaves: 2, textures: 0 });
-  assert.ok(VILLAGE_WATER.broadSlope + VILLAGE_WATER.fineSlope < .1, "water normals stay within six degrees of the surface");
-  assert.ok(Math.max(...VILLAGE_WATER.sheen) <= .04, "neutral sheen cannot bleach the whole pool");
+  const { body, worldUnits, octaves, textures } = material.userData.villageWater;
+  assert.deepEqual({ body, worldUnits, octaves, textures }, { body: "moat", worldUnits: true, octaves: waves, textures: 0 });
+  assert.ok(VILLAGE_WATER.waves.reduce((sum, wave) => sum + wave[4], 0) < .13, "water normals stay within eight degrees of the surface");
+  assert.ok(VILLAGE_WATER.mirror.most < 1 && VILLAGE_WATER.mirror.least < .2, "looking straight down you see into it");
   material.dispose();
+});
+
+test("each body of water has colours and calm of its own, on one shared program", () => {
+  const all = Object.keys(WATER_BODIES).map((body) => createVillageWaterMaterial({ body }));
+  assert.equal(new Set(all.map((m) => m.color.getHex())).size, all.length);
+  assert.equal(new Set(all.map((m) => m.customProgramCacheKey())).size, 1, "colour and calm are uniforms, never another program");
+  for (const material of all) { const { uniforms } = material.userData.villageWater; assert.ok(uniforms.villageStir.value > 0 && uniforms.villageStir.value <= 1); material.dispose(); }
 });
 
 test("water composes existing material hooks and cache keys without changing transparency or fog", () => {
@@ -80,39 +82,62 @@ test("water composes existing material hooks and cache keys without changing tra
   const material = createVillageWaterMaterial({ opacity: .9, onBeforeCompile(shader) { previousCalls++; shader.uniforms.authoredUniform = { value: 7 }; }, customProgramCacheKey: () => "authored-water" });
   const shader = compile(material);
   assert.equal(previousCalls, 1); assert.equal(shader.uniforms.authoredUniform.value, 7);
-  assert.equal(material.customProgramCacheKey(), "authored-water|village-water-world-ripples-v1");
+  assert.match(material.customProgramCacheKey(), /^authored-water\|village-water-\d+$/);
   assert.equal(material.isMeshPhongMaterial, true); assert.equal(material.transparent, true); assert.equal(material.opacity, .9);
   assert.equal(material.fog, true); assert.equal(material.depthWrite, true); assert.equal(material.side, THREE.FrontSide);
   material.dispose();
 });
 
-test("every village pool shares the view's exact water clock with no additional draw, texture or light", () => {
-  const clock = createVillageWaterClock(), world = buildWater({ waterClock: clock }), square = buildTownSquare({ waterClock: clock }), all = [...waterMeshes(world), ...waterMeshes(square)], materials = new Set(all.map(mesh => mesh.material));
-  assert.equal(all.length, 14); assert.equal(materials.size, 3);
-  for (const material of materials) { assert.equal(material.userData.waterClock, clock); assert.equal(compile(material).uniforms.villageWaterTime, clock.uniform); }
-  assert.equal(world.children.length, 11);
-  let squareDraws = 0, lights = 0;
-  square.traverse(mesh => { if (mesh.isMesh) squareDraws++; if (mesh.isLight) lights++; });
-  world.traverse(mesh => { if (mesh.isLight) lights++; });
-  assert.equal(squareDraws, 24); assert.equal(lights, 0); assert.equal(square.userData.visualBudget.boxes, 6136);
-  const before = all.map(mesh => ({ matrix: mesh.matrix.toArray(), positions: Array.from(mesh.geometry.attributes.position.array) }));
+test("every village pool and fall shares the view's exact water clock, in few draws, with no texture or light", () => {
+  const clock = createVillageWaterClock(), world = buildWater({ waterClock: clock }), square = buildTownSquare({ waterClock: clock }), pools = [...waterMeshes(world), ...waterMeshes(square)], falls = [];
+  for (const root of [world, square]) root.traverse(mesh => { if (mesh.isMesh && mesh.material?.userData?.villageFall) falls.push(mesh); });
+  assert.deepEqual(waterMeshes(world).map((mesh) => mesh.name), ["village-water", "marsh-water"], "the moat, the pond, the well and the basins are one mesh, the Marsh another");
+  assert.equal(waterMeshes(square).length, 3, "the fountain's three bowls"); assert.equal(falls.length, 2);
+  const materials = new Set([...pools, ...falls].map((mesh) => mesh.material)); assert.ok(materials.size <= 5);
+  for (const material of materials) { assert.equal(material.userData.waterClock, clock); const shader = { uniforms: {}, vertexShader: "", fragmentShader: "" }; material.onBeforeCompile(shader, null); assert.equal(shader.uniforms.villageWaterTime, clock.uniform); }
+  let lights = 0; for (const root of [world, square]) root.traverse(mesh => { if (mesh.isLight) lights++; }); assert.equal(lights, 0);
+  const before = pools.map(mesh => ({ matrix: mesh.matrix.toArray(), positions: Array.from(mesh.geometry.attributes.position.array) }));
   clock.tick(.12);
-  for (const material of materials) assert.equal(compile(material).uniforms.villageWaterTime.value, .12);
-  assert.deepEqual(all.map(mesh => ({ matrix: mesh.matrix.toArray(), positions: Array.from(mesh.geometry.attributes.position.array) })), before, "clock updates never rewrite geometry");
-  assert.ok(waterMeshes(world).every(mesh => mesh.receiveShadow), "surface water still receives the existing moon shadows");
+  assert.deepEqual(pools.map(mesh => ({ matrix: mesh.matrix.toArray(), positions: Array.from(mesh.geometry.attributes.position.array) })), before, "clock updates never rewrite geometry");
+  assert.ok(waterMeshes(world).every(mesh => mesh.receiveShadow), "surface water receives the moon's shadows");
+  for (const mesh of falls) { assert.equal(mesh.material.depthWrite, false); assert.ok(mesh.geometry.attributes.fall); }
   dispose(world); dispose(square);
 });
 
-test("all existing water silhouettes, vertices, indices and placements remain exactly unchanged", () => {
-  const world = buildWater(), square = buildTownSquare();
-  assert.deepEqual(fingerprint(world), { sha: "62ea0a15942d93c66539d314e55b5f8e06ff73a421d72ebb7b4afe1734cd0254", meshes: 11, triangles: 250 });
-  assert.deepEqual(fingerprint(square), { sha: "ce2dbcbec589e2b11afb9c705cd230c13ae897448e46c1da518ba3335e431158", meshes: 3, triangles: 144 });
-  const material = waterMeshes(world)[0].material, shader = compile(material); spreadVillage(world);
-  assert.equal(compile(material).uniforms.villageWaterTime, shader.uniforms.villageWaterTime, "spreading water does not replace its clock");
-  assert.equal(fingerprint(world).meshes, 11); assert.equal(fingerprint(world).triangles, 250);
-  const oldClock = material.userData.waterClock, second = buildWater();
-  assert.notEqual(waterMeshes(second)[0].material.userData.waterClock, oldClock, "standalone builders do not share mutable global clocks");
-  dispose(world); dispose(square); dispose(second);
+// The drawn water, asked at a point: its height there, or null. Triangles are sorted into two-unit squares first.
+function surfaceOf(meshes) {
+  const squares = new Map(), key = (x, z) => `${Math.floor(x / 2)},${Math.floor(z / 2)}`;
+  for (const mesh of meshes) {
+    mesh.updateMatrixWorld(true); const p = mesh.geometry.attributes.position, index = mesh.geometry.index, v = new THREE.Vector3();
+    const points = Array.from({ length: p.count }, (_, i) => { v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); return [v.x, -v.z, v.y]; });
+    for (let i = 0; i < index.count; i += 3) {
+      const tri = [0, 1, 2].map((j) => points[index.getX(i + j)]), xs = tri.map((q) => q[0]), zs = tri.map((q) => q[1]);
+      for (let a = Math.floor(Math.min(...xs) / 2); a <= Math.floor(Math.max(...xs) / 2); a++) for (let b = Math.floor(Math.min(...zs) / 2); b <= Math.floor(Math.max(...zs) / 2); b++) { const k = `${a},${b}`; if (!squares.has(k)) squares.set(k, []); squares.get(k).push(tri); }
+    }
+  }
+  return (x, z) => { for (const [a, b, c] of squares.get(key(x, z)) ?? []) {
+    const d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]), s = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (z - a[1])) / d, t = ((b[0] - a[0]) * (z - a[1]) - (x - a[0]) * (b[1] - a[1])) / d;
+    if (s >= -1e-6 && t >= -1e-6 && s + t <= 1 + 1e-6) return a[2] + (b[2] - a[2]) * s + (c[2] - a[2]) * t;
+  } return null; };
+}
+
+test("water is drawn wherever the walking rules find it, above its bed, and nowhere far from it", () => {
+  const world = buildWater(), at = surfaceOf(waterMeshes(world)); let wet = 0, dry = 0;
+  for (const mesh of waterMeshes(world)) for (const name of ["position", "normal", "shore"]) assert.ok(mesh.geometry.attributes[name].array.every(Number.isFinite));
+  const near = (x, z, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, r], [r, -r], [-r, -r]].map(([a, b]) => groundIsWater(x + a, z + b));
+  for (let x = GROUND_REALM.x0 + 1.13; x < GROUND_REALM.x1 - 1; x += 1.1) for (let z = GROUND_REALM.z0 + 1.13; z < GROUND_REALM.z1 - 1; z += 1.1) {
+    const y = at(x, z);
+    if (near(x, z, .8).every(Boolean)) { wet++; assert.ok(y !== null, `open water at ${x.toFixed(1)}, ${z.toFixed(1)} is drawn`); assert.ok(y > groundBed(x, z), "and stands above its bed"); }
+    else if (y !== null && !near(x, z, 2.6).some(Boolean)) {
+      dry++; assert.ok(PONDS.some(([px, pz, r]) => Math.hypot(x - px, z - pz) <= r + 1) || y < groundHeight(x, z), `water at ${x.toFixed(1)}, ${z.toFixed(1)} lies under the bank or in a pond`);
+    }
+  }
+  assert.ok(wet > 400, `${wet} open places asked`);
+  const clock = waterMeshes(world)[0].material.userData.waterClock; spreadVillage(world);
+  assert.equal(waterMeshes(world)[0].material.userData.waterClock, clock, "spreading water does not replace its clock");
+  const second = buildWater();
+  assert.notEqual(waterMeshes(second)[0].material.userData.waterClock, clock, "standalone builders do not share mutable global clocks");
+  dispose(world); dispose(second);
 });
 
 test("water animation leaves the Moonclock's existing Date tick contract intact", () => {

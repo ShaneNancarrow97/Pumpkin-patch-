@@ -62,10 +62,9 @@ body.village-conversation-open #village-game.vg-input-pad .vg-dock{visibility:hi
    unscaled. Conversation is a separate sibling and already owns one zoom. */
 .tv-mode #village-game{zoom:1;--vg-ui-zoom:max(1,var(--tv-zoom,1))}
 .tv-mode #village-game.vg-input-pad{--vg-ui-zoom:var(--tv-zoom,1)}
-.tv-mode #village-game>:is(.vg-heading,.guide-card,.vg-dock,.vg-tour,#vg-panel,.vg-pad-legend){zoom:var(--vg-ui-zoom,1)}
+.tv-mode #village-game>:is(.vg-heading,.guide-card,.vg-dock,#vg-panel,.vg-pad-legend){zoom:var(--vg-ui-zoom,1)}
 
 .tv-mode #vg-panel{width:min(520px,calc(100vw / var(--vg-ui-zoom,1) - 28px));max-height:calc(100dvh / var(--vg-ui-zoom,1) - 108px);top:70px;bottom:64px}
-.tv-mode #village-game .vg-tour{max-width:min(540px,calc(100vw / var(--vg-ui-zoom,1) - 28px))}
 .tv-mode #village-game .vg-pad-legend{max-width:calc(100vw / var(--vg-ui-zoom,1) - 24px)}
 .tv-mode #village-game .vg-pad-legend .vg-action-copy :is(em,small){font-size:max(13px,calc(18px / var(--vg-ui-zoom,1)));line-height:1.4}
 .tv-mode #village-game .vg-action-button :is(strong,small){font-size:18px}
@@ -76,7 +75,7 @@ body.village-conversation-open #village-game.vg-input-pad .vg-dock{visibility:hi
 /* The Fold's cover screen and open screen use the same layout rules as any
    viewport with those dimensions; unfolding needs no device detection. */
 @media(max-width:540px){
-  #village-game .vg-thumb-zone{width:132px;height:132px;bottom:calc(83px + env(safe-area-inset-bottom))}
+  #village-game .vg-thumb-zone{width:132px;height:132px;bottom:calc(96px + env(safe-area-inset-bottom))}
   #village-game .vg-thumb-disc{width:96px;height:96px}
   #village-game :is(.vg-jog,.vg-look){bottom:calc(226px + env(safe-area-inset-bottom))}
   #village-game .vg-jog{left:max(49px,env(safe-area-inset-left))}
@@ -107,7 +106,6 @@ body.village-conversation-open #village-game.vg-input-pad .vg-dock{visibility:hi
   #village-game:not(.vg-input-pad) .vg-dock{left:max(146px,env(safe-area-inset-left));right:max(362px,env(safe-area-inset-right));transform:none;max-width:none;overflow-x:auto;justify-content:flex-start}
   #village-game:not(.vg-input-pad) .vg-dock button{flex:none}
   #village-game .vg-dock button{min-width:44px!important;padding:9px 8px!important;font-size:12px!important}
-  #village-game .vg-tour{bottom:78px;max-height:calc(100dvh - 158px);overflow:auto;max-width:52vw}
   #village-game.has-panel .vg-dock{visibility:hidden}
   #vg-panel{top:max(10px,env(safe-area-inset-top));bottom:max(10px,env(safe-area-inset-bottom));width:min(440px,calc(62vw - 20px));max-width:none}
   .tv-mode #vg-panel{top:12px;bottom:65px;max-height:calc(100dvh / var(--vg-ui-zoom,1) - 80px);width:min(540px,calc(67vw / var(--vg-ui-zoom,1) - 20px))}

@@ -5,7 +5,7 @@
 import { spireRoof } from "./village-roofs.js";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ChunkedVoxels, Voxels, seeded, vary } from "./voxels.js";
+import { ChunkedVoxels, Voxels, seeded, tally, vary } from "./voxels.js";
 import { C, shade, frame, northward, laidOn, lantern, lampPost, parkBench, roundPlanter, canopyTree, festoon, mothPillar, marketStall, onWall, mothBanner, mothRelief, hedge, pumpkin, hayBale } from "./village-models.js";
 import { groundHeight as HN } from "./village-terrain.js";
 import { TOWN } from "./content/village-town-square.js";
@@ -189,7 +189,7 @@ export function buildTownSquare({ waterClock = createVillageWaterClock() } = {})
     for (const hand of hands) hand.rotation.z = -hand.userData.face * (hand.userData.kind === "m" ? m / 60 : h / 12) * Math.PI * 2;
   };
   group.userData.tick();
-  group.userData.visualBudget = { boxes: v.count + kerb.solid.length + 8, addedLights: 0 };
+  group.userData.visualBudget = { ...tally(group), addedLights: 0 };
   group.userData.spread = "native"; group.name = "town square";
   return group;
 }

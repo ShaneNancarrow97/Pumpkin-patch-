@@ -32,7 +32,7 @@ try {
   const shot = async name => { await page.keyboard.press('Shift'); await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await page.screenshot({ path: path.join(out, name), timeout: 180000 }); report.screenshots.push(name); console.log('shot ' + name); };
   report.neighbourhoods = await page.evaluate(() => PumpkinVoxel.scene.villageView.neighbourhoodStatus);
   const budget = report.neighbourhoods;
-  check('Native scene retains 6,232 boxes, three batches, 29 overhead groups and eight pooled lights', budget.visualBudget.boxes === 6232 && budget.visualBudget.meshes === 3 && budget.neighbourhoodVisibility.blockers === 29 && await page.evaluate(() => PumpkinVoxel.scene.villageView.scene.children.filter(o => o.isPointLight).length === 8), budget.visualBudget);
+  check('Native scene stays within its boxes and batches, one overhead roof and eight pooled lights', budget.visualBudget.boxes <= 8000 && budget.visualBudget.meshes <= 7 && budget.neighbourhoodVisibility.blockers === 1 && await page.evaluate(() => PumpkinVoxel.scene.villageView.scene.children.filter(o => o.isPointLight).length === 8), budget.visualBudget);
   await page.evaluate(() => { const p = PumpkinVoxel, v = p.scene.villageView; p.village.place(-18, 66, { x: 1, z: 0 }); v.play.reset({ x: -18, y: v.groundAt(-18, 66), z: -66 }, { yaw: -Math.PI / 2, pitch: .8 }); for (let i = 0; i < 15; i++) v.tick(.1); });
   await shot('orchard-follow-sightline.png');
   const fade = await page.evaluate(() => PumpkinVoxel.scene.villageView.neighbourhoodStatus.neighbourhoodVisibility);

@@ -13,7 +13,7 @@ import { villageTreeVisibility } from "./village-visibility.js";
 import { villageEntrance, entranceAutumnTree } from "./village-entrance-dressing.js";
 import { createVillageWaterClock, createVillageWaterMaterial, createVillageFallMaterial } from "./village-water-material.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { Voxels, GardenVoxels, ChunkedVoxels, seeded, vary } from "./voxels.js";
+import { Voxels, GardenVoxels, ChunkedVoxels, seeded, tally, vary } from "./voxels.js";
 import * as LAYOUT from "./content/village.js";
 import { villageNodePosition, villageNodeCandidates } from "./content/village-node-sites.js";
 import { terrainHeight as H, groundHeight as HN, TERRACES, RAMPS, WATERS, REALM, GROUND_REALM, groundBed, marshEdge, isWater, rampAt, terraceAt, MARSH_ISLANDS } from "./village-terrain.js";
@@ -562,7 +562,7 @@ export function buildGreen() {
   const meshes=[];tree.traverse(mesh=>{if(!mesh.isMesh)return;mesh.material.alphaHash=true;mesh.userData.fullShadow=mesh.castShadow;meshes.push(mesh);});
   visibilityRigs.set(group,{tree,meshes,opacity:1,centre:{x:F.x*PLAN_SCALE,y:H(F.x,F.z)*PLAN_SCALE,z:-F.z*PLAN_SCALE}});
   group.userData.treeVisibility={opacity:1,target:1,upperVisible:true};
-  group.userData.visualBudget = { boxes: vn.count+upperTree.solid.length+upperTree.glow.length, addedLights: 0, textureBytes: 0 };
+  group.userData.visualBudget = { ...tally(group), addedLights: 0, textureBytes: 0 };
   return group;
 }
 
@@ -686,7 +686,7 @@ export function buildHomes(built) {
   jackOLantern(at(v, 66.05, 18.4, "west"), 0, 0, .5, r, 1); jackOLantern(at(v, 66.05, 21.6, "west"), 0, 0, .44, r, 0); pumpkin(R, 66, 17.7, .36, r, "gold");
   scarecrow(at(v, 80.6, 17.5, "west"), 0, 0, r, 0);
   const group = v.build({ glow: GLOW });
-  group.userData.visualBudget = { boxes: v.solid.length + v.glow.length, addedLights: 0 };
+  group.userData.visualBudget = { ...tally(group), addedLights: 0 };
   return group;
 }
 export function buildNodes(ready, state) {

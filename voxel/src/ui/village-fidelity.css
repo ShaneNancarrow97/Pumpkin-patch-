@@ -196,13 +196,19 @@
 }
 @media(max-height:500px) and (orientation:landscape){
  #village-game .vg-heading{top:8px;left:12px;right:12px}
- #village-game .vg-heading>#vg-location{max-width:210px;padding-block:3px}
+ #village-game .vg-heading>#vg-location{max-width:252px;padding-block:3px}
  #village-game .vg-heading .vf-location small{display:inline-flex}
  #village-game .vg-heading #vg-place{font-size:max(16px,var(--vf-small))}
- #village-game .vg-dock,#village-game:not(.vg-input-pad) .vg-dock{left:12px;right:auto;bottom:10px;transform:none;width:auto;max-width:calc(46vw - 20px);overflow-x:auto}
- #village-game .vg-dock .vg-nav-button{min-height:50px;min-width:44px!important;width:44px;padding:3px 1px!important}
+ /* Between the thumbs: clear of the left stick, and of the action beside the right one. */
+ #village-game:not(.vg-input-pad) .vg-dock{left:max(140px,calc(env(safe-area-inset-left) + 134px));right:auto;bottom:max(8px,env(safe-area-inset-bottom));transform:none;width:auto;max-width:calc(100% - 502px);gap:0;padding:3px 5px;overflow:visible}
+ #village-game .vg-dock .vg-nav-button{min-height:48px;min-width:44px!important;width:54px;padding:3px 0!important}
+ #village-game .vg-dock .vg-nav-button b{font-size:11px}
  #village-game[data-panel=journal] #vg-panel,.tv-mode #village-game[data-panel=journal] #vg-panel{left:auto;right:max(10px,env(safe-area-inset-right));top:10px;bottom:10px;width:min(400px,52vw);height:auto;max-height:none}
  #village-game[data-panel=journal] #vg-panel>header{min-height:52px;padding-block:5px}
  #village-game[data-panel=journal] #vg-panel-body{padding-top:0}
+}
+@media(max-width:700px) and (max-height:500px) and (orientation:landscape){
+ #village-game:not(.vg-input-pad) .vg-dock{display:flex;left:max(136px,calc(env(safe-area-inset-left) + 130px));right:max(136px,calc(env(safe-area-inset-right) + 130px));max-width:none}
+ #village-game:not(.vg-input-pad) .vg-dock .vg-nav-button{flex:1;width:auto;min-height:48px}
 }
 @media(prefers-reduced-motion:reduce){#village-game .vf-journal *,#village-game .vg-heading *,#village-game .vg-dock *{animation:none!important;transition:none!important}}

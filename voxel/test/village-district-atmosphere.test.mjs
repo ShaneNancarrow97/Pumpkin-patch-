@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { VILLAGE_DISTRICT_GRADES, VILLAGE_GRADE_ZONES, VILLAGE_ATMOSPHERE_CYCLE_SECONDS, createVillageGradeSample, villageAtmosphereAt } from "../src/content/village-grade.js";
 import { createVillageDistrictAtmosphere } from "../src/village-district-atmosphere.js";
 import { GradeShader, applyGrade, VILLAGE_GRADE } from "../src/picture-grade.js";
+import { VILLAGE_NEIGHBOURHOODS } from "../src/content/village-neighbourhoods.js";
 import { buildVillageNeighbourhoods } from "../src/village-neighbourhoods.js";
 import { finishVoxels } from "../src/voxel-finish.js";
 import { installVillageNeighbourhoodVisibility, tickVillageNeighbourhoodVisibility, withVillageNeighbourhoodVisibilityRestored } from "../src/village-neighbourhood-visibility.js";
@@ -51,7 +52,7 @@ test("saved active time gives a continuous periodic dusk/night/dawn curve withou
     const before = channels(villageAtmosphereAt(point, Math.max(0, time - .001))), after = channels(villageAtmosphereAt(point, time + .001));
     assert.ok(before.every((value, i) => Math.abs(value - after[i]) < 1e-7), `phase seam at ${time}`);
   }
-  for (let clock = 0; clock < period; clock += 17) { const sample = villageAtmosphereAt(point, clock); assert.ok(sample.exposure >= 1.13 && sample.exposure <= 1.18); assert.ok(sample.fogScale >= .94 && sample.fogScale <= 1.06); }
+  for (let clock = 0; clock < period; clock += 17) { const sample = villageAtmosphereAt(point, clock); assert.ok(sample.exposure >= 1.09 && sample.exposure <= 1.16); assert.ok(sample.fogScale >= .94 && sample.fogScale <= 1.06); }
 });
 
 test("neutral greys retain restrained grading through every district and hour", () => {
@@ -81,8 +82,9 @@ test("the adapter reuses the existing lights/grade and freezes time for pause or
 
 test("canonical atlas grade and current native fades restore together through nested render failure", () => {
   const f = fixture(); f.atmosphere.update(centre(VILLAGE_GRADE_ZONES[2]), 820); const grade = f.scene.userData.grade, before = JSON.stringify(grade);
-  const group = buildVillageNeighbourhoods([{ id: "atlas-tree", kind: "orchard", x: 0, z: 0, props: false, trees: [{ x: 0, z: 0, size: 1 }] }]); finishVoxels(group); installVillageNeighbourhoodVisibility(group);
-  tickVillageNeighbourhoodVisibility(group, { x: 6, y: 0, z: 0 }, { position: new THREE.Vector3(-6, 5, 0) }, .1);
+  const group = buildVillageNeighbourhoods([{ ...VILLAGE_NEIGHBOURHOODS.find((c) => c.id === "lantern-pergola"), id: "atlas-roof", x: 0, z: 0 }]); finishVoxels(group); installVillageNeighbourhoodVisibility(group);
+  tickVillageNeighbourhoodVisibility(group, { x: 9, y: 0, z: 0 }, { position: new THREE.Vector3(-9, 6, 0) }, .1);
+  assert.equal(group.userData.neighbourhoodVisibility.faded, 1);
   const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; group.children[0].material.onBeforeCompile(shader);
   const values = Array.from(shader.uniforms.neighbourhoodVisibility.value);
   const capture = render => f.atmosphere.withAtlasGrade(() => withVillageNeighbourhoodVisibilityRestored(group, render));

@@ -14,7 +14,6 @@
 .intro .intro-voices { position: absolute; z-index: 3; top: calc(var(--top) + 4px); left: max(12px, env(safe-area-inset-left)); }
 .intro .narration-status { top: calc(100% + 5px); bottom: auto; left: 0; right: auto; }
 .village-dialogue-footer .narration-controls { margin-left: auto; }
-.vg-tour .narration-controls { justify-content: center; }
 .village-root .tour-voices { justify-content: center; margin-top: 12px; }
 .village-root .village-tour-title:has(.tour-voices) { visibility: hidden; }
 .village-root .village-tour-title.shown:has(.tour-voices) { visibility: visible; }

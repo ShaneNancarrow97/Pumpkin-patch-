@@ -6,6 +6,7 @@ import { Voxels } from "../src/voxels.js";
 import { finishVoxels, setLampNear } from "../src/voxel-finish.js";
 import { createVillageWaterMaterial, createVillageWaterClock } from "../src/village-water-material.js";
 import { createGrass } from "../src/village-grass.js";
+import { VILLAGE_NEIGHBOURHOODS } from "../src/content/village-neighbourhoods.js";
 import { buildVillageNeighbourhoods } from "../src/village-neighbourhoods.js";
 import { installVillageNeighbourhoodVisibility } from "../src/village-neighbourhood-visibility.js";
 import { crispen } from "../src/crisp-sprites.js";
@@ -122,7 +123,7 @@ test("water has native ripple normals and a source clock that freezes/resumes wi
   }
 });
 test("native blocker ids use bounded opacity-array discard while full physical shadows remain separate", () => {
-  const h = harness(), group = buildVillageNeighbourhoods([{ id: "gpu-trees", kind: "orchard", x: 0, z: 0, w: 20, d: 10, props: false, trees: [{ x: 0, z: 0, size: 1 }, { x: 12, z: 0, size: 1 }] }]);
+  const h = harness(), group = buildVillageNeighbourhoods([{ ...VILLAGE_NEIGHBOURHOODS.find((c) => c.id === "lantern-pergola"), id: "gpu-roof", x: 0, z: 0 }]);
   finishVoxels(group);
   installVillageNeighbourhoodVisibility(group);
   try {

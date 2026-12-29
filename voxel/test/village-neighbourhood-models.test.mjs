@@ -5,12 +5,12 @@ import { Voxels } from "../src/voxels.js";
 import { VILLAGE_NEIGHBOURHOODS } from "../src/content/village-neighbourhoods.js";
 import { buildVillageNeighbourhoods } from "../src/village-neighbourhoods.js";
 
-test("the inhabited neighbourhoods stay in three batches with no extra lights", () => {
+test("the inhabited neighbourhoods stay in a few batches with no extra lights", () => {
   const group = buildVillageNeighbourhoods(VILLAGE_NEIGHBOURHOODS);
   let boxes = 0, meshes = 0, lights = 0;
   group.traverse(o => { if (o.isInstancedMesh) boxes += o.count; if (o.isMesh) meshes++; if (o.isLight) lights++; });
   assert.ok(boxes > 3000 && boxes <= 8000, `${boxes} boxes give the open lawns detail within the mobile budget`);
-  assert.ok(meshes <= 3, `${meshes} combined batches`);
+  assert.ok(meshes <= 7, `${meshes} combined batches: boxes near and fine, glow, slates, boards, panes, cloth`);
   assert.equal(lights, 0);
   assert.equal(group.userData.spread, "native");
   assert.deepEqual(group.userData.activeIDs, VILLAGE_NEIGHBOURHOODS.map(c => c.id));

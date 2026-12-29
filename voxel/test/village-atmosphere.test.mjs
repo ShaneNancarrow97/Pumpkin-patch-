@@ -4,51 +4,36 @@ import * as THREE from "three";
 import { createVillageAtmosphere, VILLAGE_ATMOSPHERE_BUDGET } from "../src/village-atmosphere.js";
 import { mothTree, workshop, conservatory, mothBanner } from "../src/village-models.js";
 import { buildGreen, buildHomes } from "../src/village-world.js";
+import { glows, modelBounds, pieces, recordModel, sound } from "./support/model-record.mjs";
 
-function record(draw) {
-  const boxes = [];
-  draw({ block(...box) { boxes.push(box); } });
-  return boxes;
-}
-function bounds(boxes) {
-  return boxes.reduce((a, b) => [Math.min(a[0], b[0] - b[3] / 2), Math.max(a[1], b[0] + b[3] / 2),
-    Math.min(a[2], b[2] - b[5] / 2), Math.max(a[3], b[2] + b[5] / 2),
-    Math.min(a[4], b[1]), Math.max(a[5], b[1] + b[4])], [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]);
-}
 const matrices = atmosphere => atmosphere.group.children.map(mesh => Array.from(mesh.instanceMatrix.array));
 
-test("the hero tree and restored houses retain their original footprints and finite geometry", () => {
+// The ground each one is given: walking rules, paths and planting all keep to it. x0, x1, z0, z1, floor, top.
+test("the hero tree and restored houses stay within their own ground, budget and height", () => {
   const models = [
-    { draw: f => mothTree(f, 0, 0), max: 8600, bounds: [-6.810155179150402, 7.075534705694764, -7.08291433829069, 7.087591793525964, 0, 9.977900886113941] },
-    { draw: f => workshop(f, true), max: 1150, bounds: [-4.75, 6, -7.6, 2.2, 0, 8.2125] },
-    { draw: f => conservatory(f, true), max: 1320, bounds: [-4.25, 10.412627886980772, -7.778691207617522, 1.32, 0, 8.3125] },
+    { name: "the Moth Tree", draw: f => mothTree(f, 0, 0), most: 800, plants: 90, within: [-5.6, 5.3, -5.1, 4.1, 0, 10] },
+    { name: "Rowan's workshop", draw: f => workshop(f, true), most: 2300, plants: 60, within: [-4.8, 6.05, -7.65, 2.25, 0, 9] },
+    { name: "Elowen's library", draw: f => conservatory(f, true), most: 2750, plants: 60, within: [-4.3, 9.65, -7.65, 1.35, 0, 9.1], lamp: [6.2, -3.5] },
   ];
-  for (const model of models) {
-    const boxes = record(model.draw);
-    assert.deepEqual(boxes, record(model.draw), "a repeated build uses the same geometry and colour seed");
-    assert.ok(boxes.length <= model.max);
-    assert.deepEqual(bounds(boxes), model.bounds, "new details remain inside the measured original model");
-    for (const box of boxes) {
-      assert.ok(box.slice(0, 7).every(Number.isFinite));
-      assert.ok(box.slice(3, 6).every(size => size > 0));
-      if (box[7]) assert.ok(box[3] * box[4] * box[5] < .12, "only small panes/votives emit, never broad roof or emblem surfaces");
-    }
+  for (const { name, draw, most, plants, within, lamp } of models) {
+    const made = recordModel(draw), b = modelBounds(made);
+    assert.deepEqual(made, recordModel(draw), `${name}: a repeated build uses the same geometry and colour seed`);
+    assert.ok(pieces(made) <= most && made.grown.length <= plants, `${name}: ${pieces(made)} pieces, ${made.grown.length} plants`);
+    for (let i = 0; i < 6; i++) assert.ok(i % 2 ? b[i] <= within[i] : b[i] >= within[i], `${name} reaches ${b[i].toFixed(2)} (${["west", "east", "south", "north", "floor", "top"][i]})`);
+    for (const piece of [...made.blocks, ...made.slabs]) assert.ok(sound(piece));
+    // The glasshouse keeps one large lamp, behind its own coloured glass.
+    for (const box of made.blocks) if (box[7] && !(lamp && box[0] === lamp[0] && box[2] === lamp[1])) assert.ok(box[3] * box[4] * box[5] < .12, "only small panes/votives emit, never broad roof or emblem surfaces");
   }
-  const banner = record(f => mothBanner(f, 0, 2.22, 0, .78));
-  assert.ok(bounds(banner)[4] > 2.2, "banners hang above the owner's walking clearance");
-  for (const draw of [f => workshop(f, false), f => conservatory(f, false)]) assert.equal(record(draw).filter(b => b[7]).length, 0);
+  const banner = recordModel(f => mothBanner(f, 0, 2.22, 0, .78));
+  assert.ok(modelBounds(banner)[4] > 2.2, "banners hang above the owner's walking clearance");
+  for (const draw of [f => workshop(f, false), f => conservatory(f, false)]) assert.equal(glows(recordModel(draw)).length, 0, "an unrestored house is dark");
 });
 
-// The61% larger playable Green adds an arrival meadow and clearings; light count stays fixed.
-test("static polish remains in bounded batches after the Green expansion", () => {
-  // The limits rose by under 3% when pumpkins gained a foot and shoulder and blooms their four petals, and the
-  // Green's by 3% more when the village was spread apart: its walls and hedgerow run the wider Green.
-  // The native entrance adds 621 boxes for dressed stone/heraldry; its soft
-  // nearfield forecourt adds 640 more, using the same 39 meshes/light pool.
-  for (const [group, maxBoxes, maxMeshes] of [[buildGreen(), 40150, 50], [buildHomes({ "rowan-workshop": true, "elowen-conservatory": true }), 5900, 2]]) {
+test("the Green and its two homes stay in a few batches, with no lights of their own", () => {
+  for (const [group, maxBoxes, maxMeshes] of [[buildGreen(), 16000, 50], [buildHomes({ "rowan-workshop": true, "elowen-conservatory": true }), 6000, 6]]) {
     let boxes = 0, meshes = 0, lights = 0;
     group.traverse(object => { if (object.isInstancedMesh) boxes += object.count; if (object.isMesh) meshes++; if (object.isLight) lights++; });
-    assert.ok(boxes <= maxBoxes); assert.ok(meshes <= maxMeshes); assert.equal(lights, 0);
+    assert.ok(boxes <= maxBoxes, `${boxes} pieces`); assert.ok(meshes <= maxMeshes, `${meshes} batches`); assert.equal(lights, 0);
     assert.equal(group.userData.visualBudget.boxes, boxes);
   }
 });

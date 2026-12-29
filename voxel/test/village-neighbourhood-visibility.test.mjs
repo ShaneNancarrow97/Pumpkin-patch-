@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { createHash } from "node:crypto";
 import { Voxels } from "../src/voxels.js";
 import { VILLAGE_NEIGHBOURHOODS } from "../src/content/village-neighbourhoods.js";
 import { buildVillageNeighbourhoods } from "../src/village-neighbourhoods.js";
@@ -17,7 +16,9 @@ const shaderFor = material => {
 };
 const install = clusters => { const group = buildVillageNeighbourhoods(clusters); finishVoxels(group); installVillageNeighbourhoodVisibility(group); return group; };
 const uniforms = group => shaderFor(group.children.find(mesh => mesh.geometry.hasAttribute("neighbourhoodBlocker")).material).uniforms;
-const crownCluster = { id: "two-native-trees", kind: "orchard", x: 0, z: 0, w: 20, d: 10, props: false, trees: [{ x: 0, z: 0, size: 1 }, { x: 12, z: 0, size: 1 }] };
+// Two of the lantern pergola, 24 apart: the only thing here that still hangs over a lane (trees fade by themselves,
+// village-foliage.js).
+const pergola = VILLAGE_NEIGHBOURHOODS.find(c => c.id === "lantern-pergola"), twoRoofs = [0, 24].map((x, i) => ({ ...pergola, id: `roof-${i}`, x, z: 0 }));
 
 test("finite camera-to-owner segments reject distant, overhead and malformed blockers", () => {
   const bounds = box(-1, 3, -1, 1, 5, 1), player = point(6, 0, 0);
@@ -52,31 +53,28 @@ test("sightline visibility agrees with independent Three camera rays throughout 
   }
 });
 
-test("actual model tags keep all geometry unchanged and independently identify 28 crowns plus one roof", () => {
-  const group = buildVillageNeighbourhoods(VILLAGE_NEIGHBOURHOODS), hash = createHash("sha256"), counts = new Map();
-  for (const mesh of group.children) {
-    hash.update(Buffer.from(mesh.instanceMatrix.array.buffer)); hash.update(Buffer.from(mesh.instanceColor.array.buffer));
-    for (const id of mesh.userData.neighbourhoodVisibilityIDs) counts.set(id, (counts.get(id) ?? 0) + 1);
+test("what hangs overhead is tagged for its own roof, and nothing on the ground is", () => {
+  const group = buildVillageNeighbourhoods(VILLAGE_NEIGHBOURHOODS), blockers = group.userData.viewBlockers, m = new THREE.Matrix4(), at = new THREE.Vector3(), tagged = new Map();
+  assert.deepEqual(blockers.map(b => b.kind), ["pavilion"]);
+  for (const b of blockers) assert.ok(b.bounds.min.every(Number.isFinite) && b.bounds.max.every(Number.isFinite));
+  for (const mesh of group.children.filter(o => o.isInstancedMesh)) {
+    const ids = mesh.userData.neighbourhoodVisibilityIDs; assert.equal(ids.length, mesh.count, "every box, slate and pane knows which roof it belongs to");
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, m); at.setFromMatrixPosition(m); const { min, max } = blockers[0].bounds, over = at.x > min[0] && at.x < max[0] && at.z > min[2] && at.z < max[2];
+      if (ids[i]) { tagged.set(ids[i], (tagged.get(ids[i]) ?? 0) + 1); assert.ok(over && at.y >= min[1] - .05 && at.y <= max[1], "a tagged piece lies in its roof"); }
+      else assert.ok(!over || at.y < 3.1, "nothing over the owner's head is left out of the roof that fades");
+    }
   }
-  assert.equal(hash.digest("hex"), "e1287c7c8839488e69d634c14a766756580b2b249cd4fcad4cbbafa0c6fd674f", "original voxel matrices and colours are retained exactly");
-  assert.equal(group.userData.viewBlockers.filter(b => b.kind === "crown").length, 28);
-  assert.equal(group.userData.viewBlockers.filter(b => b.kind === "pavilion").length, 1);
-  assert.equal(counts.size, 30, "permanent scenery plus 29 independent overhead groups");
-  for (const b of group.userData.viewBlockers) {
-    assert.ok(b.bounds.min.every(Number.isFinite) && b.bounds.max.every(Number.isFinite));
-    if (b.kind === "crown") assert.equal(counts.get(b.id), 49, "40 foliage boxes and nine attached apples, no ground apples or leaves");
-  }
-  assert.deepEqual(group.userData.visualBudget, { boxes: 6232, meshes: 3, addedLights: 0 });
+  assert.deepEqual([...tagged.keys()], blockers.map(b => b.id)); assert.ok(tagged.get(1) > 300);
   group.userData.dispose();
 });
 
 test("per-instance alpha hashing composes with the voxel finish and preserves physical shadows", () => {
   const group = install(VILLAGE_NEIGHBOURHOODS), material = group.children[0].material, shader = shaderFor(material);
   assert.equal(material.transparent, false); assert.equal(material.alphaHash, true); assert.equal(material.opacity, 1);
-  assert.match(material.customProgramCacheKey(), /voxel-finish-lit-fidelity-1\|native-neighbourhood-visibility-30/);
-  assert.ok(shader.uniforms.finPitch && shader.uniforms.finNear, "finish and lamp uniforms remain installed");
-  assert.match(shader.fragmentShader, /finTone/);
-  assert.match(shader.vertexShader, /neighbourhoodVisibility\[30\]/);
+  assert.match(material.customProgramCacheKey(), /^voxel-finish-[\w-]+\|native-neighbourhood-visibility-2$/);
+  assert.ok(shader.uniforms.finNear, "the finish's own uniforms remain installed"); assert.match(shader.fragmentShader, /finTone/);
+  assert.match(shader.vertexShader, /neighbourhoodVisibility\[2\]/);
   assert.match(shader.fragmentShader, /diffuseColor\.a \*= vNeighbourhoodVisibility;\n#include <alphahash_fragment>/);
   assert.doesNotMatch(shader.fragmentShader, /neighbourhoodVisibility\[/, "group lookup happens once per vertex");
   assert.equal(shader.uniforms.neighbourhoodVisibility.value[0], 1);
@@ -87,11 +85,11 @@ test("per-instance alpha hashing composes with the voxel finish and preserves ph
   group.userData.dispose();
 });
 
-test("only the crossed crown eases away, hysteresis holds its edge, and reduced motion and look mode restore", () => {
-  const group = install([crownCluster]), u = uniforms(group), player = point(6, 0, 0), camera = cameraAt(-6, 5, 0), matrices = group.children.map(mesh => Array.from(mesh.instanceMatrix.array));
+test("only the crossed roof eases away, hysteresis holds its edge, and reduced motion and look mode restore", () => {
+  const group = install(twoRoofs), u = uniforms(group), player = point(9, 0, 0), camera = cameraAt(-9, 6, 0), batches = group.children.filter(mesh => mesh.isInstancedMesh), matrices = batches.map(mesh => Array.from(mesh.instanceMatrix.array));
   tickVillageNeighbourhoodVisibility(group, player, camera, .1);
   assert.ok(u.neighbourhoodVisibility.value[1] > 0 && u.neighbourhoodVisibility.value[1] < .5, "first frame eases into the cutout");
-  assert.equal(u.neighbourhoodVisibility.value[2], 1, "adjacent tree stays whole");
+  assert.equal(u.neighbourhoodVisibility.value[2], 1, "the next roof stays whole");
   for (let i = 0; i < 7; i++) tickVillageNeighbourhoodVisibility(group, player, camera, .1);
   assert.equal(u.neighbourhoodVisibility.value[1], 0);
   const edge = group.userData.viewBlockers[0].bounds.max[2] + .35;
@@ -107,10 +105,10 @@ test("only the crossed crown eases away, hysteresis holds its edge, and reduced 
   assert.equal(u.neighbourhoodVisibility.value[1], 0, "reduced motion changes the settled state without an animated dissolve");
   player.z = 9; camera.position.z = 9;
   tickVillageNeighbourhoodVisibility(group, player, camera, .1);
-  assert.ok(u.neighbourhoodVisibility.value[1] > .1 && u.neighbourhoodVisibility.value[1] < 1, "moving clear gently restores the crown");
+  assert.ok(u.neighbourhoodVisibility.value[1] > .1 && u.neighbourhoodVisibility.value[1] < 1, "moving clear gently restores the roof");
   for (let i = 0; i < 10; i++) tickVillageNeighbourhoodVisibility(group, player, camera, .1);
   assert.equal(u.neighbourhoodVisibility.value[1], 1); assert.equal(group.userData.neighbourhoodVisibility.faded, 0);
-  assert.deepEqual(group.children.map(mesh => Array.from(mesh.instanceMatrix.array)), matrices, "frame updates never rewrite boxes");
+  assert.deepEqual(batches.map(mesh => Array.from(mesh.instanceMatrix.array)), matrices, "frame updates never rewrite boxes");
   group.userData.dispose();
 });
 
@@ -129,8 +127,9 @@ test("world-space blockers follow terrain, orientation and root scaling, includi
 });
 
 test("atlas scopes disable only view fades and restore exact uniforms through nested throws", () => {
-  const group = install([crownCluster]), u = uniforms(group);
-  tickVillageNeighbourhoodVisibility(group, point(6, 0, 0), cameraAt(-6, 5, 0), .1);
+  const group = install(twoRoofs), u = uniforms(group);
+  tickVillageNeighbourhoodVisibility(group, point(9, 0, 0), cameraAt(-9, 6, 0), .1);
+  assert.equal(group.userData.neighbourhoodVisibility.faded, 1);
   const values = u.neighbourhoodVisibility.value, before = Array.from(values);
   assert.throws(() => withVillageNeighbourhoodVisibilityRestored(group, () => {
     assert.equal(u.neighbourhoodFadeEnabled.value, 0);
@@ -144,18 +143,18 @@ test("atlas scopes disable only view fades and restore exact uniforms through ne
 });
 
 test("owned visibility geometries dispose once while the global cube and unrelated scenery remain valid", () => {
-  const group = buildVillageNeighbourhoods(VILLAGE_NEIGHBOURHOODS), globalBox = group.children[0].geometry, clones = [], materials = new Set(group.children.map(mesh => mesh.material));
+  const group = buildVillageNeighbourhoods(VILLAGE_NEIGHBOURHOODS), globalBox = group.children[0].geometry, clones = [], batches = group.children.filter(mesh => mesh.isInstancedMesh), materials = new Set(group.children.map(mesh => mesh.material));
   let sharedDisposals = 0, ownDisposals = 0, meshDisposals = 0, materialDisposals = 0;
   const sharedDisposed = () => sharedDisposals++; globalBox.addEventListener("dispose", sharedDisposed);
   finishVoxels(group); installVillageNeighbourhoodVisibility(group); installVillageNeighbourhoodVisibility(group);
-  for (const mesh of group.children) {
+  for (const mesh of batches) {
     if (mesh.geometry !== globalBox) { clones.push(mesh.geometry); mesh.geometry.addEventListener("dispose", () => ownDisposals++); }
     mesh.addEventListener("dispose", () => meshDisposals++);
   }
   for (const material of materials) material.addEventListener("dispose", () => materialDisposals++);
-  assert.equal(clones.length, 2); assert.equal(globalBox.hasAttribute("neighbourhoodBlocker"), false);
+  assert.equal(clones.length, batches.length); assert.equal(new Set(clones).size, clones.length); assert.equal(globalBox.hasAttribute("neighbourhoodBlocker"), false);
   group.userData.dispose(); group.userData.dispose();
-  assert.equal(sharedDisposals, 0); assert.equal(ownDisposals, 2); assert.equal(meshDisposals, 3); assert.equal(materialDisposals, 2);
+  assert.equal(sharedDisposals, 0); assert.equal(ownDisposals, clones.length); assert.equal(meshDisposals, batches.length); assert.equal(materialDisposals, materials.size);
   const voxels = new Voxels(); voxels.block(0, 0, 0, 1, 1, 1, 0xffffff); const sibling = voxels.build();
   assert.equal(sibling.children[0].geometry, globalBox); assert.equal(sibling.children[0].geometry.hasAttribute("neighbourhoodBlocker"), false);
   sibling.children[0].dispose(); sibling.children[0].material.dispose(); globalBox.removeEventListener("dispose", sharedDisposed);

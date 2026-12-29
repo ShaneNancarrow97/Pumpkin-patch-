@@ -90,17 +90,24 @@ test("the pool releases its own resources exactly once", () => {
   shadows.update([entry()]); assert.equal(shadows.group.children.length, 0);
 });
 
-test("native path contacts clear the actual scaled gravel tops and replacement removes stale surfaces", () => {
+test("contacts on the gardens' flagged walks clear the stone as drawn, and replacement removes stale surfaces", () => {
   const ground = (x, z) => groundHeight(x / 1.5, z / 1.5) * 1.5, index = createVillageContactSurfaceIndex(ground), native = buildVillageNeighbourhoods(VILLAGE_NEIGHBOURHOODS), shadows = createVillageContactShadows();
   native.scale.setScalar(1.5); index.replace("native", native);
-  assert.ok(index.stats.surfaces > 100 && index.stats.surfaces < 6232);
-  for (const [dx, dz] of [[20.4, 51.6], [95.6, 58], [124.4, 58], [.4, 51.6]]) {
-    const x = dx * 1.5, z = dz * 1.5, ray = new THREE.Raycaster(new THREE.Vector3(x, ground(x, z) + .3, -z), new THREE.Vector3(0, -1, 0), 0, 1), top = ray.intersectObject(native, true)[0]?.point.y, surface = index.heightAt(x, z);
-    assert.ok(Number.isFinite(top)); assert.ok(Math.abs(surface - top) < 1e-6, "index matches independently rendered path height");
-    shadows.update([entry(x, ground(x, z) + .04, -z, surface)]); assert.equal(shadows.stats.count, 1);
-    assert.ok(new THREE.Vector3().setFromMatrixPosition(pose(shadows.group.children[0])).y > top, "gravel cannot depth-occlude the contact");
+  assert.ok(index.stats.surfaces > 100 && index.stats.surfaces < native.userData.visualBudget.boxes / 2, `${index.stats.surfaces} low tops`);
+  // Straight down on each walk, every couple of paces: a flag lies a little tilted, so its highest corner may stand just over the point asked.
+  let met = 0; const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 1);
+  for (const { points } of VILLAGE_NEIGHBOURHOODS.flatMap((c) => c.paths ?? [])) for (let i = 1; i < points.length; i++) {
+    const [ax, az] = points[i - 1], [bx, bz] = points[i], long = Math.hypot(bx - ax, bz - az);
+    for (let d = .6; d < long; d += 2.3) {
+      const x = (ax + (bx - ax) * d / long) * 1.5, z = (az + (bz - az) * d / long) * 1.5; ray.ray.origin.set(x, ground(x, z) + .3, -z);
+      const top = ray.intersectObject(native, true)[0]?.point.y, surface = index.heightAt(x, z); if (top === undefined) { assert.ok(surface >= ground(x, z)); continue; } met++;
+      assert.ok(surface > top - 1e-6 && surface < top + .03, `the index meets the stone as drawn at ${x.toFixed(1)}, ${z.toFixed(1)}: ${surface.toFixed(3)} by ${top.toFixed(3)}`);
+      shadows.update([entry(x, ground(x, z) + .04, -z, surface)]); assert.equal(shadows.stats.count, 1);
+      assert.ok(new THREE.Vector3().setFromMatrixPosition(pose(shadows.group.children[0])).y > top, "a flag cannot hide the contact");
+    }
   }
-  for (const mesh of native.children) mesh.getMatrixAt = () => { throw new Error("frame query must not scan instances"); };
+  assert.ok(met > 40, `${met} places on stone`);
+  for (const mesh of native.children) if (mesh.isInstancedMesh) mesh.getMatrixAt = () => { throw new Error("frame query must not scan instances"); };
   for (let i = 0; i < 100; i++) index.heightAt(30.6, 77.4);
   const replacement = buildVillageNeighbourhoods([]); index.replace("native", replacement); assert.equal(index.stats.surfaces, 0); assert.equal(index.heightAt(30.6, 77.4), ground(30.6, 77.4));
   index.dispose(); index.dispose(); assert.deepEqual(index.stats, { surfaces: 0, cells: 0 }); native.userData.dispose(); replacement.userData.dispose(); shadows.dispose();

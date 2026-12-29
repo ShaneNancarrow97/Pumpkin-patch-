@@ -26,7 +26,8 @@ test('the finish dresses every voxel batch once, lit and glowing, and nothing el
   assert.notEqual(lit.customProgramCacheKey(), glow.customProgramCacheKey());
   const a = compiled(lit, 'standard'), b = compiled(glow, 'basic');
   for (const s of [a, b]) { assert.match(s.vertexShader, /vFinO = finP/); assert.match(s.fragmentShader, /finHash/); assert.equal(s.uniforms.finPitch.value, VOXEL_FINISH.pitch); }
-  assert.match(a.fragmentShader, /finShape/, 'lit faces get relief'); assert.match(b.fragmentShader, /finLead/, 'glowing faces get leaded panes');
+  assert.match(a.fragmentShader, /FIN_LINE\(finSize\.y - finUp\)/, 'lit faces get a light line along their upper edges'); assert.match(b.fragmentShader, /finLead/, 'glowing faces get leaded panes');
+  assert.doesNotMatch(a.fragmentShader, /finLead/); assert.doesNotMatch(b.fragmentShader, /FIN_LINE/);
 });
 
 test('a lamp close to a finished wall is taken as if it stood off, and only out of doors', () => {

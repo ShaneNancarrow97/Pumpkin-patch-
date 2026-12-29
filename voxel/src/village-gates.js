@@ -68,6 +68,8 @@ export function createVillageGates(scene, groundAt) {
   return {
     gates, groups: [...gates.values()].map((g) => g.group),
     show(on) { for (const g of gates.values()) g.group.visible = on; },
+    // Its groups are let go of by whoever built the world; nothing here may move a leaf after that.
+    clear() { gates.clear(); },
     set(id, open) { const g = gates.get(id); if (!g || g.open === open) return; const first = g.open === null; g.open = open; g.moving = !first; if (first) for (const l of g.leaves) l.leaf.rotation.y = open ? l.open : l.shut; },
     tick(dt) { for (const g of gates.values()) { if (!g.moving) continue; g.moving = false; for (const l of g.leaves) { const to = g.open ? l.open : l.shut, by = to - l.leaf.rotation.y; if (Math.abs(by) < .004) l.leaf.rotation.y = to; else { l.leaf.rotation.y += by * Math.min(1, dt * 1.6); g.moving = true; } } } },
   };

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { cottage, workshop, conservatory, C } from "../src/village-models.js";
+import { glows, modelBounds, pieces, recordModel, sound } from "./support/model-record.mjs";
 
 // Record the same shared-batch boxes without a renderer or a browser.
 function build(draw) {
@@ -8,7 +9,6 @@ function build(draw) {
   draw({ block(...box) { boxes.push(box); }, mark(...point) { marks.push(point); } });
   return { boxes, marks };
 }
-const bounds = boxes => boxes.reduce((a, b) => [Math.min(a[0], b[0] - b[3] / 2), Math.max(a[1], b[0] + b[3] / 2), Math.min(a[2], b[2] - b[5] / 2), Math.max(a[3], b[2] + b[5] / 2), Math.min(a[4], b[1]), Math.max(a[5], b[1] + b[4])], [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity]);
 
 test("restored cottages have distinct warm panes on every wall and planted window boxes", () => {
   const { boxes } = build(f => cottage(f));
@@ -30,27 +30,23 @@ test("the detail pass preserves restoration contrast, deterministic builds and c
   assert.deepEqual(ordinary.marks, shabby.marks, "chimney smoke remains on the existing socket");
 });
 
-test("small joinery uses positive finite boxes within the existing building reserve", () => {
-  for (const draw of [f => cottage(f), f => cottage(f, { ridge: "z" }), f => cottage(f, { shabby: true }), f => workshop(f, true), f => conservatory(f, true)]) {
-    const { boxes, marks } = build(draw);
-    assert.ok(boxes.length < 1350, "the cottage and restored craft details stay within their shared-batch budget");
-    for (const b of boxes) {
-      assert.ok(b.slice(0, 7).every(Number.isFinite));
-      assert.ok(b[3] > 0 && b[4] > 0 && b[5] > 0);
-    }
-    assert.ok(marks.some(m => m[0] === "smoke"), "named chimney mark survives");
+test("small joinery uses sound pieces within each building's reserve", () => {
+  for (const [draw, most] of [[f => cottage(f), 2300], [f => cottage(f, { ridge: "z" }), 2300], [f => cottage(f, { shabby: true }), 2300], [f => workshop(f, true), 2300], [f => conservatory(f, true), 2750]]) {
+    const made = recordModel(draw);
+    assert.ok(pieces(made) < most, `${pieces(made)} pieces stay within the shared batches' budget`);
+    for (const piece of [...made.blocks, ...made.slabs]) assert.ok(sound(piece));
+    assert.ok(made.marks.some(m => m[0] === "smoke"), "named chimney mark survives");
   }
-  const b = bounds(build(f => cottage(f)).boxes);
-  assert.deepEqual(b, [-4.75, 4.85, -7.6, 1.15, 0, 8.2125], "the model's overall footprint and roof height remain unchanged");
+  const [x0, x1, z0, z1, y0, y1] = modelBounds(recordModel(f => cottage(f)));
+  assert.ok(x0 >= -4.8 && x1 <= 4.9 && z0 >= -7.65 && z1 <= 1.2, "the walls and eaves keep to the plot the paths were laid round");
+  assert.ok(y0 === 0 && y1 > 7.5 && y1 < 9.1, "one cottage's height, chimney and all");
 });
 
-test("restored conservatory keeps its dome out of bloom and confines warmth to small panes", () => {
-  const restored = build(f => conservatory(f, true)), shabby = build(f => conservatory(f, false));
-  const walls = restored.boxes.filter(b => b[3] === .5 && b[4] === 2.9 && b[5] === .5);
-  const dome = restored.boxes.filter(b => b[1] >= 3.44 && b[3] === .5 && b[4] === .3 && b[5] === .5);
-  assert.equal(walls.length, 20); assert.equal(dome.length, 98);
-  assert.ok([...walls, ...dome].every(b => !b[7]), "large wall and dome glass stays lit by the scene, not unlit bloom");
-  const glowing = restored.boxes.filter(b => b[7] && b[3] === .2 && b[4] === .85 && b[5] === .2);
-  assert.equal(glowing.length, 7, "seven small wall panes light the restored glasshouse");
-  assert.equal(shabby.boxes.filter(b => b[7]).length, 0, "the unrestored conservatory remains dark");
+test("the restored glasshouse is small coloured panes, dim enough to stay out of bloom, and dark until it is mended", () => {
+  const panes = recordModel(f => conservatory(f, true)).slabs.filter(s => s[7]?.glow), brightest = (c) => Math.max(c >> 16 & 255, c >> 8 & 255, c & 255) / 255;
+  assert.ok(panes.length > 120 && panes.length < 240, `${panes.length} lit panes`);
+  for (const [, , , w, h, d, colour] of panes) { assert.ok(Math.max(w, h, d) < 1.2 && w * h * d < .06, "no broad sheet of light"); assert.ok(brightest(colour) < .75, "each is painted glass, not a lamp"); }
+  const warm = panes.filter(p => (p[6] >> 16 & 255) > (p[6] & 255) + 40).length;
+  assert.ok(warm > panes.length * .2 && warm < panes.length * .8, "lamplight, leaves and dusk share the glass");
+  assert.equal(glows(recordModel(f => conservatory(f, false))).length, 0, "the unrestored conservatory remains dark");
 });

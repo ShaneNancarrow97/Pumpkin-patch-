@@ -1,10 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { createHash } from "node:crypto";
 import * as M from "../src/model.js";
 import { PLAN_SCALE as K } from "../src/content/village.js";
-import { RAMPS, groundHeight } from "../src/village-terrain.js";
+import { RAMPS, groundBed, groundHeight } from "../src/village-terrain.js";
 import { GROUND_SPREAD, buildGroundGeometry, buildTerrainWorks, spreadVillage } from "../src/village-world.js";
 import { spreadRect } from "../src/rules/village-spread.js";
 import { moveVillageWalker, villageCellFree } from "../src/rules/village-navigation.js";
@@ -36,17 +35,27 @@ test("actual terrain triangles leave every stone tread clear, with preserved win
   }
   assert.ok(Math.abs(area - 97851.7760643964) < .003, "only the nine measured tread envelopes are removed");
   assert.equal(geo.userData.stairCutouts.count, 9); assert.equal(geo.index.array.constructor, Uint16Array);
-  assert.ok(p.count <= 44800); assert.ok(index.count / 3 <= 87400, "clipping adds under0.25% triangles to the existing single ground mesh");
+  const { originalVertices, originalTriangles } = geo.userData.stairCutouts;
+  assert.ok(p.count <= 52000); assert.ok(originalTriangles <= 99000, "one ground mesh, fine only where water needs it");
+  assert.ok(index.count / 3 <= originalTriangles * 1.0025 && p.count - originalVertices < 1000, "clipping adds under 0.25% triangles");
   geo.dispose();
 });
 
-test("cutting treads retains every original ground vertex, UV and smooth normal", () => {
-  const geo = buildGroundGeometry(), count = geo.userData.stairCutouts.originalVertices, hash = createHash("sha256");
-  for (const key of ["position", "uv", "normal"]) { const attribute = geo.getAttribute(key); hash.update(Buffer.from(attribute.array.buffer, 0, count * attribute.itemSize * 4)); }
-  assert.equal(hash.digest("hex"), "249c6e3c31c5a5de5f7e6cb5042428f7bd5c122727fd25315fbbc34fbdbfd278");
-  const g = GROUND_SPREAD, nx = Math.round((g.x1 - g.x0) / g.step), nz = Math.round((g.z1 - g.z0) / g.step);
-  assert.equal(count, (nx + 1) * (nz + 1)); assert.equal(geo.attributes.position.getX(count - 1), 234.5); assert.equal(-geo.attributes.position.getZ(count - 1), 216.5);
-  assert.equal(geo.attributes.uv.getX(count - 1), 1); assert.equal(geo.attributes.uv.getY(count - 1), 1); geo.dispose();
+// The grid's own points came first and stay where they were laid: on the ground the walking rules know, each with the
+// picture's own place and an upright normal.
+test("every ground vertex keeps to the ground the rules know, with its place in the picture and an upright normal", () => {
+  const geo = buildGroundGeometry(), { position: p, uv, normal } = geo.attributes, count = geo.userData.stairCutouts.originalVertices, g = GROUND_SPREAD; let far = 0;
+  const nx = Math.round((g.x1 - g.x0) / g.step), nz = Math.round((g.z1 - g.z0) / g.step);
+  assert.ok(count >= (nx + 1) * (nz + 1), "the whole village, out to its woods");
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = -p.getZ(i), y = p.getY(i), up = normal.getY(i);
+    assert.ok(x >= g.x0 - 1e-3 && x <= g.x1 + g.step && z >= g.z0 - 1e-3 && z <= g.z1 + g.step);
+    assert.ok(Math.abs(uv.getX(i) - (x - g.x0) / (nx * g.step)) < 1e-5 && Math.abs(uv.getY(i) - (z - g.z0) / (nz * g.step)) < 1e-5);
+    assert.ok(up > .05 && Math.abs(Math.hypot(normal.getX(i), up, normal.getZ(i)) - 1) < 1e-4);
+    if (Math.abs(y - groundBed(x, z)) > .02) far++;
+  }
+  assert.ok(far / p.count < .01, `${far} of ${p.count} points stand off their ground (a wall's foot or a stair's cut edge)`);
+  geo.dispose();
 });
 
 test("real Quarry treads are visible above the cut and their contact shadows sit on stone", () => {

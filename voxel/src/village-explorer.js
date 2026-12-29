@@ -102,6 +102,8 @@ $("restored").addEventListener("click", () => {
 let tourLine = null;
 const tourVoices = createNarrationControls({ mount: $("title"), narration, savePrefs, line: () => view.director.active ? tourLine : null, className: "tour-voices" });
 const tourSkip = document.createElement("button"); tourSkip.type = "button"; tourSkip.setAttribute("data-voice-skip", ""); tourSkip.textContent = "Skip tour"; tourSkip.addEventListener("click", () => view.director.skip()); tourVoices.element.append(tourSkip);
+// A breath of dusk over the cuts between its places.
+const dusk = document.createElement("div"); dusk.style.cssText = "position:fixed;inset:0;pointer-events:none;opacity:0;background:#1d1034"; document.body.insertBefore(dusk, document.body.firstChild?.nextSibling ?? null);
 $("tour").addEventListener("click", () => {
   narration.stop(); dialogue.close(false); shell.close(false);
   if (document.body.classList.contains("touring")) { view.director.skip(); return; }
@@ -110,7 +112,7 @@ $("tour").addEventListener("click", () => {
   view.director.start((k) => {
     $("title-name").textContent = k.title; $("title-sub").textContent = k.sub; $("title").classList.add("shown");
     tourLine = { speaker: "narrator", text: tourVoiceText(k) }; narration.play(tourLine.speaker, tourLine.text); tourVoices.refresh();
-  }, () => { narration.stop(); tourLine = null; M.finishTour(state); document.body.classList.remove("touring"); $("tour").classList.remove("on"); $("tour").textContent = "Take the grand tour"; $("title").classList.remove("shown"); }, { hold: () => narration.enabled && ["loading", "playing"].includes(narration.current?.status) });
+  }, () => { narration.stop(); tourLine = null; M.finishTour(state); document.body.classList.remove("touring"); $("tour").classList.remove("on"); $("tour").textContent = "Take the grand tour"; $("title").classList.remove("shown"); }, { veil: (u) => { dusk.style.opacity = String(u); }, hold: () => narration.enabled && ["loading", "playing"].includes(narration.current?.status) });
 });
 
 // ---- Walking: an owner at play-mode size, a stick, keys and a pad ------------------------

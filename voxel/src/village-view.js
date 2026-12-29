@@ -70,7 +70,7 @@ const NODE_BY_ID = new Map(NODES.map(n => [n.id, n]));
 const BLIGHT_NODES = NODES.filter(n => n.kind === "blight");
 // How high the ground is at a world point (the terrain is drawn on the design grid).
 export const groundAt = (x, z) => terrainHeight(x / K, z / K) * K;
-const TOUR_SECONDS = 4.6;
+const TOUR_SECONDS = 5.2, TOUR_VEIL = .42;
 // How far off each plant keeps its finer copy, by the settings' choice for grass and plants.
 const FOLIAGE_DETAIL = Object.freeze({ off: .45, low: .55, balanced: .78, high: 1 });
 // Buildings you can go inside: their hall, its plan (size, spawn, host's post, where a walker can't go), the host
@@ -449,30 +449,36 @@ export function createVillageView(canvas, state, hooks = {}) {
     tool.visible = true;
   }
 
-  // The grand tour: a smooth flight through TOUR's points, a title rising at each.
-  const curve = (key) => new THREE.CatmullRomCurve3(TOUR.map((p) => W(p[key][0], p[key][2], p[key][1])), false, "centripetal");
-  const tourPath = { at: null, look: null }, focus = new THREE.Vector3();
+  // The grand tour: one shot to each of TOUR's stops. The camera glides from `at` towards `to`, watching `look`, ever
+  // more slowly while the narrator is still speaking, and a breath of dusk (`veil`, 0 to 1) covers the cut to the
+  // next. Any other places (`stops`) can be shown the same way.
+  const focus = new THREE.Vector3(), shotAt = new THREE.Vector3(), shotTo = new THREE.Vector3(), lookTo = new THREE.Vector3(), place = (v, p) => { const w = W(p[0], p[2], p[1]); return v.copy(w); };
   const director = {
-    start(onTitle = () => {}, onDone = () => {}, { hold = () => false } = {}) {
+    start(onTitle = () => {}, onDone = () => {}, { hold = () => false, stops = TOUR, veil = () => {} } = {}) {
       dialogueFocus.end({ immediate: true });
-      buildOnce(); tourPath.at ??= curve("at"); tourPath.look ??= curve("look");
-      tour = { t: 0, shown: -1, onTitle, onDone, hold, cueAt: 0, length: (TOUR.length - 1) * TOUR_SECONDS }; controls.enabled = false;
+      buildOnce(); tour = { i: -1, t: 0, leaving: null, stops, onTitle, onDone, hold, veil, cueAt: 0 }; controls.enabled = false;
     },
-    skip() { if (!tour) return; const done = tour.onDone; tour = null; reset(); done(); },
+    skip() { if (!tour) return; const { onDone, veil } = tour; tour = null; veil(0); reset(); onDone(); },
     get active() { return !!tour; },
   };
+  function cutTo(i) {
+    const stop = tour.stops[i]; Object.assign(tour, { i, t: 0, leaving: null, cueAt: performance.now() });
+    place(shotAt, stop.at); place(shotTo, stop.to ?? stop.at); lookTo.copy(place(focus, stop.look)); if (stop.lookTo) place(lookTo, stop.lookTo); tour.onTitle(stop, i);
+  }
+  const lookFrom = new THREE.Vector3();
   function tickTour(dt) {
     if (!tour) return;
-    // Let each recorded caption finish at its view. Muted, missing or blocked
-    // speech keeps the original pacing; a broken player cannot trap the tour.
-    const holding = () => tour.shown >= 0 && performance.now() - tour.cueAt < 40000 && tour.hold();
-    if (holding()) return;
-    tour.t = Math.min(tour.length, tour.t + dt);
-    const raw = tour.t / tour.length, seg = raw * (TOUR.length - 1), i = Math.floor(seg), f = seg - i, eased = (i + f * f * f * (f * (f * 6 - 15) + 10)) / (TOUR.length - 1);
-    camera.position.copy(tourPath.at.getPoint(Math.min(1, eased))); focus.copy(tourPath.look.getPoint(Math.min(1, eased))); camera.lookAt(focus);
-    const near = Math.min(TOUR.length - 1, Math.round(seg));
-    if (near !== tour.shown && Math.abs(seg - near) < .35) { tour.shown = near; tour.cueAt = performance.now(); tour.onTitle(TOUR[near], near); }
-    if (tour.t >= tour.length && !holding()) { const done = tour.onDone; tour = null; controls.target.copy(tourPath.look.getPoint(1)); controls.update(); done(); }
+    if (tour.i < 0) { cutTo(0); lookFrom.copy(focus); }
+    tour.t += dt; const last = tour.i === tour.stops.length - 1, u = reducedMotion() ? 0 : 1 - Math.exp(-tour.t / 4.2);
+    camera.position.lerpVectors(shotAt, shotTo, u); focus.lerpVectors(lookFrom, lookTo, u); camera.lookAt(focus);
+    // Let each recorded caption finish at its view. Muted, missing or blocked speech keeps the pacing; a broken
+    // player cannot trap the tour.
+    if (tour.leaving === null && tour.t >= TOUR_SECONDS && !(performance.now() - tour.cueAt < 40000 && tour.hold())) tour.leaving = tour.t;
+    const out = tour.leaving === null ? 0 : (tour.t - tour.leaving) / TOUR_VEIL;
+    tour.veil(Math.min(1, Math.max(out, tour.i ? 1 - tour.t / TOUR_VEIL : 0)));
+    if (out < 1) return;
+    if (!last) { cutTo(tour.i + 1); lookFrom.copy(focus); return; }
+    const { onDone, veil } = tour; tour = null; controls.target.copy(focus); controls.update(); onDone(); veil(0);
   }
 
   // Placing decor: an outline (gold, or red where it won't fit) and a ghost of a new piece.

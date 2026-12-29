@@ -64,7 +64,7 @@ test("TV's static firefly subset still samples the later Square lanterns", () =>
 test("reduced square dust plus restrained air uses fewer triangles than the previous particles", () => {
   const atmosphere = createVillageAtmosphere(), air = createVillageLightAir({ lamps });
   assert.equal(atmosphere.stats().particles, 16); assert.equal(atmosphere.stats().triangles + air.stats().triangles, 628);
-  assert.ok(VILLAGE_DUSK_LIGHTING.moon > .8 && VILLAGE_DUSK_LIGHTING.moon < 1); assert.ok(VILLAGE_DUSK_LIGHTING.sky >= .9 && VILLAGE_DUSK_LIGHTING.sky <= 1);
+  assert.ok(VILLAGE_DUSK_LIGHTING.moon > .8 && VILLAGE_DUSK_LIGHTING.moon < 1); assert.ok(VILLAGE_DUSK_LIGHTING.sky > 2 && VILLAGE_DUSK_LIGHTING.sky < 4, "a soft, wide sky light, so what the moon misses keeps its colour");
   air.dispose(); atmosphere.group.traverse(mesh => { if (mesh.isInstancedMesh) mesh.dispose(); }); const geometry = new Set(atmosphere.group.children.map(m => m.geometry)), material = new Set(atmosphere.group.children.map(m => m.material)); for (const g of geometry) g.dispose(); for (const m of material) m.dispose();
 });
 
@@ -76,13 +76,13 @@ test("empty lamp lists create no stray fireflies and all owned resources dispose
   layer.dispose(); layer.dispose(); layer.tick(.1); assert.deepEqual([meshes, geometries, materials], [2, 2, 2]); assert.equal(scene.children.length, 0); assert.equal(layer.group.children.length, 0);
 });
 
-test("fine stone grain composes with the existing voxel finish without changing geometry or emissive glass", () => {
+test("the painted finish changes no geometry and leaves glowing glass its own", () => {
   const voxels = new Voxels(); voxels.block(0, 0, 0, 4, 3, .5, 0xaaa49b); voxels.block(1, 1, 0, 1, 1, .03, 0xffc88a, true);
   const group = voxels.build(), geometry = group.children.map(m => m.geometry), matricesBefore = group.children.map(m => Array.from(m.instanceMatrix.array)); finishVoxels(group);
   const shaders = group.children.map(mesh => { const kind = mesh.material.isMeshStandardMaterial ? "standard" : "basic", shader = { uniforms: {}, vertexShader: THREE.ShaderLib[kind].vertexShader, fragmentShader: THREE.ShaderLib[kind].fragmentShader }; mesh.material.onBeforeCompile(shader); return shader; });
-  assert.match(shaders[0].fragmentShader, /finGrainShow.*finPx \* 4/); assert.match(shaders[0].fragmentShader, /finNeutral/); assert.match(shaders[0].fragmentShader, /if \(finGrainShow > \.001\)/); assert.doesNotMatch(shaders[1].fragmentShader, /finGrainShow/);
-  assert.ok(shaders.every(s => s.uniforms.finNear && s.uniforms.finPitch)); assert.ok(VOXEL_FINISH.tone < .11 && VOXEL_FINISH.patch < .15 && VOXEL_FINISH.grain <= .06);
-  assert.equal(group.children[0].material.customProgramCacheKey(), "voxel-finish-lit-fidelity-1"); assert.notEqual(group.children[0].material.customProgramCacheKey(), group.children[1].material.customProgramCacheKey());
+  assert.match(shaders[0].fragmentShader, /finShow = 1\. - smoothstep\(\.35, 1\.1, finPx\)/, "fine lines go before they are smaller than a pixel"); assert.match(shaders[0].fragmentShader, /finNeutral \* finShow > \.01/, "only stone shows a brick, and only near"); assert.doesNotMatch(shaders[1].fragmentShader, /finNeutral/);
+  assert.ok(shaders.every(s => s.uniforms.finNear && s.uniforms.finPitch)); assert.ok(VOXEL_FINISH.brush < .08 && VOXEL_FINISH.brick <= .12 && VOXEL_FINISH.low > .75 && VOXEL_FINISH.high < 1.15, "calm colour: one tone, brushed, never speckled");
+  assert.match(group.children[0].material.customProgramCacheKey(), /^voxel-finish-/); assert.notEqual(group.children[0].material.customProgramCacheKey(), group.children[1].material.customProgramCacheKey());
   assert.deepEqual(group.children.map(m => m.geometry), geometry); assert.deepEqual(group.children.map(m => Array.from(m.instanceMatrix.array)), matricesBefore);
   for (const mesh of group.children) { mesh.dispose(); mesh.material.dispose(); }
 });

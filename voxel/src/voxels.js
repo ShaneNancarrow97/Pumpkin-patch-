@@ -30,6 +30,8 @@ export function gemGeometry() {
 
 // How many things have been built so far: whoever lights them can tell when there is something new.
 export const built = { count: 0 };
+// What a finished group holds: its boxes, slabs and copies, in how many meshes.
+export function tally(group) { const all = { boxes: 0, meshes: 0 }; group.traverse((o) => { if (!o.isMesh) return; all.meshes++; if (o.isInstancedMesh) all.boxes += o.count; }); return all; }
 
 // Collects boxes, then builds them as two instanced meshes: lit voxels that
 // cast and take shadows, and glowing voxels that ignore light (and bloom).
