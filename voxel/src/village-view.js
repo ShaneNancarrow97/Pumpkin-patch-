@@ -431,7 +431,7 @@ export function createVillageView(canvas, state, hooks = {}) {
     if (!on || !owner?.getWorldPosition) return;
     if (material === "cursed-spores" && target) { owner.getWorldPosition(toolPoint);blight.rooting(target.x,target.z,toolPoint.x,toolPoint.y+1.05,toolPoint.z,progress);return; }
     const kind = ["logs", "hardwood"].includes(material) ? "axe" : ["stone", "iron", "moonstone", "clay", "star-amber"].includes(material) ? "pickaxe" : null;
-    if (!kind) return;
+    if (!kind || owner.userData?.solid) return;                      // a modelled owner brings their own
     let tool = handTools.get(kind);
     if (!tool) {
       const v = new Voxels();

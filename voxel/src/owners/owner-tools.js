@@ -29,7 +29,7 @@ const MAKE = {
   },
   trowel() {
     return { parts: [part(shaft(-.045, .055, .0155), C.wood), part(new THREE.CylinderGeometry(.0085, .0085, .06, 8), C.steel, at(0, .08, .008, .2)),
-      part(new THREE.SphereGeometry(.036, 14, 10), C.steel, at(0, .15, .012, .06, 0, 0, [1, 1.75, .3])), part(new THREE.SphereGeometry(.0165, 10, 8), C.gold, at(0, -.048, 0))] };
+      part(leaf(.034, .1, .215), C.steel, at(0, 0, .01, .05)), part(new THREE.SphereGeometry(.0165, 10, 8), C.gold, at(0, -.048, 0))] };
   },
   axe() {
     return { parts: [part(tube([[0, -.2, -.012], [0, -.05, .004], [0, .12, -.004], [0, .34, .004]], .0145), C.wood), part(new THREE.SphereGeometry(.0185, 10, 8), C.wood2, at(0, -.2, -.012)),
@@ -52,6 +52,12 @@ const MAKE = {
     return { parts: [...half(1), ...half(-1), part(new THREE.BoxGeometry(.016, .012, .19), C.gold, at(0, -.012, 0))] };
   },
 };
+// A trowel's blade: broad at the shoulders, hollowed, drawn out to a point.
+function leaf(wide, from, to) {
+  const g = new THREE.SphereGeometry(1, 16, 14), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const t = (p.getY(i) + 1) / 2, side = Math.sqrt(Math.max(1e-6, 1 - (t * 2 - 1) ** 2)), x = p.getX(i) / side * wide * Math.min(1, t * 7) ** .5 * (1 - t) ** .55 * (1 + .5 * t); p.setXYZ(i, x, from + (to - from) * t, p.getZ(i) * .0065 + x * x * 7 - .004); }
+  g.computeVertexNormals(); return g;
+}
 // A blade: w thick, from h0 high at its root to h1 at its edge, d deep.
 function wedge(w, h0, h1, d) { const g = new THREE.BoxGeometry(w, 1, d, 1, 1, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getZ(i) / d + .5; p.setXYZ(i, p.getX(i) * (1 - t * .72), p.getY(i) * (h0 + (h1 - h0) * t * t), p.getZ(i)); } g.translate(0, 0, d / 2); g.computeVertexNormals(); return g; }
 function horn(side) { const g = new THREE.CylinderGeometry(.004, .023, .26, 8, 6), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) / .26 + .5; p.setXYZ(i, p.getX(i) * .8, .335 - t * t * .07 + p.getZ(i), side * (t * .26 + .012)); } g.computeVertexNormals(); return part(g, C.steel); }

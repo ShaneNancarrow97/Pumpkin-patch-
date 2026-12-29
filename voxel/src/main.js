@@ -15,6 +15,7 @@ import { showFirstCooking } from "./ui/cooking-reveal.js";
 import { installPremiumIcons, premiumIcon } from "./ui/premium-icons.js";
 import * as THREE from "three";
 import "./mountain-assets.js";
+import "./owners/owner-assets.js";
 import { createMenuMemory } from "./ui/menu-memory.js";
 import { createStockPopover } from "./ui/stock-popover.js";
 import { markPurchaseSurfaces } from "./ui/purchase-surfaces.js";

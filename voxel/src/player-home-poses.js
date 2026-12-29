@@ -42,7 +42,7 @@ export function clearHomePose(actor){
 }
 export function applyHomePose(actor,{who,outfit,look,kind,target,time=0}){
  // The modelled owners sit, read and stroke a pet by themselves (owners/owner-motion.js).
- if(actor?.userData?.solid){const at=target?.pose,o=target?.origin??{x:0,z:0};actor.userData.live({time,moving:false,yaw:at?(at.rotation??0)*Math.PI/180:null,deed:{kind:kind==='pet'?'pet':at?kind:'browse',seat:target?.seat??null},look:kind==='pet'?{x:o.x+target.x,y:.35,z:o.z+target.z}:null});return true;}
+ if(actor?.userData?.solid){const at=target?.pose,o=target?.origin??{x:0,z:0};actor.userData.live({time,moving:false,yaw:at?(at.rotation??0)*Math.PI/180:null,deed:{kind:kind==='pet'?'pet':at?kind:'browse',seat:target?.seat??null,reach:target?.reach??null,at:kind==='pet'?{x:o.x+target.x,y:.46,z:o.z+target.z}:null},look:kind==='pet'?{x:o.x+target.x,y:.35,z:o.z+target.z}:null});return true;}
  const d=actor?.userData;if(!d?.show||!d.idle?.[0])return false;
  let old=originals.get(actor);if(!old){const mesh=actor.children[0].children.find(m=>m.isMesh);old={texture:d.playerFrontTexture??mesh?.material.map,geometry:d.idle[0],book:null};originals.set(actor,old);}
  const base=!outfit||outfit.endsWith('-base'),petting=base&&kind==='pet'&&!!d.playerAnimate,drawn=base&&kind!=='pet'&&texture.image&&poses[who]?.[kind]&&(kind!=='read'||target?.pose);

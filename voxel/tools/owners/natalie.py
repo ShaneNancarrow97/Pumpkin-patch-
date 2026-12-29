@@ -24,7 +24,7 @@ H = dict(
     lids=dict(up=27, low=17, tilt=2.6, lean=.84, lean_low=1.12, span=54, out=5),
     mouth_w=.0298, mouth_y=-.0600, mouth_up=.0092, mouth_gap=.0105, mouth_bow=.0014, mouth_z=.0880, lip_u=.0060, lip_l=.0080, lip_out=.0040, teeth=.0085)
 SKIN, BLUSH, HAIR, SHINE, BROW, INK = [hexa(c) for c in ("#fbcdaa", "#f09a86", "#352d3c", "#83769c", "#33242a", "#8d8696")]
-KNIT, KNIT2, KNIT0, TROUSER, LEATHER, SOLE, GOLD, METAL, STITCH, DARK, LACE = [hexa(c) for c in ("#735f38", "#927d51", "#4b3e25", "#4c4552", "#403845", "#6b4a30", "#f0bd58", "#dcd3cb", "#eabf52", "#2c2636", "#322b37")]
+KNIT, KNIT2, KNIT0, TROUSER, LEATHER, SOLE, GOLD, METAL, STITCH, DARK, LACE = [hexa(c) for c in ("#735f38", "#927d51", "#4b3e25", "#4c4552", "#403845", "#4d3b33", "#f0bd58", "#dcd3cb", "#eabf52", "#2c2636", "#322b37")]
 IRIS = ((.12, .20, .42), (.25, .47, .78), (.58, .82, .98))
 ME = Owner(H, JOINTS, EYES, HK, .006, .96)
 FORM, scalp, to_head, of_head, on_head, on_face, S, E, W = ME.form, ME.scalp, ME.to_head, ME.of_head, ME.on_head, ME.on_face, ME.S, ME.E, ME.W

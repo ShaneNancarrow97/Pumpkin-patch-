@@ -63,7 +63,7 @@ export class OwnerMotion {
     // Arms can reach for something as legs reach for the ground; these are the bones that follow a hand.
     this.arms = ["_r", "_l"].map((s, i) => { const [a, c, h] = ["upperarm", "lowerarm", "hand"].map((k) => b[k + s]), under = []; for (let k = h; k < n; k++) { let p = k; while (p > h) p = this.parent[p]; if (p === h) under.push(k); } return { side: i ? 1 : -1, a, c, h, under, long: [c, h].map((q) => hypot(this.at[q * 3], this.at[q * 3 + 1], this.at[q * 3 + 2])) }; });
     this.posture = {}; for (const name of new Set([style.stand, ...style.gaits.map((g) => g[0])])) this.posture[name] = this.carriage(name);
-    this.seat = 0; this.seatHigh = null; this.held = { kind: null, k: 0, at: [0, 0, 0], turn: [0, 0, 0, 1], share: 0 };
+    this.seat = 0; this.seatHigh = this.seatFar = null; this.held = { kind: null, k: 0, at: [0, 0, 0], turn: [0, 0, 0, 1], share: 0 };
   }
   // How a drawn move holds itself, over the whole of it: the lean of the back and the bow of the head.
   carriage(name) {
@@ -146,7 +146,7 @@ export class OwnerMotion {
     this.gazing(dt, look, gap, calm);
     this.forward(0);
     this.feet(dt, ground, yaw);
-    this.holding(dt);
+    this.holding(dt); this.stroking(deed);
     this.hanging.step(dt, { settle: this.settle, breeze: calm ? .2 : breeze, air });
     this.faces(dt, talking, calm);
     this.settle = false;
@@ -195,7 +195,7 @@ export class OwnerMotion {
       if (on) d.beat = deed.beat ?? d.t / .62;
       const share = how.swing ? swingAt(how.swing, d.beat) : how.hold ? mix(how.from, how.to, .5 + .5 * sin(d.t * how.hold)) : how.loop ? wrap(d.share) : mix(how.from ?? 0, how.to ?? 1, d.share);
       this.over(how.move, share, d.k, how.upper ? this.upper : null);
-      if (how.seat) { this.seat = max(this.seat, d.k); if (on) this.seatHigh = deed.seat ?? null; } if (!how.upper) this.free = max(this.free, d.k);
+      if (how.seat) { this.seat = max(this.seat, d.k); if (on) { this.seatHigh = deed.seat ?? null; this.seatFar = deed.reach ?? null; } } if (!how.upper) this.free = max(this.free, d.k);
     }
     this.deeds = this.deeds.filter((d) => d.k > .01 || (deed?.kind === d.kind && d === this.deeds.at(-1)));
     const { local, own } = this;
@@ -205,6 +205,8 @@ export class OwnerMotion {
     this.hips[1] -= this.dip[0] * this.leg + (1 - min(1, this.k)) * .02 * this.going; this.hips[0] *= mix(1, .75, this.going); this.hips[2] *= mix(1, .35, this.going);
     // On a seat, their weight rests at its height.
     if (this.seat > 0 && this.seatHigh) this.hips[1] += (this.seatHigh / this.scale + .095 - this.P0[this.hipBone * 3 + 1] - this.hips[1]) * this.seat;
+    // And they sit far enough forward for the knees to come over its front edge.
+    if (this.seat > 0 && this.seatFar) this.hips[2] += max(0, this.seatFar / this.scale + .075 - this.P0[this.hipBone * 3 + 2] - this.hips[2] - this.legs[0].a) * this.seat;
     // They hold themselves as the speed asks, unless they are busy.
     const hold = 1 - this.free, straight = ((table(LEAN, s) * PI) / 180 - back) * hold, up = ((table(BOW, s) * PI) / 180 - head) * hold - straight;
     if (hold > .01) { this.lay("pelvis", 1, 0, 0, straight * .25); this.lay("spine_01", 1, 0, 0, straight * .45); this.lay("spine_02", 1, 0, 0, straight * .3); this.lay("neck_01", 1, 0, 0, up * .5); this.lay("Head", 1, 0, 0, up * .5); }
@@ -217,6 +219,8 @@ export class OwnerMotion {
   // Head and eyes: to what they look at, else where they are about to go. Eyes first, then the head, a little of the back.
   gazing(dt, look, gap, calm) {
     let yaw = clamp(gap * .7, -.8, .8), pitch = 0;
+    // Over a book the eyes run along its lines, and now and then turn the page.
+    const top = this.deeds.at(-1); if (top && DEEDS[top.kind].tool?.kind === "book") { look = null; pitch = -.62; yaw = .1 * (wrap(top.t / 2.6) * 2 - 1); }
     if (look) { const dx = look.x - this.x, dz = look.z - this.z, d = hypot(dx, dz); yaw = turnTo(atan2(dx, dz) - this.yaw); pitch = atan2((look.y ?? this.y + this.owner.eyes * this.scale) - this.y - this.owner.eyes * this.scale, max(d, .3)); if (abs(yaw) > 1.75 || d < .05) yaw = pitch = 0; }
     this.dart[2] -= dt; if (this.dart[2] < 0 && !calm) { this.dart[0] = (this.random() - .5) * .16; this.dart[1] = (this.random() - .5) * .07; this.dart[2] = .7 + this.random() * 2.4; }
     const g = this.gaze, e = this.eyes, tY = clamp(yaw, -1.05, 1.05), tP = clamp(pitch, -.5, .42), k = near(6.5, dt);
@@ -318,9 +322,15 @@ export class OwnerMotion {
       const pour = how.pour * smooth(.02, .22, H.share) * (d ? d.k : 0); H.pour = pour; H.turn = [sin(pour / 2), 0, 0, cos(pour / 2)]; H.at = r.at;
     } else {
       const l = hand(L), lap = how.grip === "lap"; H.at = [0, 1, 2].map((c) => (r.at[c] + l.at[c]) / 2);
-      if (lap) { H.at = [0, P[this.bone.spine_02 * 3 + 1] + .02, P[this.bone.spine_02 * 3 + 2] + .27]; H.turn = [sin(.32), 0, 0, cos(.32)]; for (const a of [R, L]) this.grab(a, [a.side * .135, H.at[1] - .012, H.at[2] - .02], d ? d.k : 0); }
+      if (lap) { H.at = [0, P[this.bone.spine_02 * 3 + 1] + .02, P[this.bone.spine_02 * 3 + 2] + .27]; H.turn = [-sin(.3), 0, 0, cos(.3)]; for (const a of [R, L]) this.grab(a, [a.side * .135, H.at[1] - .012, H.at[2] - .02], d ? d.k : 0); }
       else { H.at[2] += .1; H.at[1] = max(H.at[1] + .02, .13); H.turn = [0, 0, 0, 1]; for (const a of [R, L]) this.grab(a, [H.at[0] + a.side * .15, H.at[1] - .01, H.at[2] - .015], (d ? d.k : 0) * .8); }
     }
+  }
+  // A hand goes out to the back of a pet, along it and home again.
+  stroking(deed) {
+    const d = this.deeds.at(-1), at = deed?.at; if (!at || d?.kind !== "pet") return;
+    const S = this.scale, dx = (at.x - this.x) / S, dz = (at.z - this.z) / S, sy = sin(this.yaw), cy = cos(this.yaw), run = sin(d.t * 3.4);
+    this.grab(this.arms[0], [dx * cy - dz * sy + run * .05, (at.y - this.y) / S + .02 - abs(run) * .012, dx * sy + dz * cy - .02], d.k);
   }
   // Brings a palm to a place: the arm swings there and the elbow opens or shuts, keeping its side.
   grab(arm, to, k) {

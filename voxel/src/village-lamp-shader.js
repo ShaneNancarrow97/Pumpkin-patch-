@@ -55,7 +55,7 @@ const PLACE = `vec3 lampEye = (vec4(vViewPosition, 0.) * viewMatrix).xyz, lampAt
 const GLEAM = `vec3 lampHalf = normalize(normalize(lampTo) + normalize(lampEye));`;
 // kind: "face" for built things, "ground" for the earth (which also gathers shade at the foot of things),
 // "paving" the same with wet stone's glint (village-ground-shader.js says how wet), "person" for a painted figure, lit
-// all over, "water" for what mirrors the lamps.
+// all over, "figure" for a modelled one, lit rather more on the side that faces the lamp, "water" for what mirrors the lamps.
 const LIT = {
   face: `${PLACE} vec3 lampLit = villageLamp(lampAt, inverseTransformDirection(nonPerturbedNormal, viewMatrix)); ${GLEAM}
     vec3 lampCoat = lampPaint(diffuseColor.rgb); totalEmissiveRadiance += lampRise(lampN) * lampCoat + lampLit * (lampCoat * lampFacing(lampN) + vec3(.55, .5, .45) * lampTone.y * (1. - roughnessFactor) * pow(max(0., dot(lampN, lampHalf)), 28.));`,
@@ -64,6 +64,7 @@ const LIT = {
     totalEmissiveRadiance += lampLit * (diffuseColor.rgb * lampFacing(lampN) + vec3(.95, .86, .74) * lampTone.y * (mix(.05 * pow(lampDot, 12.), .46 * pow(lampDot, 64.) + .1 * pow(lampDot, 14.), groundWet) + groundPool * 1.8 * pow(lampDot, 340.)));
     totalEmissiveRadiance += (vec3(.03, .027, .05) * groundWet * lampGraze + (groundSky(normalize(lampEye)) * (.42 + .7 * lampGraze) + lampLit * .05) * groundPool) * (.35 + .65 * lampHere.b);`,
   person: `${PLACE} vec3 lampLit = villageLamp(lampAt, vec3(0.)); totalEmissiveRadiance += lampLit * diffuseColor.rgb * .82;`,
+  figure: `${PLACE} vec3 lampLit = villageLamp(lampAt, vec3(0.)); totalEmissiveRadiance += lampLit * diffuseColor.rgb * mix(.82, 1.05 * lampFacing(lampN), .55);`,
   water: `${PLACE} vec3 lampLit = villageLamp(lampAt, vec3(0.)); ${GLEAM} vec3 lampRay = reflect(-normalize(lampEye), lampN); lampRay.y = max(.02, lampRay.y); float lampGraze = 1. - clamp(dot(lampN, normalize(lampEye)), 0., 1.);
     totalEmissiveRadiance *= .3 + .7 * lampHere.b;
     totalEmissiveRadiance += lampLit * (diffuseColor.rgb * .5 + vec3(.9, .85, .8) * .3 * pow(max(0., dot(lampN, lampHalf)), 70.)) + lampMirror(lampAt, lampRay) * (.12 + .75 * lampGraze * lampGraze);`,
@@ -72,7 +73,7 @@ const SHADE = {
   face: `{ float lampDim = lampShade(lampAtWorld.xz); reflectedLight.directDiffuse *= lampDim; reflectedLight.directSpecular *= lampDim; }`,
   ground: `{ float lampDim = lampShade(lampAtWorld.xz); reflectedLight.directDiffuse *= lampDim; reflectedLight.directSpecular *= lampDim; reflectedLight.indirectDiffuse *= mix(1., lampHere.b, lampTone.z); }`,
 };
-SHADE.paving = SHADE.ground; SHADE.person = SHADE.water = SHADE.face;
+SHADE.paving = SHADE.ground; SHADE.person = SHADE.figure = SHADE.water = SHADE.face;
 
 // Adds the lamps to a lit material's fragment shader (Standard, Phong or Lambert, all as three writes them).
 export function lampFragment(source, kind = "face", pars = "") {

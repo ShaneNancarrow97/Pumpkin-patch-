@@ -464,6 +464,18 @@ export function createPlaces({ scene, state, character, visitorModel, pumpkinTem
     const high = highs.length ? Math.min(.95, highs.sort((p, q) => p - q)[Math.floor(highs.length / 3)]) : .5;
     seats.set(key, high); return high;
   }
+  // How far out its front edge is from where they sit, felt from ahead at shin height.
+  const edges = new Map();
+  function seatFar(target) {
+    const at = target?.pose, piece = pieces.get(target?.instance); if (!at || !piece) return null;
+    const key = `${target.instance}:${at.x}:${at.z}:${at.rotation}`; if (edges.has(key)) return edges.get(key);
+    const o = ORIGIN.room, a = (at.rotation ?? 0) * Math.PI / 180, fx = Math.sin(a), fz = Math.cos(a), high = seatHigh(target) - .1; let far = 0;
+    for (const side of [-.14, 0, .14]) {
+      feel.set(new THREE.Vector3(o.x + at.x + fx * 1.6 + side * Math.cos(a), high, o.z + at.z + fz * 1.6 - side * Math.sin(a)), new THREE.Vector3(-fx, 0, -fz));
+      const hit = feel.intersectObject(piece.group, true).find((h) => h.object.visible); if (hit) far = Math.max(far, 1.6 - hit.distance);
+    }
+    edges.set(key, far); return far;
+  }
 
   return {
     get petTextures() { return [...homePetTextures, ...ownerHomeTextures]; },
@@ -495,7 +507,7 @@ export function createPlaces({ scene, state, character, visitorModel, pumpkinTem
       const actor=actors.find(a=>a.who===who)?.model;if(!actor||place?.kind!=="room")return false;
       const key=kind+":"+(target.instance??target.pet??target.book??"");
       if(resting.get(who)!==key){clearHomePose(actor);resting.set(who,key);if(kind==="pet")pets?.react(target.pet,{x:actor.position.x-ORIGIN.room.x,z:actor.position.z});}
-      return applyHomePose(actor,{who,outfit:state.wardrobe.equipped[who],look:activeLook(state,who),kind,target:actor.userData.solid?{...target,seat:seatHigh(target),origin:ORIGIN.room}:target,time});
+      return applyHomePose(actor,{who,outfit:state.wardrobe.equipped[who],look:activeLook(state,who),kind,target:actor.userData.solid?{...target,seat:seatHigh(target),reach:seatFar(target),origin:ORIGIN.room}:target,time});
     },
     clearPlayerRest(who) {
       const actor=actors.find(a=>a.who===who)?.model;if(actor)clearHomePose(actor);resting.delete(who);

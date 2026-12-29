@@ -159,7 +159,7 @@ export function dressVillageLamps(root) {
     if (!o.material) return;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (m.userData.villageLamp || !(m.isMeshStandardMaterial || m.isMeshPhongMaterial || m.isMeshLambertMaterial) || m.userData.leaves || m.userData.lampless) continue;
-      takeVillageLamp(m, m.userData.villageWater ? "water" : m.map && !o.isInstancedMesh ? "person" : "face"); count++;
+      takeVillageLamp(m, m.userData.lampKind ?? (m.userData.villageWater ? "water" : m.map && !o.isInstancedMesh ? "person" : "face")); count++;
     }
   });
   return count;

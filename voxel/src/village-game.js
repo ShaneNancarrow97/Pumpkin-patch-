@@ -33,6 +33,8 @@ import { QUEST_BY_ID, BLUEPRINTS } from "./content/village-quests.js";
 import { INSIDES, DOOR_NORMAL } from "./village-view.js";
 import { moveVillageWalker, moveVillageHallWalker, villageCellFree, villageWalkObstacles, VILLAGE_WALK_RADIUS } from "./rules/village-navigation.js";
 import { animateSprite } from "./sprite-voxels.js";
+import { isSolid } from "./owners/owner-actor.js";
+import { dressVillageLamps } from "./village-lamplight.js";
 import { LEAN } from "./world.js";
 import { gaitPhase, BASE_OWNER_STRIDE } from "./directional-sprite-math.js";
 import { createVillageConversation } from "./ui/village-conversation.js";
@@ -80,7 +82,7 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
   const pos={x:ARRIVAL.spawn[0],z:ARRIVAL.spawn[1]},heading={x:0,z:-1},keys=new Set();
   const spriteRight=new THREE.Vector3(),spriteForward=new THREE.Vector3();
   const resourceTargetStats={passes:0,nodePositionsChecked:0,nodeEligibilityChecks:0,nearbyNodes:0};
-  let actorAppearance="",ownerMoving=false,ownerFront=false;
+  let actorAppearance="",ownerMoving=false,ownerFront=false,ownerLived=false,speakingWith=null;
   const dialogue=conversationView({portrait,narration,savePrefs,onChoice(index,meta){
     if(meta?.choice&&!dialogueChoices.has(meta.choice))return false;
     if(greeting){
@@ -172,7 +174,7 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
     cancelGather();releaseInput();closePanel();const f=FOLK_BY_ID[id]??HOST_BY_ID[id];dialogueDone=done;chat=null;greeting=null;view.folk.mood(id,"talk");
     dialogueChoices=new Set([...(Array.isArray(lines)?lines:[lines]).flatMap(line=>line?.choices??[]),...(options.choices??[])]);
     const neighbour=neighbourFeet(id);if(neighbour&&Math.hypot(neighbour.x-pos.x,neighbour.z-pos.z)<9)view.dialogueCamera?.begin({...pos,y:actor?.position.y},neighbour);
-    dialogueCameraOwned=!!view.dialogueCamera?.active;
+    dialogueCameraOwned=!!view.dialogueCamera?.active;speakingWith=id;
     dialogue.open({id,name:f?.name??id,role:f?.role??"",lines,friendship:M.friendshipWith(state(),id),heading:headingText,...options});
     updateOwnerView(false,true);
   }
@@ -482,7 +484,7 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
     if(node.kind!=="blight"&&(s.village.materials[node.material]??0)>=M.villageMaterialCapacity(s)){notice("Your satchel is full for this material.");return false;}
     guideResource(node);
     if(Math.hypot(node.x-pos.x,node.z-pos.z)>GATHER_REACH){centre();notice("Walk to the marked resource to use your tool.");return false;}
-    releaseInput();offered=null;animateSprite(actor,clock,false,0,who==="shane"?1.7:0);actor?.userData.playerAnimate?.({who,outfit:s.wardrobe.equipped[who],facing:"front",angle:0,phase:0,walking:false,time:clock,age:clock,dx:0,controlled:true});gather={id,kind:node.kind,material:node.material,target:{x:node.x,z:node.z},elapsed:0,strikes:0,job:++gatherSerial,duration:node.kind==="blight"?2:gatherTool(node.material)==="hands"?.55:.95};
+    releaseInput();offered=null;if(!isSolid(actor)){animateSprite(actor,clock,false,0,who==="shane"?1.7:0);actor?.userData.playerAnimate?.({who,outfit:s.wardrobe.equipped[who],facing:"front",angle:0,phase:0,walking:false,time:clock,age:clock,dx:0,controlled:true});}gather={id,kind:node.kind,material:node.material,target:{x:node.x,z:node.z},elapsed:0,strikes:0,job:++gatherSerial,duration:node.kind==="blight"?2:gatherTool(node.material)==="hands"?.55:.95};
     root.classList.add("is-gathering");$("vg-gather").hidden=false;$("vg-gather-art").innerHTML=villageItemIcon(node.material);$("vg-gather-label").textContent=node.kind==="blight"?"Rooting out cursed fungus":gatherTool(node.material)==="axe"?"Chopping timber":gatherTool(node.material)==="pickaxe"?"Breaking stone":"Gathering by hand";$("vg-gather-fill").style.width="0%";
     view.gatherTool?.({actor,material:node.material,target:{x:node.x,z:node.z},progress:0,active:true});gatherSound(gather,"start");return true;
   }
@@ -494,21 +496,29 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
     if(!node||Math.hypot(node.x-pos.x,node.z-pos.z)>GATHER_REACH+.1){gatherSound(work,"cancel");return;}
     const result=M.gatherNode(state(),work.id);if(result?.full){gatherSound(work,"cancel");notice("Your satchel is full for this material.");}else if(result){gatherSound(work,"complete");waypoint=null;guidedObjectiveStep=null;changed(result.events);notice(result.cleared?(result.overflow?"Cursed fungus cleared · sample satchel full":"Cursed fungus cleared · spore sample collected"):`Gathered ${result.amount} ${MATERIALS.find(m=>m.id===result.material)?.name.toLowerCase()??result.material}`);}else gatherSound(work,"cancel");
   }
-  function placeActor(){if(!actor)return;actor.position.set(pos.x,view.inside ? .2 : (view.expansionGroundAt?.(pos.x,pos.z)??view.groundAt(pos.x,pos.z))+.04,-pos.z);}
+  const footing=(x,z)=>view.inside ? .2 : (view.expansionGroundAt?.(x,z)??view.groundAt(x,z))+.04;
+  function placeActor(){if(!actor)return;actor.position.set(pos.x,footing(pos.x,pos.z),-pos.z);}
+  // A modelled owner is told what is going on and does the rest: which way to face, the work in hand, whom to look at.
+  function gatherDeed(){const kind=gather.kind==="blight"?"hands":gather.expansion?"pickaxe":gatherTool(gather.material);return kind==="hands"?{kind,share:gather.elapsed/gather.duration}:{kind,beat:(gather.elapsed-GATHER_CONTACTS[0])/.5+1};}
+  function liveOwner(moving=false){
+    ownerLived=true;if(!actor.visible)return;
+    const met=dialogue.active&&speakingWith?neighbourFeet(speakingWith):null,at=gather?.target??met,near=moving||at?null:offered,eyes=met??near;
+    actor.userData.live({time:clock,moving,heading:at?{x:at.x-actor.position.x,z:-at.z-actor.position.z}:heading,deed:gather?gatherDeed():null,look:eyes&&Number.isFinite(eyes.x)?{x:eyes.x,y:met||near?.type==="village-folk"?actor.position.y+1.75:actor.position.y+.8,z:-eyes.z}:null,ground:(x,z)=>footing(x,-z),calm:!!prefs.reducedMotion||!!state().paused});
+  }
   function updateOwnerView(moving=false,front=false){
     if(!actor)return;
-    ownerMoving=moving;ownerFront=front;
+    ownerMoving=moving;ownerFront=front;if(isSolid(actor)){liveOwner(moving);return;}
     const dxCam=view.camera.position.x-actor.position.x,dzCam=view.camera.position.z-actor.position.z;actor.rotation.y=Math.atan2(dxCam,dzCam);const lean=actor.children[0];if(lean){lean.rotation.x=-LEAN;const pitch=Math.atan2(view.camera.position.y-actor.position.y-1.2,Math.hypot(dxCam,dzCam));lean.scale.y=Math.min(1.6,1/Math.cos(Math.max(0,pitch-LEAN)));}
     spriteRight.set(1,0,0).applyQuaternion(view.camera.quaternion);spriteRight.y=0;spriteRight.normalize();view.camera.getWorldDirection(spriteForward);spriteForward.y=0;spriteForward.normalize();
     const across=heading.x*spriteRight.x+heading.z*spriteRight.z,away=heading.x*spriteForward.x+heading.z*spriteForward.z,baseView=state().wardrobe.equipped[who]===who+"-base",facing=front?"front":idle>1.2&&!baseView?"front":Math.abs(across)>Math.abs(away)*.75?"side":away>0?"back":"front";
     animateSprite(actor,moving?walkingAge:clock,moving,moving?across:0,who==="shane"?1.7:0);actor.userData.playerAnimate?.({who,outfit:state().wardrobe.equipped[who],facing,angle:front?0:Math.atan2(across,-away),phase:gaitPhase(walkingAge*2.3,BASE_OWNER_STRIDE),keepFacingOnIdle:!front&&baseView,walking:moving,time:clock,age:moving?walkingAge:clock,dx:moving?across:0,controlled:true});
   }
   function appearanceKey(){return JSON.stringify([who,state().wardrobe?.equipped?.[who],M.activeLook(state(),who)]);}
-  function makeActor(){surveying=false;ownerMoving=ownerFront=false;if(actor){view.scene.remove(actor);actor.userData.dispose?.();}actor=scene.villageCharacter(who);if(actor){actorAppearance=appearanceKey();addMoonRim(actor,{lift:1.5});view.scene.add(actor);actor.visible=!view.director.active;placeActor();if(!view.director.active)view.play.reset(actor.position);}}
+  function makeActor(){surveying=false;ownerMoving=ownerFront=false;if(actor){view.scene.remove(actor);actor.userData.dispose?.();}actor=scene.villageCharacter(who);if(actor){actorAppearance=appearanceKey();if(isSolid(actor)){dressVillageLamps(actor);actor.userData.face(Math.atan2(heading.x,heading.z));}else addMoonRim(actor,{lift:1.5});view.scene.add(actor);actor.visible=!view.director.active;placeActor();if(!view.director.active)view.play.reset(actor.position);}}
   function refreshAppearance(){
     if(!active||!actor||actorAppearance===appearanceKey())return false;
     const replacement=scene.villageCharacter(who);if(!replacement)return false;
-    const previous=actor;actor=replacement;actorAppearance=appearanceKey();addMoonRim(actor,{lift:1.5});
+    const previous=actor;actor=replacement;actorAppearance=appearanceKey();if(isSolid(actor)){dressVillageLamps(actor);actor.userData.face(Math.atan2(heading.x,heading.z));}else addMoonRim(actor,{lift:1.5});
     actor.position.copy(previous.position);actor.rotation.copy(previous.rotation);actor.visible=previous.visible;view.scene.add(actor);
     // Reapply the same travelled foot phase to the new outfit. No travel,
     // camera, menu, control or saved-state transition belongs to a recolour.
@@ -546,7 +556,9 @@ export function createVillageGame({ state, scene, save, notice, closeMenus = () 
     if(waypoint&&!finder.hidden){const dx=waypoint.x-pos.x,dz=-(waypoint.z-pos.z),right=new THREE.Vector3(1,0,0).applyQuaternion(view.camera.quaternion),forward=view.camera.getWorldDirection(new THREE.Vector3());right.y=forward.y=0;right.normalize();forward.normalize();const a=Math.atan2(dx*right.x+dz*right.z,dx*forward.x+dz*forward.z),arrows=["↑","↗","→","↘","↓","↙","←","↖"],arrow=arrows[(Math.round(a/(Math.PI/4))+8)%8],distance=Math.hypot(dx,dz);setText("vg-wayfinding",`${(waypoint.folkId?residentInteraction(waypoint.folkId).nearby:distance<(waypoint.nodeId?GATHER_REACH:3))?"●":arrow} ${waypoint.label} · ${Math.round(distance)} m`);}
     root.querySelectorAll('.vg-dock [data-vg-page]').forEach(b=>b.setAttribute("aria-current",villagePanelSection(page?.kind)===b.dataset.vgPage?"page":"false"));
   }
-  function tick(dt){
+  // Whatever else the frame held (a panel, a tool at work, a talk), a modelled owner goes on breathing.
+  function tick(dt){ownerLived=false;play(dt);if(active&&actor&&!ownerLived&&isSolid(actor))liveOwner();}
+  function play(dt){
     if(!active)return;clock+=dt;questReceipts.tick({blocked:busy()||decorate.active});reminder.hidden=!farmReminder.tick(dt,{paused:state().paused,blocked:busy()||decorate.active||!!questReceipts.active});wanderers.tick(dt,view.camera,{paused:state().paused,hidden:!!view.inside||!!view.activeExpansionArea||view.director.active||decorate.active});if(hudRefresh.due(now()))render();if(!actor)makeActor();if(!actor)return;
     const paused=!!state().paused;if(paused!==wasPaused){if(paused&&gather)cancelGather();else releaseInput();wasPaused=paused;}
     const cameraOwns=!!view.dialogueCamera?.active;

@@ -7,6 +7,8 @@
 // Walking up to the Velvet Bat's door offers to go in (✕, Enter, F or a tap); inside, walk out through the doorway.
 import * as THREE from "three";
 import "./mountain-assets.js";
+import "./owners/owner-assets.js";
+import { ownerFigure, ownersLoading } from "./owners/owner-actor.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -115,10 +117,10 @@ $("tour").addEventListener("click", () => {
 let sheets = null, actor = null, who = "shane", walking = false, age = 0, still = 0, facing = "front";
 const pos = { x: 58 * K, z: 12 * K }, heading = { x: 0, z: 1 }, move = { x: 0, y: 0 }, keys = new Set();
 const right = new THREE.Vector3(), forward = new THREE.Vector3();
-loadSpriteSheets().then((s) => { sheets = s; $("walk").disabled = false; }).catch(() => { $("walk").textContent = "Walk (sprites failed)"; });
+Promise.all([loadSpriteSheets(), ownersLoading()]).then(([s]) => { sheets = s; $("walk").disabled = false; }).catch(() => { $("walk").textContent = "Walk (sprites failed)"; });
 function makeActor() {
   if (actor) { view.scene.remove(actor); actor.userData.dispose?.(); }
-  actor = spriteActor(sheets, who); view.scene.add(actor); place();
+  actor = ownerFigure(who) ?? spriteActor(sheets, who); view.scene.add(actor); place();
 }
 function place() { actor.position.set(pos.x, view.inside ? .2 : view.groundAt(pos.x, pos.z) + .04, -pos.z); }
 function setWalk(on) {
@@ -214,6 +216,7 @@ function walk(dt, time) {
   view.play.look(lookX, lookY, dt); if (gp?.zoomIn) view.play.zoom(-1); if (gp?.zoomOut) view.play.zoom(1);
   view.play.follow({ x: actor.position.x, y: actor.position.y, z: actor.position.z }, dt);
   // Which way they're seen from: across the screen (side), away (back) or towards (front).
+  if (actor.userData.solid) { actor.userData.live({ time, moving, heading, ground: (x, z) => (view.inside ? .2 : view.groundAt(x, -z) + .04) }); return; }
   const hx = heading.x * right.x + heading.z * right.z, away = heading.x * forward.x + heading.z * forward.z;
   if (moving) facing = Math.abs(hx) > Math.abs(away) * .75 ? "side" : away > 0 ? "back" : "front";
   const shown = still > 1.2 ? "front" : facing;
@@ -222,6 +225,7 @@ function walk(dt, time) {
 }
 // Sprites turn to the camera and lean back as in the garden, so they stand 2.3 tall on screen.
 function faceCamera(f) {
+  if (f.userData.solid) return;
   const c = view.camera, dx = c.position.x - f.position.x, dz = c.position.z - f.position.z; f.rotation.y = Math.atan2(dx, dz);
   const lean = f.children[0]; if (lean) { const pitch = Math.atan2(c.position.y - f.position.y - 1.2, Math.hypot(dx, dz)); lean.rotation.x = -LEAN; lean.scale.y = Math.min(1.6, 1 / Math.cos(Math.max(0, pitch - LEAN))); }
 }

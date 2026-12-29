@@ -12,11 +12,11 @@ const HERE = dirname(fileURLToPath(import.meta.url)), [, , FROM, OUT, ALL] = pro
 const BONES = JSON.parse(readFileSync(join(HERE, "base/skeleton.json"))).bones;
 // What the game plays: name, how it is drawn (gait: feet on a beat; loop; once), frames a second.
 export const WANTED = [
-  ["idle-subtle", "loop", 12], ["idle-a", "loop", 12], ["idle-listening", "loop", 12], ["idle-shakeoff", "loop", 12], ["idle-foldarms", "loop", 12], ["idle-talking", "loop", 12], ["idle-lantern", "loop", 12],
-  ["walk", "gait", 24], ["walk-relaxed", "gait", 24], ["walk-female", "gait", 24], ["walk-happy", "gait", 24], ["walk-carry", "gait", 24], ["jog", "gait", 24], ["run-female", "gait", 24], ["sprint", "gait", 24],
-  ["farm-watering", "once", 15], ["farm-plantseed", "once", 20], ["farm-harvest", "once", 20], ["pick-up", "once", 20], ["pickup-table", "once", 20], ["shovel-dig", "once", 20], ["chop-tree", "loop", 24], ["mining", "loop", 24], ["kneel", "once", 20],
-  ["greeting", "once", 15], ["yes", "once", 15], ["head-nod", "loop", 12], ["clapping", "loop", 20], ["cheer-two-arms", "once", 20], ["victory", "once", 20], ["interact", "once", 15], ["consume", "loop", 12], ["push", "loop", 15],
-  ["sitting-enter", "once", 20], ["sitting-idle", "loop", 12], ["sitting-talking", "loop", 12], ["sitting-exit", "once", 20], ["driving", "loop", 8], ["dance-simple", "loop", 20], ["shiver", "loop", 24], ["tired-hunched", "loop", 12],
+  ["idle-subtle", "loop", 12], ["idle-listening", "loop", 12], ["idle-shakeoff", "loop", 12], ["idle-talking", "loop", 12],
+  ["walk-relaxed", "gait", 24], ["walk-happy", "gait", 24], ["run-female", "gait", 24], ["sprint", "gait", 24],
+  ["farm-watering", "once", 15], ["farm-plantseed", "once", 20], ["farm-harvest", "once", 20], ["pick-up", "once", 20], ["chop-tree", "loop", 24], ["mining", "loop", 24],
+  ["greeting", "once", 15], ["yes", "once", 15], ["clapping", "loop", 20], ["cheer-two-arms", "once", 20], ["victory", "once", 20], ["interact", "once", 15], ["consume", "loop", 12], ["push", "loop", 15],
+  ["sitting-idle", "loop", 12], ["sitting-talking", "loop", 12],
 ];
 const T = { 5120: ["getInt8", 1, 127], 5121: ["getUint8", 1, 255], 5122: ["getInt16", 2, 32767], 5123: ["getUint16", 2, 65535], 5125: ["getUint32", 4, 1], 5126: ["getFloat32", 4, 1] }, WIDE = { SCALAR: 1, VEC3: 3, VEC4: 4 };
 
