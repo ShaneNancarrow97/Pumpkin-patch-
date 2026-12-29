@@ -26,21 +26,23 @@ export function followTargetStep(current, previous, next, dt, rate = 12) {
 // back into automatic yaw: holding left/right would otherwise make a spiral.
 export function createFollowCameraRig(options = {}) {
   const config = { pitch: .46, distance: 6.8, minDistance: 4.8, maxDistance: 13,
-    minPitch: Math.PI * 20 / 180, maxPitch: Math.PI * 62 / 180,
+    // clearYaw(target, yaw, pitch, distance): the side to turn to when the one behind the subject is blocked.
+    clearYaw: null, minPitch: Math.PI * 20 / 180, maxPitch: Math.PI * 62 / 180,
     targetHeight: 1.3, positionRate: 12, orbitRate: 15, yawLimit: Infinity, ...options };
   let ready = false, target = { x: 0, y: config.targetHeight, z: 0 }, previous = { ...target };
   let yaw = 0, pitch = config.pitch, distance = config.distance, wantedYaw = yaw, wantedPitch = pitch, wantedDistance = distance, freeLook = 0;
   const boundYaw = value => Number.isFinite(config.yawLimit) ? clamp(finite(value), -config.yawLimit, config.yawLimit) : wrapFollowAngle(value);
+  const side = (at, angle, elevation = wantedPitch, reach = wantedDistance) => boundYaw(config.clearYaw ? config.clearYaw(at, angle, elevation, reach) : angle);
   const goal = pos => ({ x: finite(pos?.x), y: finite(pos?.y) + config.targetHeight, z: finite(pos?.z) });
   const api = {
     reset(pos, { heading, yaw: angle, pitch: elevation = config.pitch, distance: reach = config.distance } = {}) {
       ready = true; target = goal(pos); previous = { ...target };
-      yaw = wantedYaw = boundYaw(angle === undefined ? behindHeading(heading) : angle);
       pitch = wantedPitch = clamp(finite(elevation, config.pitch), config.minPitch, config.maxPitch);
       distance = wantedDistance = clamp(finite(reach, config.distance), config.minDistance, config.maxDistance); freeLook = 0;
+      yaw = wantedYaw = angle === undefined ? side(target, behindHeading(heading)) : boundYaw(angle);
       return api.state;
     },
-    recenter(heading) { wantedYaw = boundYaw(behindHeading(heading, wantedYaw)); wantedPitch = config.pitch; freeLook = 0; },
+    recenter(heading, pos = null) { wantedPitch = config.pitch; wantedYaw = side(pos ? goal(pos) : target, behindHeading(heading, wantedYaw)); freeLook = 0; },
     orbit(horizontal, vertical) {
       if (!horizontal && !vertical) return;
       wantedYaw = boundYaw(wantedYaw + finite(horizontal));
@@ -56,7 +58,7 @@ export function createFollowCameraRig(options = {}) {
     step(pos, dt, { heading, moving = false, worldDirected = false, holdTarget = false } = {}) {
       if (!ready) api.reset(pos, { heading });
       const t = clamp(finite(dt), 0, .25), next = goal(pos); freeLook = Math.max(0, freeLook - t);
-      if (moving && worldDirected && !freeLook) wantedYaw = boundYaw(behindHeading(heading, wantedYaw));
+      if (moving && worldDirected && !freeLook) wantedYaw = side(next, behindHeading(heading, wantedYaw));
       const k = 1 - Math.exp(-t * config.orbitRate);
       yaw = wrapFollowAngle(yaw + wrapFollowAngle(wantedYaw - yaw) * k);
       pitch += (wantedPitch - pitch) * k; distance += (wantedDistance - distance) * k;

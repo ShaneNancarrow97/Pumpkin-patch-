@@ -6,14 +6,14 @@ import { createWilds, wildsFootprint, wildsRoads, WILDS, REACH_BACK, CROWN, vill
 import { HAYRIDE_SITE } from "../src/content/hayride-layout.js";
 
 const inside = (rects, x, z) => rects.some((r) => x > r.x0 + 1e-6 && x < r.x1 - 1e-6 && z > r.z0 + 1e-6 && z < r.z1 - 1e-6);
-// Every tree as the box its whole model fills (foot at x, z), and the level tops of the ground.
+// Every tree as the box its whole model fills (foot at x, z), and the squares of the ground.
 function contents(wilds, from = wilds.group) {
   const tops = [], boxes = [], m = new THREE.Matrix4(), size = new THREE.Vector3(), centre = new THREE.Vector3();
   for (const mesh of from.children) {
     if (mesh.isInstancedMesh) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m); const b = mesh.geometry.boundingBox.clone().applyMatrix4(m); b.getSize(size); b.getCenter(centre); boxes.push({ foot: [m.elements[12], m.elements[14]], x: centre.x, y: centre.y, z: centre.z, w: size.x, h: size.y, d: size.z }); }
     else {
       const pos = mesh.geometry.getAttribute("position"), nor = mesh.geometry.getAttribute("normal");
-      for (let i = 0; i < pos.count; i += 4) if (nor.getY(i) === 1) tops.push({ x0: Math.min(pos.getX(i), pos.getX(i + 2)), x1: Math.max(pos.getX(i), pos.getX(i + 2)), z0: Math.min(pos.getZ(i), pos.getZ(i + 1)), z1: Math.max(pos.getZ(i), pos.getZ(i + 1)), y: pos.getY(i) });
+      for (let i = 0; i < pos.count; i += 4) if (nor.getY(i) > .3) tops.push({ x0: Math.min(pos.getX(i), pos.getX(i + 2)), x1: Math.max(pos.getX(i), pos.getX(i + 2)), z0: Math.min(pos.getZ(i), pos.getZ(i + 1)), z1: Math.max(pos.getZ(i), pos.getZ(i + 1)), y: Math.max(pos.getY(i), pos.getY(i + 1), pos.getY(i + 2), pos.getY(i + 3)) });
     }
   }
   return { tops, boxes };
@@ -24,7 +24,7 @@ test("the wilds lie outside the farm, grow back when it grows, and stay within b
   for (const stage of ["fresh", "grown"]) {
     if (stage === "grown") { s.festival.meadow = true; s.hayride.purchased = true; s.upgrades.plots = 4; wilds.sync(); }
     const rects = wildsFootprint(s), { tops, boxes } = contents(wilds);
-    assert.ok(tops.length > 3000 && boxes.length > 300, `${stage}: ${tops.length} tops, ${boxes.length} trees`);
+    assert.ok(tops.length > 2500 && boxes.length > 300, `${stage}: ${tops.length} tops, ${boxes.length} trees`);
     for (const t of tops) for (const x of [t.x0 + .25, t.x1 - .25]) assert.equal(inside(rects, x, (t.z0 + t.z1) / 2), false, `${stage}: ground at ${x},${t.z0}`);
     // Trees stand outside; their leaves may overhang the edge by a crown's reach.
     const core = rects.map((r) => ({ x0: r.x0 + CROWN, x1: r.x1 - CROWN, z0: r.z0 + CROWN, z1: r.z1 - CROWN }));
@@ -85,4 +85,18 @@ test("the wilds have another side for whoever walks the farm, hidden from the ca
   assert.equal(up, 0, "only the sides the camera above never sees");
   // It keeps to what the scene last asked for when the farm grows.
   wilds.beyond.visible = true; state.upgrades.plots = 4; wilds.sync(); assert.equal(wilds.beyond.visible, true);
+});
+
+test("the ground is one rolling sheet: neighbouring squares meet, no slope is a wall, and it is cheap", () => {
+  const s = M.freshState(), wilds = createWilds(new THREE.Scene(), s);
+  for (const stage of ["fresh", "grown"]) {
+    if (stage === "grown") { s.festival.meadow = true; s.hayride.purchased = true; s.upgrades.plots = 4; wilds.sync(); }
+    const at = new Map(); let faces = 0, steepest = 0, highest = 0;
+    for (const mesh of wilds.group.children) {
+      if (mesh.isInstancedMesh) continue; const p = mesh.geometry.getAttribute("position"); faces += mesh.geometry.index.count / 3;
+      for (let i = 0; i < p.count; i++) { const k = `${p.getX(i)},${p.getZ(i)}`, y = p.getY(i); highest = Math.max(highest, y); if (at.has(k)) assert.ok(Math.abs(at.get(k) - y) < 1e-4, `${stage}: a gap at ${k}`); else at.set(k, y); }
+      for (let i = 0; i < p.count; i += 4) for (const [a, b] of [[i, i + 1], [i + 1, i + 2], [i + 2, i + 3], [i + 3, i]]) steepest = Math.max(steepest, Math.abs(p.getY(a) - p.getY(b)) / Math.hypot(p.getX(a) - p.getX(b), p.getZ(a) - p.getZ(b)));
+    }
+    assert.ok(highest > 5 && steepest < .7, `${stage}: ${highest.toFixed(1)} high, slope ${steepest.toFixed(2)}`); assert.ok(faces < 14000, `${stage}: ${faces} triangles`);
+  }
 });

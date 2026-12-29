@@ -83,7 +83,7 @@ test("native annex geometry has positive finite instances and keeps both exit la
     });
     // Leaves lie in the lanes and guests walk over them; nothing that stands may.
     for (const b of solidBoxes(model, { trunks: true })) if (b.planting !== "leaf" && b.max.y > .15 && b.min.y < 2 && b.max.z > 24.7 + DROP && b.min.z < farmPathEnd(s)) for (const lane of [-3, 33]) assert.ok(b.min.x > lane + .7 || b.max.x < lane - .7, `${b.planting ?? "voxels"} blocks the exit at ${b.min.x.toFixed(2)},${b.min.z.toFixed(2)}`);
-    assert.equal(voxels, 2); assert.ok(planted > 6 && planted <= 30, `${planted} planted batches`); assert.ok(boxes > 500 && boxes < 20000);
+    assert.equal(voxels, 3, "what casts, what is too small to, and what glows"); assert.ok(planted > 6 && planted <= 30, `${planted} planted batches`); assert.ok(boxes > 500 && boxes < 20000);
     assert.equal(model.userData.plots, tier === 3 ? 18 : 24); assert.ok(boxes >= previous); previous = boxes;
   }
 });

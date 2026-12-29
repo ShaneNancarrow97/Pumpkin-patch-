@@ -85,6 +85,17 @@ function lobed(v, { R, H, s, lobes, groove, crease = 0.2, squash = 2.3, dimple =
   return { base: top[(R + 1) * N + R + 1], top: (x, z) => (Math.abs(x) <= R && Math.abs(z) <= R ? top[(x + R + 1) * N + z + R + 1] : 0) };
 }
 
+// The shadow of a pumpkin: plain boxes in three rounds, each as wide as the rind allows with its corners in it.
+export function shadowRounds({ s, back = 0, ...form }) {
+  const { R, H } = form, { inside } = lobeShape(form), rows = [.05, .2, .58, .78].map((k) => Math.round(H * k)), out = [];
+  for (let i = 0; i < 3; i++) for (const a of [.2, .39, .59, .785, .98, 1.18, 1.37]) {
+    const lo = Math.max(1, rows[i]), hi = Math.max(lo + 1, rows[i + 1]), holds = (k) => [lo, (lo + hi - 1) >> 1, hi - 1].every((y) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].every(([p, q]) => inside(Math.floor(p * Math.cos(a) * k), y, Math.floor(q * Math.sin(a) * k))));
+    let k = R; while (k > 1 && !holds(k)) k -= .25; k = Math.max(1, k - .1); const w = Math.cos(a) * k, d = Math.sin(a) * k;
+    out.push([-w * s, lo * s, -d * s, w * 2 * s, (hi - lo) * s, Math.max(1, d * 2 - back) * s]);
+  }
+  return out;
+}
+const rounds = (v, form, color) => shadowRounds(form).forEach((b) => v.cast(...b, color));
 // A woody stem rising from (x, y, z) in grid voxels: w wide (3 or 5), flared at
 // the foot, ridged (furrowed corners, light ridges), bending as `bend` says,
 // with a pale cut end.
@@ -153,6 +164,7 @@ function buildPumpkin(variety, size, shape) {
   const form = lobed(v, { ...at, R, H: Math.round(f.tall * 2 * R), lobes: f.lobes, groove: f.groove, squash: f.squash, crease: f.crease, dimple: f.dimple, warts: f.warts, seed: variety + 1, color: VARIETIES[variety].color, markings: variety === 4 });
   stem(v, at, 0, form.base, 0, 3, f.bend, f.wood);
   leafAndTendril(v, at, form, LEAF, [-0.5, -2.4, -0.9, -2.0, -.6][variety], { dir: [0.5, -0.4, 2.6, 0.9, .7][variety], turns: 1.6, radius: 1.6, length: 6 });
+  rounds(v, { ...f, s: at.s, R, H: Math.round(f.tall * 2 * R), seed: variety + 1 }, scale(VARIETIES[variety].color, .5));
   return v.build();
 }
 // A piñata pumpkin: the pumpkin's own body banded in fiesta paper (pink,
@@ -187,6 +199,7 @@ function buildPinata(size, shape) {
     const ang = i * 2.1 + .4;
     for (let k = 0; k < 6; k++) v.box(Math.cos(ang) * (1 + k) * s1 * 1.2, y - k * s1 * 1.1, Math.sin(ang) * (1 + k) * s1 * 1.2, s1 * .9, s1 * 1.4, s1 * .9, c);
   }
+  rounds(v, { ...f, s: at.s, warts: 0, R, H: Math.round(f.tall * 2 * R), seed: 1 }, 0x7a2a5a);
   return v.build();
 }
 export function sproutTemplate() {
@@ -209,6 +222,7 @@ export function bigPumpkin() {
   const form = lobed(v, { ...at, R, H: 37, lobes: 12, groove: 0.13, crease: 0.2, dimple: 0.26, color: 0xe8701a, carve });
   stem(v, at, 0, form.base, 0, 7, [[0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [-1, 0], [-1, 0], [-2, 0], [-3, 0], [-4, 0], [-4, 0], [-3, 0]], 0x8e8a3c);
   leafAndTendril(v, at, form, ["....###.....", "...#####....", "..#######...", ".#########..", "vvvvvvvvvvv.", ".##########.", "..########..", "...######...", "....###....."], -0.35, { dir: 0.45, turns: 1.8, radius: 3.4, length: 15 });
+  rounds(v, { s: at.s, R, H: 37, lobes: 12, groove: .13, crease: .2, dimple: .26, back: 12 }, 0x5c2410);
   return v.build();
 }
 

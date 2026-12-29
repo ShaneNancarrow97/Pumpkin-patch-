@@ -29,15 +29,16 @@ export function bed(x, z, plot) {
 // Meshes a height field over [x0, x1) x [z0, z1), `nx` by `nz` cells of G: rectangles of one height merge into a
 // single top quad, and the sides merge along their runs. Vertex colours only shade the sides. `farmView`: the
 // sides the management camera never sees (east, west, north) go in a child mesh, `far`, hidden until the play
-// camera turns about (scene.js shows it). A height of NaN is left out, for ground that stops where another begins.
-export function meshHeights(bounds, hgt, nx, nz, material, farmView = false) {
+// camera turns about (scene.js shows it). A height of NaN is left out, for ground that stops where another begins;
+// `flush` ground has no side at its south, east and west rims, since other ground meets it there on a level.
+export function meshHeights(bounds, hgt, nx, nz, material, farmView = false, flush = false) {
   const { x0, z0 } = bounds, near = { pos: [], nor: [], rgb: [], idx: [] }, far = farmView ? { pos: [], nor: [], rgb: [], idx: [] } : near;
   const quad = (b, corners, normal, shade) => {
     const n = b.pos.length / 3;
     for (const p of corners) { b.pos.push(...p); b.nor.push(...normal); b.rgb.push(shade, shade, shade); }
     b.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   };
-  const at = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz ? -0.5 : hgt[j * nx + i]);
+  const at = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz ? (flush && j >= 0 ? NaN : -0.5) : hgt[j * nx + i]);
   // Tops: greedy rectangles of equal height.
   const done = new Uint8Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {

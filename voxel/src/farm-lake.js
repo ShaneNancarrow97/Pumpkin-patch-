@@ -59,7 +59,7 @@ export function buildJetty() {
   for (const [dx, dy, dz, c] of [[-.18, -.42, 0, 0xe07a24], [.16, -.42, .08, 0xb9a8e0], [-.02, -.24, .02, 0xe8b23a]]) { v.block(bx + dx, dy, bz + dz, .26, .2, .26, c); v.block(bx + dx, dy + .2, bz + dz, .05, .07, .05, 0x4a6a34); }
   for (let i = 0; i < 7; i++) v.block(bx + .55 + i * .16, -.02 - Math.sin(i / 6 * Math.PI) * .22, bz + 1.1 - i * .02, .16, .035, .035, 0xb59a68);
   for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, px = x + s * (2.4 + r() * 15), pz = -1.9 - r() * 3.4, w = .26 + r() * .26; if (Math.hypot(px - bx, pz - bz) < 1.6) continue; v.block(px, -.49, pz, w, .03, w * .7, vary(0x466a3a, .1, r)); v.block(px + .05, -.49, pz, w * .7, .031, w, vary(0x3e6036, .1, r)); if (r() < .3) { v.block(px, -.45, pz, .13, .1, .13, 0xe6c8f0); v.block(px, -.36, pz, .06, .06, .06, 0xf2c84a); } }
-  for (let i = 0; i < 150; i++) { const s = i % 2 ? 1 : -1, px = x + s * (1.7 + r() * 27); reeds.add("tuft", px, -1.15 - r() * .55, { y: -.5, size: 1.05 + r() * .75, shape: (r() * 4) | 0, turn: r() * 3, ramp: r() < .75 ? "green" : "gold", light: .3 + r() * .35 }); }
+  for (let i = 0; i < 104; i++) { const s = i % 2 ? 1 : -1, px = x + s * (1.7 + r() * 27); reeds.add("tuft", px, -1.15 - r() * .55, { y: -.5, size: 1.2 + r() * .8, shape: (r() * 4) | 0, turn: r() * 3, ramp: r() < .75 ? "green" : "gold", light: .3 + r() * .35 }); }
   const wood = v.build(); wood.name = "The jetty"; group.add(wood); reeds.build(group);
   group.name = "The jetty and the bank"; group.visible = false; group.userData.groundFar = true; group.traverse((o) => { o.raycast = () => {}; o.castShadow = false; }); return group;
 }

@@ -24,7 +24,7 @@ const laying = (f) => f.slab ? f : { block: (...a) => f.block(...a), slab(x, y, 
 
 // One slope of slates. It faces `yaw` (0 is the writer's front); its eaves stand `out` from (x, z) and it runs `run` in
 // from there. half: half its width at the eaves, losing `shrink` by the top. lift: how much its corners rise.
-function slope(f, r, { x, y, z, yaw = 0, run, out = run, rise, kick, half, shrink = 0, cut = 1, lift = 0, far = .42, course = .36, thick = .06, slates, band = null, accent = null, moss = .03, worn = 0 }) {
+export function slope(f, r, { x, y, z, yaw = 0, run, out = run, rise, kick, half, shrink = 0, cut = 1, lift = 0, far = .42, course = .36, thick = .06, slates, band = null, accent = null, moss = .03, worn = 0 }) {
   const sn = Math.sin(yaw), cs = Math.cos(yaw), ts = courses(run, rise, kick, course, cut), n = ts.length - 1, holes = [], from = r() * 6;
   if (worn) for (let i = 0; i < 3; i++) holes.push([(r() * 1.6 - .8) * half, 1 + r() * (n - 3), .45 + r() * .5]);
   for (let k = 0; k < n; k++) {
@@ -42,7 +42,7 @@ function slope(f, r, { x, y, z, yaw = 0, run, out = run, rise, kick, half, shrin
   return ts;
 }
 // Rounded caps along a line: a ridge (level, or lifting at its ends) or a hip coming down a corner.
-function cap(f, r, x, y, z, { yaw = 0, pitch = 0, roll = 0, long, colour, size = 1 }) {
+export function cap(f, r, x, y, z, { yaw = 0, pitch = 0, roll = 0, long, colour, size = 1 }) {
   const sn = Math.sin(yaw), cs = Math.cos(yaw), c = () => vary(colour, .07, r);
   f.slab(x, y + .05 * size, z, long, .07 * size, .17 * size, c(), { yaw, pitch, roll, whole: true });
   for (const s of [-1, 1]) f.slab(x + s * .115 * size * sn, y - .005 * size, z + s * .115 * size * cs, long, .06 * size, .17 * size, c(), { yaw, pitch: s * .82, roll, whole: true });

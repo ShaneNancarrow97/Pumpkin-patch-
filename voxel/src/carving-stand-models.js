@@ -7,6 +7,9 @@
 import * as THREE from "three";
 import { Voxels, seeded, vary } from "./voxels.js";
 import { pumpkinBlock } from "./pumpkins.js";
+import { COL } from "./world.js";
+import { gableRoof, strut } from "./village-roofs.js";
+import { valance } from "./village-canvas.js";
 
 // Each design's face, cut into the pumpkin's front: 13 columns by 9 rows,
 // top row first; X is cut through. The menu shows these same lanterns.
@@ -155,23 +158,19 @@ export function buildStandBody({ benches = 1, designs = ["classic"], extras = []
   if (extras.includes("paint")) for (const x of [1.75, 2.05]) addPaintPot(v, x, .69, -1.86);
   if (extras.includes("stand")) addWroughtStand(v, 2.75, .69, -1.86, .8);
   for (let n = 0; n < 3; n++) { v.box(-.55 + n * .14, .71, -1.85, .025, .03, .16, 0xc8ccd6); v.box(-.55 + n * .14, .71, -1.7, .03, .03, .08, 0x5a3a24); }   // knives laid out
-  // A striped awning over the lantern wall, scalloped along its front with a
-  // bulb under every scallop, and a gable carrying the sign and a great lantern.
-  const STRIPES = [0xd8742a, 0x4a2a5c];
-  for (let row = 0; row < 4; row++) for (let n = 0; n < 20; n++) {
-    const x = -3.6 + n * .36, y = 3.22 - row * .08, z = -2.25 + row * .25;
-    v.box(x, y, z, .36, .08, .26, vary(STRIPES[n % 2], .04, r));
-  }
-  for (let n = 0; n < 20; n++) {
-    const x = -3.6 + n * .36, c = vary(STRIPES[n % 2], .04, r), z = -1.24;
-    v.box(x, 2.98, z, .36, .22, .04, c); v.box(x + .05, 2.92, z, .26, .06, .04, c); v.box(x + .11, 2.88, z, .14, .04, .04, c);
-    v.box(x + .14, 2.8, z + .02, .08, .08, .08, [0xffc46a, 0xffd894, 0xff9a4a, 0xc89cff][n % 4], true);
-  }
-  v.box(-3.6, 3.2, -1.3, 7.2, .04, .06, TRIM);
-  for (let y = 3.3, k = 0; y < 4.4; y += .1, k++) { const hw = 1.65 * (1 - (y - 3.3) / 1.1); if (hw <= .05) break; v.box(-hw, y, -2.3, hw * 2, .1, .12, k % 2 ? TIMBER : 0x433026); v.box(-hw - .05, y, -2.18, .12, .1, .05, TRIM); v.box(hw - .07, y, -2.18, .12, .1, .05, TRIM); }
-  v.box(-1.7, 3.26, -2.3, 3.4, .08, .18, TRIM);
-  addLantern(v, 0, 4.3, -2.24, { design: "classic", stage: "lit", scale: 1.45, seed: 99 });
-  for (const x of [-1.62, 1.62]) { v.box(x - .03, 3.3, -2.25, .06, .45, .06, IRON); v.box(x - .05, 3.73, -2.27, .1, .1, .1, 0x2a2430); }
+  // Roofed as the farm's other buildings are (the barn, the shop): swept slates with a cream verge, a striped valance
+  // with a bulb under every scallop, and a small gable in the middle that carries the sign under a great lantern.
+  const roofs = { slates: COL.slates, ridge: COL.ridge, trim: COL.cream, moss: .05, lift: .1 }, eave = -.98;
+  v.box(-3.5, 3.24, -2.24, 7, .18, .16, WOOD_DARK); v.box(-3.5, 3.22, eave - .1, 7, .16, .12, WOOD_DARK);
+  for (const x of [-3.45, -1.15, 1.15, 3.45]) strut(v, [x, 2.55, -2.08], [x, 3.24, eave - .06], .11, WOOD_DARK);
+  gableRoof(v, r, { ...roofs, x: 0, y: 3.42, z: -1.82, along: "x", run: .98, rise: 1.02, long: 7.35, wall: 3.42, deep: .74, gable: 0x7c5338, kick: .44 });
+  valance(v, r, { points: Array.from({ length: 16 }, (_, i) => [-3.6 + i * .48, 3.33, eave + .16]), drop: .3, colours: [COL.awning[0], COL.awning[1]], trim: 0xd9a84a, lit: .5 });
+  for (let n = 0; n < 15; n++) v.block(-3.36 + n * .48, 2.92, eave + .17, .08, .09, .08, [0xffc46a, 0xffd894, 0xff9a4a, 0xc89cff][n % 4], true);
+  v.block(0, 3.5, eave - .62, 3.1, 1.02, 1.1, COL.cream); for (const x of [-1.52, 1.52]) v.block(x, 3.5, eave - .06, .14, 1.02, .1, TIMBER);
+  const hood = gableRoof(v, r, { ...roofs, x: 0, y: 4.5, z: eave - .62, along: "z", run: 1.92, rise: 1.0, long: 1.62, wall: .58, deep: 1.55, gable: COL.cream, kick: .52, lift: .08 });
+  addLantern(v, 0, hood.top + .1, eave - .1, { design: "classic", stage: "lit", scale: 1.15, seed: 99 });
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const t = (k + .3) / 4; v.plant("garland", s * 1.92 * (1 - t), eave + .2, { y: hood.at(t) - .04, size: .5 + (k % 2) * .08, shape: k % 3, turn: s * -.5, light: .52, warm: .4 }); }
+  for (const x of [-2.4, 0, 2.4]) v.mark("glow", x, 1.8, -1.1);
   // The carving bench: a long trestle table with a burlap runner, stools behind it and tools at each place.
   v.box(-3.1, .74, -.15, 6.2, .08, .72, vary(0x8a5a34, .04, r)); v.box(-3.1, .72, .55, 6.2, .04, .04, WOOD_DARK);
   v.box(-3.0, .82, .02, 6.0, .012, .4, 0xb89a6a); for (let x = -2.9; x < 3; x += .6) v.box(x, .832, .02, .3, .004, .4, 0xa88a5a);
@@ -208,7 +207,7 @@ export function buildStandBody({ benches = 1, designs = ["classic"], extras = []
   for (let n = 0; n < 26; n++) v.box(-W + .3 + r() * (2 * W - .6), .1, -1.4 + r() * 3.0, .08, .012, .06, [0xc8501e, 0xe08a2a, 0x9a3a1a, 0xb8862a][n % 4]);
   return {
     voxels: v, places: benchPlaces(benches),
-    sign: { x: 0, y: 3.74, z: -2.17, width: 2.6 },
+    sign: { x: 0, y: 4.02, z: eave + .02, width: 2.8 },
     chalk: { x: 1.45, y: .1, z: 1.62 },
     lamps: [{ x: -2.6, y: 2.2, z: 1.2 }, { x: 2.6, y: 2.2, z: 1.2 }],
   };

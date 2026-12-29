@@ -11,7 +11,7 @@ export function createHollowExteriorEffects(sockets = {}, tier = 1) {
     v.block(side * w / 2, 0, 0, w, h, .065, 0x382c3b);
     for (let y = .1; y < h; y += .16) v.block(side * w / 2, y, .04, w - .06, .07, .045, 0x5e3d4b);
     for (const y of [.08, h - .14]) v.block(side * w / 2, y, .075, w + .015, .06, .025, 0xa57c49);
-    pivot.position.set(socket.x, socket.y, socket.z); pivot.add(v.build()); group.add(pivot);
+    pivot.position.set(socket.x, socket.y, socket.z); const leaf = v.build(); leaf.children.forEach((m) => { m.castShadow = false; }); pivot.add(leaf); group.add(pivot);
     shutters.push({ pivot, side });
   }
   for (const [index, socket] of (sockets.windows ?? []).filter(w => w.face === "front").slice(0, tier >= 3 ? 2 : 1).entries()) {

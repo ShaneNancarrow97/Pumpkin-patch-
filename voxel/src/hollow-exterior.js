@@ -219,7 +219,7 @@ export function buildHollowExterior(status = "derelict", tier = 1) {
     }
   }
   if (!restored) { cobweb(v, -3.3, h - .24, 2.16, .6, 1); cobweb(v, 3.3, h - .24, 2.16, .5, -1); cobweb(v, -.7, 2.62, 2.32, .4, 1); }
-  const group = v.build({ detailShadows: true }); group.name = "The Hollow House · " + spec.appearance;
+  const group = v.build({ detailShadows: false, small: .3 }); group.name = "The Hollow House · " + spec.appearance;
   const shutters = restored ? windows.flatMap((p) => [-1, 1].map((side) => ({ x: p.x + side * .67, y: p.y - .08, z: p.z + .16, width: .46, height: 1.55, side }))) : [];
   group.userData = { ...group.userData, status, tier, appearance: spec.appearance, door: { x: 0, y: 1.3, z: 2.4 }, sign: { x: 0, y: 4.25, z: 2.33 }, footprint: { w: 8, d: 5 },
     exteriorSockets: { windows, shutters, dormers, ghost: { x: 2.18, y: 1.65, z: 2.17 }, door: { x: 0, y: 1.3, z: 2.4 }, roof: { x: 0, y: roofPeak, z: 0 }, chimney: { x: cx, y: top + .4, z: -.72 }, summit },

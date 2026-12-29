@@ -1,13 +1,15 @@
 import * as THREE from "three";
 import { well, harvestCart, scarecrow, barrow, fireRing, urn } from "./farm-props.js";
 import { Voxels, seeded, vary } from "./voxels.js";
-import { hollowPathDistance } from "./content/hollow-house.js";
-import { onVillageGatewayPath } from "./content/village-gateway.js";
 import { pumpkinBlock } from "./pumpkins.js";
-import { bed, wander } from "./ground.js";
+import { bed, wander, noise as woodFloor } from "./ground.js";
 import { buildTerrain, LAYER } from "./farm-terrain.js";
+import { gableRoof, strut } from "./village-roofs.js";
+import { awning } from "./village-canvas.js";
 import { Face } from "./face.js";
 import { PLOT_POSITIONS, inFarmPatch, DROP, GATE_Z, patchShape, HEDGE_ARCH, BIG_PUMPKIN, ROUTE_IN, ROUTE_OUT } from "./content/farm-layout.js";
+import { farmSurface, pondDepth, atPatchGate, inBed, BARN, CORN } from "./content/farm-plan.js";
+import { pond, kitchenGarden, borders, drifts, festoon, patchGatePosts, cornRows, logSeat } from "./farm-garden.js";
 
 // World units: 1 = one ground tile. x runs west to east (0-40), z north to
 // south (0-29, the camera sits to the south), y is up. Everything from the
@@ -34,7 +36,6 @@ export const HOMES = { natalie: { x: 13.2, z: 13.6 + DROP }, shane: { x: 27, z: 
 // Visitors walk in from the south edge, up the path to the fork, along the
 // spur to Skyla's counter, then back to the fork and out to the north-east.
 export { ROUTE_IN, ROUTE_OUT, BIG_PUMPKIN };
-const PATH = [[33, 27 + DROP], ...ROUTE_IN.slice(1, 6), [31.7, 11.4], [35, 10.6], [38, 8.6], [41, 7]];
 
 export const COL = {
   grass: [0x2e3020, 0x36321f, 0x2a2a1e, 0x3a3222],
@@ -48,23 +49,11 @@ export const COL = {
   trunk: 0x2e1f1a, iron: 0x1c1418, fence: 0x4a2e1c, fenceLight: 0x6a4428, lantern: 0xffac44, window: 0xffb85a,
   awning: [0xd9782a, 0x5b2a4a], flowers: [0x9d55e6, 0xe8862e, 0xc2552a, 0x7a3fb0, 0xc89cff],
   hay: 0xd9b45a, produce: [0xf0821e, 0xc2352a, 0x9d55e6, 0xe8b23a, 0xd9d2ff],
+  slates: [0x44707a, 0x4e7f88, 0x3b636e, 0x57888f], ridge: 0x335560, cream: 0xf0dfbc,                 // the farm's own roofs and trim
 };
 
 // The stone path out through the arch at the back, down to the lake.
 const ARCH = HEDGE_ARCH;
-const nearArchPath = (x, z) => Math.abs(x - ARCH.x) < 1.15 && z < 10.4;
-
-const nearPath = (x, z, width) => {
-  let best = Infinity;
-  for (let i = 1; i < PATH.length; i++) {
-    const [ax, az] = PATH[i - 1], [bx, bz] = PATH[i], dx = bx - ax, dz = bz - az;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-    best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz));
-  }
-  return best < width;
-};
-// The yard wears away into grass along a wandering line, never a ruled one.
-const edge = (x, z, width = MAP.w, depth = MAP.d, k = wander(x, z)) => x < -5.9 + k || x > width - 2.1 + k || z > depth - 2 + k || (z < 2.9 + k * .5 && !nearArchPath(x, z));
 
 // Where leaves lie thickest: under the back row's trees, along the fences and round the big pumpkin, thinning to
 // the odd one in the open yard and none on the patch.
@@ -76,26 +65,34 @@ export const leafDrift = (x, z, width = MAP.w, depth = MAP.d) => {
 const PUDDLES = [[17.6, 11.5, 1.35, .7], [29.5, 11.3, 1.15, .62], [34.1, 13.7, .8, .75], [5.6, 12.4, 1.1, .6], [-2.7, 21.8, .72, 1.05], [12.3, 26.6, 1.25, .75], [25.8, 26.4, 1.1, .62], [37.4, 9.2, .95, .5], [-2.9, 31.4, .7, 1], [32.8, 34.6, .72, 1.05], [10.8, 35.2, 1.1, .7]];
 const puddle = (x, z) => { let deep = 0; for (const [px, pz, w, d] of PUDDLES) { const r = Math.hypot((x - px) / w, (z - pz) / d) - wander(x * 1.5, z * 1.5) * .3; if (r < 1.25) deep = Math.max(deep, Math.min(1, (1.25 - r) * 1.7)); } return deep; };
 
-// The yard's ground (farm-terrain.js): flagged paths, the cobbled yard, grass creeping in round the edges, and the
-// tilled patch with a raised, watered bed under each plot.
-export function yardGround({ width = MAP.w, depth = MAP.d, plotsTier = 0, pathEnd = GATE_Z, extraPath = () => false } = {}) {
-  const pad = (x, z) => x > 31 && x < 32.6 && z > 8.6 && z < 10.6, bounds = { x0: -8, x1: width, z0: -1, z1: depth + 5 };
+// The yard's ground (farm-terrain.js), as content/farm-plan.js lays it out: cobbled streets, flagged walks, beds, a
+// pond with a floor of its own, mown lawn between them, and the tilled patch with a raised, watered bed under each plot.
+const UNDERFOOT = { soil: LAYER.soil, cobbles: LAYER.yard, flags: LAYER.path, pond: LAYER.soil, bed: LAYER.soil, lawn: LAYER.grass };
+export function yardGround({ width = MAP.w, depth = MAP.d, plotsTier = 0, pathEnd = GATE_Z } = {}) {
+  const bounds = { x0: -8, x1: width, z0: -1, z1: depth + 5 }, plan = { tier: plotsTier, front: depth - 1.4, end: Math.max(pathEnd, bounds.z1 + 1), meadow: width > MAP.w };
   const beds = PLOTS.slice(0, plotsTier >= 4 ? 24 : plotsTier >= 3 ? 18 : 12), bx = [Math.min(...beds.map((p) => p.x)) - 1, Math.max(...beds.map((p) => p.x)) + 1], bz = [Math.min(...beds.map((p) => p.z)) - 1, Math.max(...beds.map((p) => p.z)) + 1];
-  // Flags stop where the stones ran out, not along a ruler.
-  const path = (px, pz) => { const x = px + (noise(px * .8, pz * .8, 51) - .5) * .7 + (noise(px * 2.3, pz * 2.3, 53) - .5) * .3, z = pz + (noise(px * .8, pz * .8, 52) - .5) * .6; return laid(x, z); };
-  const laid = (x, z) => nearPath(x, z, .95) || nearArchPath(x, z) || onVillageGatewayPath(x, z) || pad(x, z) || hollowPathDistance(x, z) < .85 || plotsTier >= 3 && z >= 24 + DROP && z <= pathEnd + .8 && (Math.abs(x - 33) < .95 || Math.abs(x + 3) < .85) || extraPath(x, z);
-  const zone = (x, z) => (path(x, z) ? LAYER.path : inFarmPatch(x, z, plotsTier) ? LAYER.soil : edge(x, z, z > MAP.d ? MAP.w : width, x > MAP.w ? MAP.d : depth) ? LAYER.grass : LAYER.yard);
-  const heap = (x, z) => { if (x < bx[0] || x > bx[1] || z < bz[0] || z > bz[1]) return 0; let h = 0; for (const p of beds) if (Math.abs(p.x - x) < .9 && Math.abs(p.z - z) < .7) h = Math.max(h, bed(x, z, p)); return h; };
-  return buildTerrain(bounds, zone, { height: heap,
-    litter: (x, z) => { const k = zone(x, z); return k === LAYER.soil ? 0 : leafDrift(x, z, width, depth) * (k === LAYER.path ? .5 : k === LAYER.grass ? 1.3 : 1); },
-    wet: (x, z) => (heap(x, z) > .1 ? .62 : inFarmPatch(x, z, plotsTier) ? 0 : puddle(x, z)) });
+  // Laid by hand: no edge is quite the line it was drawn to.
+  const surface = (x, z) => farmSurface(x + (noise(x * .9, z * .9, 51) - .5) * .22, z + (noise(x * .9, z * .9, 52) - .5) * .22, plan), zone = (x, z) => UNDERFOOT[surface(x, z)] ?? LAYER.grass;
+  const heap = (x, z) => {
+    const deep = pondDepth(x, z); if (deep < 0) return -.06 - Math.min(.16, -deep * .4);
+    if (x < bx[0] || x > bx[1] || z < bz[0] || z > bz[1]) return 0;
+    let h = 0; for (const p of beds) if (Math.abs(p.x - x) < .9 && Math.abs(p.z - z) < .7) h = Math.max(h, bed(x, z, p)); return h;
+  };
+  return buildTerrain(bounds, zone, { flush: true, height: heap, mown: (x, z) => (surface(x, z) === "lawn" ? 1 : 0),
+    litter: (x, z) => leafDrift(x, z, width, depth) * ({ soil: 0, pond: 0, bed: .3, cobbles: .8, flags: .5, lawn: .7 }[surface(x, z)] ?? 1.3),
+    wet: (x, z) => (pondDepth(x, z) < .12 ? 1 : heap(x, z) > .1 ? .62 : ["cobbles", "flags"].includes(surface(x, z)) ? puddle(x, z) : 0) });
 }
 // The meadow beyond the map's edges, under the trees: the same grass, thicker with leaves the nearer it lies. It
 // runs under the yard's rim, so no strip of night shows between them.
 function outskirts() {
-  const mesh = buildTerrain({ x0: -16, x1: MAP.w + 16, z0: -1, z1: MAP.d + 12 }, () => LAYER.grass, {
-    hole: (x, z) => x > -7.6 && x < MAP.w - .4 && z < MAP.d + 4.6, litter: (x, z) => .4 + .4 * Math.max(0, 1 - Math.max(-8 - x, x - MAP.w, z - MAP.d - 5, 0) / 6) });
-  mesh.position.y = -.02; mesh.name = "Outskirts";
+  // Towards its own rim it takes on the woods' floor (wilds.js), so no line shows where the one ends and the other begins.
+  const rim = (x, z) => Math.max(0, 1 - Math.min(x + 16, MAP.w + 16 - x, MAP.d + 12 - z) / 7), woods = (x, z) => woodFloor(x * .16, z * .16, 21) * 1.3 - (1 - rim(x, z)) * .7 > .85;
+  // The lanes cross it on their way into the trees.
+  const lane = (x, z) => z > 28 && (Math.abs(x - 33) < .95 || Math.abs(x + 3) < .95) || x > 39 && Math.abs(z - 6.6) < .95;
+  const mesh = buildTerrain({ x0: -16, x1: MAP.w + 16, z0: -1, z1: MAP.d + 12 }, (x, z) => (lane(x, z) ? LAYER.path : woods(x, z) ? LAYER.litter : LAYER.grass), { flush: true,
+    hole: (x, z) => x > -7.6 && x < MAP.w - .4 && z < MAP.d + 4.6, litter: (x, z) => lane(x, z) ? .4 : Math.max(.7 * rim(x, z), .3 + .3 * Math.max(0, 1 - Math.max(-8 - x, x - MAP.w, z - MAP.d - 5, 0) / 6)) });
+  // It lies level with the yard and a little way under its rim; whatever else covers it is drawn over it.
+  mesh.material.polygonOffset = true; mesh.material.polygonOffsetFactor = 1; mesh.material.polygonOffsetUnits = 8; mesh.name = "Outskirts";
   return mesh;
 }
 
@@ -318,17 +315,18 @@ function bigPumpkinStage(v, r) {
 // Pale stones edging the patch, each cut square and set by hand: a wide foot, a worn top, moss in the odd joint.
 export function patchBorder(v, r, tier = 0) {
   const p = patchShape(tier), rx = p.rx + .32, rz = p.rz + .32, stone = (x, z) => {
-    if (!tier && nearPath(x, z, 1.2)) return;
+    if (atPatchGate(x, z, tier)) return;
     const w = .3 + r() * .06, h = .2 + r() * .09, c = vary([0x8f8498, 0x82788e, 0x9a8ea2, 0x776e82][(r() * 4) | 0], .06, r);
     v.block(x, 0, z, w, h, w, c); v.block(x + (r() - .5) * .04, h, z, w * .74, .05, w * .74, vary(c, .05, r)); if (r() < .22) v.block(x + .1, 0, z + w / 2, .14, .09 + r() * .06, .06, 0x4a5a2a);
   };
   for (const [cz, side] of [[p.back, -1], [p.front, 1]]) for (let a = 0; a < Math.PI - .02; a += .4 / Math.hypot(Math.sin(a) * rx, Math.cos(a) * rz)) stone(p.x + Math.cos(a) * rx, cz + side * Math.sin(a) * rz);
   for (const x of [p.x - rx, p.x + rx]) for (let z = p.back + .4; z < p.front - .2; z += .4) stone(x, z);
+  patchGatePosts(v, r, tier);
   // Vines run out from every bed towards its neighbours, leaves up, and leave the pumpkins in view.
   const beds = PLOTS.slice(0, tier >= 4 ? 24 : tier >= 3 ? 18 : 12); for (const bed of beds) for (const side of [-1, 1]) {
     const x = bed.x + side * (1.42 + r() * .12), z = bed.z + (r() - .5) * .5, lean = (r() - .5) * .9; if (!inFarmPatch(x + side * .8, z, tier)) continue;
-    v.plant("vine", x, z, { size: .92 + r() * .16, shape: (r() * 3) | 0, turn: (side < 0 ? Math.PI : 0) + lean, ramp: r() < .16 ? "rust" : "green", light: .36 + r() * .3, warm: r() * .5 });
-    if (r() < .6) v.plant("vine", bed.x + side * (.9 + r() * .7), bed.z + 1.25 + r() * .15, { size: .8 + r() * .16, shape: (r() * 3) | 0, turn: r() * .8 - .4 + (r() < .5 ? Math.PI : 0), ramp: "green", light: .32 + r() * .3, warm: r() * .5 });
+    v.plant("vine", x, z, { size: 1 + r() * .18, shape: (r() * 3) | 0, turn: (side < 0 ? Math.PI : 0) + lean, ramp: r() < .16 ? "rust" : "green", light: .36 + r() * .3, warm: r() * .5 });
+    if (r() < .22) v.plant("vine", bed.x + side * (.9 + r() * .7), bed.z + 1.25 + r() * .15, { size: .8 + r() * .16, shape: (r() * 3) | 0, turn: r() * .8 - .4 + (r() < .5 ? Math.PI : 0), ramp: "green", light: .32 + r() * .3, warm: r() * .5 });
   }
 }
 
@@ -476,69 +474,36 @@ function shop(v, r, lights) {
     for (let k = 0; k < 4; k++) { const dz = 3.0 + k * .46; v.block(on(.2), 3.08, z0 + dz, .03, .34, .03, 0xb59a68); v.block(on(.2), 2.62 + (k % 2) * .06, z0 + dz, .16, .48, .2, [0x6a7a3a, 0x9a4a8a, 0xb8862e, 0x5a6e34][k]); v.block(on(.2), 3.02, z0 + dz, .09, .07, .11, 0x8a6a3a); }
   }
   for (let j = 0; j < 19; j++) for (let q = 0; q < 5; q++) v.block(x0 + .9 + q * 1.8, .14 + j * .228, z0 - .03 - (j % 2) * .012, 1.78, .21, .06, vary((j * 2 + q) % 7 === 2 ? 0x5e3e2b : 0x70492f, .06, r));
-  // The gable: boards and battens inside carved bargeboards, a fascia under
-  // the sign carved with pumpkins and moons, and moon windows lit from within.
-  const G = new Face(96, 24, B), edge = (i, j) => 48 - (j + 0.5) * 1.07 - Math.abs(i + 0.5 - 48);
-  G.paint(0, 0, 96, 24, (i, j) => {
-    const e = edge(i, j);
-    if (e < 0) return null;
-    if (e < 2.5) return [hash(i, j, 41) < 0.15 ? tint(COL.timber, 0.1) : COL.timber, 0.14];
-    if (e < 3.5) return (i + 2 * j) % 4 === 0 ? [COL.timber, 0.11] : [shade(COL.wood, 0.3), 0.01];
-    if (j < 3) return [j === 2 ? tint(COL.timber, 0.12) : COL.timber, 0.1];
-    if (j < 8) {
-      const k = Math.floor((i - 6) / 12), ch = (k % 2 ? MOON5 : PUMPKIN5)[7 - j][i - 6 - k * 12 - 4];
-      return carve[ch] ?? [hash(Math.floor(i / 7), j, 42) < 0.3 ? shade(COL.woodLight, 0.08) : COL.woodLight, 0.06];
-    }
-    if (j === 8 || j > 21) return [COL.timber, 0.09];
-    const wx = i < 48 ? 22 : 74, dm = Math.hypot(i + 0.5 - wx, j + 0.5 - 12);
-    if (dm < 3) return Math.hypot(i + 0.5 - wx + (i < 48 ? -1.3 : 1.3), j - 12) > 2.3 ? [COL.lantern, -0.04, true] : [shade(COL.wood, 0.15), 0.05];
-    if (dm < 3.9) return [COL.timber, 0.09];
-    return i % 5 === 0 ? [shade(COL.wood, 0.25), 0.05] : [hash(i, Math.floor(j / 4), 43) < 0.2 ? tint(COL.wood, 0.08) : COL.wood, 0.02];
-  });
-  G.build(facing(v, x0 - 0.3, 4.6, z0 + 0.4, 0.5));
-  v.box(x - 2.45, 7.0, z0, 4.9, 0.08, 0.58, COL.timber); v.box(x - 2.55, 7.08, z0 - 0.04, 5.1, 0.07, 0.66, tint(COL.timber, 0.1));
-  jackGourd(v, x, 7.15, z0 + 0.26, 0.48);
-  for (const dx of [-2.35, 2.35]) { v.box(x + dx - 0.03, 7.15, z0 + 0.22, 0.06, 0.3, 0.06, COL.iron); v.box(x + dx - 0.06, 7.38, z0 + 0.19, 0.12, 0.12, 0.12, COL.iron); }
-  // Fairy lights up both bargeboards, each bulb on a little cap, so the gable shows its outline at night.
-  for (let j = 1, k = 0; j < 23; j += 3) for (const side of [-1, 1]) {
-    const bx = x + side * ((48 - 1.07 * (j + 0.5)) * B - 0.13), by = 4.6 + j * B;
-    v.box(bx - 0.02, by + 0.05, z0 + 0.52, 0.04, 0.04, 0.05, COL.iron);
-    v.box(bx - 0.045, by - 0.05, z0 + 0.55, 0.09, 0.1, 0.08, [0xffa63c, 0xffc65c, 0xff8630, 0xb87cff][k++ % 4], true);
+  // The roof, slated and swept like the barn's (farm-barn.js), so the farm's own buildings are one family: a long gable
+  // over the stall, and a gabled front in the middle of it that carries the sign under a lit crescent.
+  const eave = z0 + 3.1, ye = 4.45, aw0 = x - 4.95, roofs = { slates: COL.slates, ridge: COL.ridge, trim: COL.cream, moss: .05, lift: .14 };
+  for (const s of [-1, 1]) { v.box(s < 0 ? x0 : x1 - .3, 3.56, z0, .3, .95, 3.3, COL.wood); for (let j = 0; j < 4; j++) v.block((s < 0 ? x0 : x1) + s * (.03 + (j % 2) * .012), 3.62 + j * .228, z0 + 1.65, .06, .21, 3.3, vary(0x7c5338, .06, r)); }
+  gableRoof(v, r, { ...roofs, x, y: 4.4, z: z0 + 1.45, along: "x", run: 1.88, rise: 2.4, long: 10.1, wall: 4.5, deep: 1.6, gable: 0x7c5338, kick: .42 });
+  const front = z0 + 3.44, high = 6.02, half = 2.92;
+  v.block(x, 4.3, front - 1.1, 4.9, high - 4.2, 2.2, COL.cream);
+  for (const px of [-2.4, 2.4]) v.block(x + px, 4.34, front + .02, .17, 1.72, .12, COL.timber); v.block(x, 4.34, front + .02, 4.9, .14, .12, COL.timber); v.block(x, 5.94, front + .02, 4.9, .15, .14, COL.timber);
+  const gable = gableRoof(v, r, { ...roofs, x, y: high, z: front - 1.18, along: "z", run: half, rise: 1.62, long: 2.95, wall: 1.18, deep: 2.45, gable: COL.cream, kick: .52, lift: .1 });
+  for (const [w, h, d, c, on] of [[.96, .72, .1, COL.timber], [.72, .96, .1, COL.timber], [.76, .56, .12, 0x4a3560], [.56, .76, .12, 0x4a3560]]) v.block(x, 6.62 - h / 2, front + .06, w, h, d, c, on);
+  // The crescent, a row at a time: a disc with a smaller one bitten out of its upper right, and a star beside it.
+  for (let j = -7; j <= 7; j++) { const h = .046, y = j * h, R = .335, a = Math.sqrt(Math.max(0, R * R - y * y)), q = .285 * .285 - (y - .07) ** 2, b = q > 0 ? Math.min(a, .145 - Math.sqrt(q)) : a; if (b + a > .02) v.box(x - .03 - a, 6.6 + y, front + .115, a + b, h + .001, .04, 0xffd883, true); }
+  v.block(x + .17, 6.6, front + .13, .05, .19, .03, 0xfff0c4, true); v.block(x + .17, 6.67, front + .13, .19, .05, .03, 0xfff0c4, true);
+  v.mark("glow", x, 5.6, front + .8);
+  for (const s of [-1, 1]) strut(v, [x + s * 1.9, 6.1, front + .05], [x + s * .62, 6.62, front + .05], .1, COL.timber);
+  jackGourd(v, x, gable.top + .16, front + .2, .5);
+  // Leaves and fairy lights down both its bargeboards, so the front shows its outline at night.
+  for (let k = 0; k < 8; k++) for (const side of [-1, 1]) {
+    const t = (k + .35) / 8, bx = x + side * half * (1 - t), by = gable.at(t) + .1; v.block(bx, by - .22, front + .4, .1, .11, .09, [0xffa63c, 0xffc65c, 0xff8630, 0xb87cff][k % 4], true); v.block(bx, by - .11, front + .4, .05, .05, .06, COL.iron);
+    if (k % 2 === 0) v.plant("garland", bx, front + .34, { y: by - .1, size: .6 + (k % 4) * .06, shape: k % 3, turn: side * -.5, light: .52, warm: .4 });
   }
-  // A roof of small shingles from under the gable out to mid-stall, with
-  // moss in patches and an iron stovepipe under a coolie hat.
-  const aw0 = x - 4.95, eave = z0 + 3.1, ye = 4.45;
-  shingles(v, r, { x0: aw0, x1: aw0 + 9.9, y: ye, z: eave, n: 11, rise: 0.4 / 11, run: (eave - z0 - 0.5) / 11, tones: [0x6a4430, 0x7a4e36, 0x5a3a28, 0x84583a], moss: [0x5e5a32, 0x525430] });
-  // The shadow under each course's butt edge, which so low a pitch would otherwise lose.
-  for (let k = 1, run = (eave - z0 - 0.5) / 11; k < 11; k++) v.box(aw0, ye + k * 0.4 / 11 - 0.01, eave - k * run, 9.9, 0.015, 0.05, 0x2e1c16);
-  v.box(aw0 - 0.02, ye - 0.14, eave - 0.06, 9.94, 0.16, 0.1, COL.timber);
-  const cx = x + 3.6, cz = z0 + 1.5;
-  v.block(cx, 4.62, cz, 0.34, 0.08, 0.34, 0x4a4450);
-  v.block(cx, 4.62, cz, 0.18, 1.3, 0.18, 0x2a2226);
-  for (const y of [5.05, 5.5]) v.block(cx, y, cz, 0.22, 0.05, 0.22, 0x3a3238);
-  v.block(cx, 5.92, cz, 0.1, 0.08, 0.1, 0x1a1214);
-  v.block(cx, 6.0, cz, 0.38, 0.05, 0.38, 0x2a2226); v.block(cx, 6.05, cz, 0.22, 0.06, 0.22, 0x2a2226);
-  // The awning: canvas in fine orange and plum stripes from a roller under
-  // the eaves down to the beam, sagging between its ribs and along its run.
-  const zb = eave + 0.05, zf = counterZ - 0.1, yb = ye - 0.12, yf = 4.0, n = 8;
-  v.box(aw0, yb - 0.2, eave - 0.2, 9.9, 0.22, 0.26, shade(COL.awning[1], 0.25));
-  for (let k = 0; k < n; k++) {
-    const t = (k + 0.5) / n, y = yb + (yf - yb) * t - 0.04 * Math.sin(Math.PI * t), za = zb + (zf - zb) * k / n;
-    for (let s = 0; s < 22; s++) {
-      const sag = 0.035 * Math.sin(Math.PI * (((s + 0.5) * 4 / 22) % 1));
-      v.box(aw0 + s * 0.45, y - 0.04 - sag, za, 0.45, 0.08, (zf - zb) / n + 0.01, shade(COL.awning[s % 2], sag * 3 + (k % 2) * 0.03));
-    }
-  }
-  // Its valance, scalloped stripe by stripe under a gold braid, with a tassel on each scallop.
-  const val = new Face(198, 7, B / 2);
-  val.paint(0, 0, 198, 7, (i, j) => {
-    const s = Math.floor(i / 9), u = i % 9, c = COL.awning[s % 2];
-    if (j === 6) return [0xd9a84a, 0.015];
-    if ((j === 0 && (u < 3 || u > 5)) || (j === 1 && (u < 1 || u > 7))) return null;
-    return [u === 0 && j > 1 ? shade(c, 0.22) : c, 0];
-  });
-  val.build(facing(v, aw0, yf - 0.31, zf + 0.04, 0.05));
-  for (let s = 0; s < 22; s++) v.box(aw0 + s * 0.45 + 0.2, yf - 0.37, zf - 0.01, 0.05, 0.06, 0.04, 0xd9a84a);
+  // An iron stovepipe under a coolie hat, behind the ridge.
+  const cx = x + 3.7, cz = z0 + .85;
+  v.block(cx, 5.7, cz, 0.3, 2.1, 0.3, 0x2a2226); for (const y of [6.7, 7.4]) v.block(cx, y, cz, 0.36, 0.06, 0.36, 0x3a3238);
+  v.block(cx, 7.8, cz, 0.16, 0.12, 0.16, 0x1a1214); v.block(cx, 7.92, cz, 0.56, 0.06, 0.56, 0x2a2226); v.block(cx, 7.98, cz, 0.32, 0.08, 0.32, 0x2a2226);
+  // The awning: striped canvas from a roller under the eaves down to the beam, hanging a little between, with a
+  // scalloped edge under a gold braid (village-canvas.js).
+  const yf = 4.0, zf = counterZ - 0.1;
+  v.box(aw0, ye - .32, eave - .2, 9.9, 0.22, 0.26, shade(COL.awning[1], 0.25));
+  awning(v, r, { x, w: 9.9, back: [ye - .06, eave + .02], front: [yf + .02, zf], n: 20, sag: .07, drop: .36, colours: COL.awning, lit: .55, trim: 0xd9a84a, rows: 4 });
   // The front posts on stone footings, chamfered and collared, braced to the
   // beam, each with a lantern on a bracket.
   v.box(x0 - 0.05, yf - 0.32, counterZ - 0.5, w + 0.1, 0.3, 0.32, COL.timber);
@@ -623,8 +588,7 @@ function shop(v, r, lights) {
   produceCrate(v, r, x1 + 0.6, z); cask(v, r, x1 + 0.6, z - 1.5);
   chalkboard(v, x0 - 1.1, counterZ - 1.2);
   banner(v, x1 - 0.175, counterZ - 0.35, true);
-  // Dressed for the harvest: leaves up both bargeboards, two lanterns hung under the awning, and casks at its feet.
-  for (let j = 1; j < 22; j += 3) for (const side of [-1, 1]) v.plant("garland", x + side * ((48 - 1.07 * j) * B - .02), z0 + .62, { y: 4.62 + j * B, size: .62 + (j % 2) * .1, shape: j % 3, turn: side * -.55, light: .5, warm: .4 });
+  // Dressed for the harvest: two lanterns hung under the awning, and casks at its feet.
   for (const dx of [-3.1, 3.1]) { v.block(x + dx, 3.42, counterZ - .52, .03, .5, .03, COL.iron); lantern(v, x + dx, 2.62, counterZ - .52, [], false); }
   for (const [px, pz, k] of [[x0 - .75, counterZ - .9, 0], [x1 + .75, counterZ - 2, 1]]) { cask(v, r, px, pz); v.plant(k ? "blooming" : "bush", px, pz - .85, { size: .62, shape: k, ramp: k ? "green" : "crimson", light: .5 }); }
   return { lights: [{ x: x - 2, y: 3, z: counterZ - 1.5 }, { x: x + 2.4, y: 3, z: counterZ - 1.5 }] };
@@ -683,10 +647,10 @@ export function farmFront(v, r, f, lights) {
 function fence(v, r, lights) {
   const run = (...args) => fenceRun(v, r, ...args), f = 24.6 + DROP;
   run(-7.6, 2.9, -7.6, f);
-  run(-7.6, 2.9, 1, 2.9);
-  run(39.6, 12.4, 39.6, f, (x, z) => nearPath(x, z, 1.2));
+  run(.7, 2.9, 1.9, 2.9);
+  run(39.6, 12.4, 39.6, f);
   run(11.2, 2.9, 27.4, 2.9, (x) => x > ARCH.x - 1.6 && x < ARCH.x + 1.6);
-  for (const z of [14, 20]) lanternPost(v, -6.9, z + DROP, lights);
+  for (const [x, z] of [[-4.4, 14.9], [-4.4, 20.4]]) lanternPost(v, x, z, lights);
   for (const z of [16, 21.6]) lanternPost(v, 39.1, z + DROP, lights);
 }
 
@@ -719,26 +683,26 @@ export function buildWorld() {
   const r = seeded(20261017), v = new Voxels(), front = new Voxels(), patch = new Voxels(), lights = [], serviceTrees = [];
   // Trees crowd every edge, the greatest at the corners to frame the farm, leaving the arch open onto the lake.
   for (const [x, z, s, k] of [
-    [-8.9, 1.2, 1.35, 0], [2.6, 0.1, 1.05, 1], [10.4, 0.6, 1.1, 0], [13.6, 1.1, .95, 2], [16.2, 0.5, 0.8, 1],
+    [-10.6, .8, 1.3, 0], [2.6, 0.1, 1.05, 1], [10.4, 0.6, 1.1, 0], [13.6, 1.1, .95, 2], [16.2, 0.5, 0.8, 1],
     [23.8, 0.5, 0.85, 0], [26.5, .9, 1.0, 2], [29.4, 0.3, 0.9, 1], [36.4, 0.2, 1.15, 0], [40, 1.6, 1.2, 1],
-    [-9.2, 6.8, 1.15, 1], [-9, 11.5 + DROP, 0.95, 0], [-9.3, 16.4 + DROP, 1.2, 2], [-9, 21.8 + DROP, 1, 1], [-9.2, 26 + DROP, 1.35, 0],
+    [-11.6, 7.2, 1.15, 1], [-10.4, 11.5 + DROP, 0.95, 0], [-10.8, 16.4 + DROP, 1.2, 2], [-10.4, 21.8 + DROP, 1, 1], [-10.4, 26.6 + DROP, 1.3, 0],
     [42.2, 24 + DROP, 1.3, 0],
     // The lantern-road forecourt stays clear of the former east-edge crowns.
-    [42.8, 21.4, 1.05, 2], [45.4, 12.6, 1.15, 0], [40.6, 8, 1.0, 1], [6.8, .8, 0.75, 2],
-    [-8.6, 10, 0.8, 2],                                                                    // filling the west edge the yard grew into
+    [42.8, 21.4, 1.05, 2], [48.4, 15.2, 1.05, 0], [6.8, .8, 0.75, 2],
+    [-10, 10.6, 0.8, 2],                                                                   // filling the west edge the yard grew into, clear of the mill's sails
     [-13.2, 4.2, 1.25, 1], [-13.8, 11.8, 1.1, 2], [-13.6, 18.4, 1.15, 0], [-13, 25.4, 1.05, 1], [-13.4, 31.4, 1.3, 2],   // and a second row beyond it
-    [47, 17.4, 1.2, 1], [48.4, 23.2, 1.1, 0], [47.2, 29.2, 1.25, 2], [51.4, 13, 1.15, 2], [45.6, 2.2, 1.1, 0], [49.8, 1.2, 1.2, 2], [54, 2.6, 1.15, 1],
+    [47, 17.4, 1.2, 1], [48.4, 23.2, 1.1, 0], [47.2, 29.2, 1.25, 2], [51.4, 13, 1.15, 2], [45.6, 2.2, 1.1, 0], [49.8, 1.2, 1.2, 2], [53.2, .5, .95, 1],
   ]) {
     const service = (x === 40 && z === 1.6) || (x === 40.6 && z === 8), at = x === 40.6 && z === 8 ? 3.8 : z;
     tree(v, r, x, at, s, k);
     // Buying the service plot takes away the two trees that stood on it, and nothing beside them.
     if (service) serviceTrees.push({ x, z: at });
   }
-  tree(front, r, 4.4, 27.2 + DROP, 1.1, 2); tree(front, r, 37.8, 27.4 + DROP, 1.1, 1);   // these two stand where the field will grow
-  for (const [x, z, s] of [[-15.4, 7.8, 1], [-11.4, 21.6, .9], [-15, 28.6, 1.1], [43.8, 32.6, 1], [50.6, 26.2, 1.1], [44.4, 15.6, .8], [53, 8.9, 1]]) { v.plant("pine", x, z, { size: s, shape: (r() * 2) | 0, ramp: "pine", light: .4 + r() * .3 }); v.mark("shade", x, s, z); }
+  tree(front, r, -6.4, 33.6, 1.05, 2); tree(front, r, 40.2, 33.8, 1.1, 1);   // these two stand where the field will grow, clear of the walks behind them
+  for (const [x, z, s] of [[-15.4, 7.8, 1], [-11.4, 21.6, .9], [-15, 28.6, 1.1], [43.8, 32.6, 1], [50.6, 26.2, 1.1], [44.4, 15.6, .8], [54.4, -.4, .9]]) { v.plant("pine", x, z, { size: s, shape: (r() * 2) | 0, ramp: "pine", light: .4 + r() * .3 }); v.mark("shade", x, s, z); }
   // Low growth knits the trees' feet together along both sides and the lake's bank, plum and rust among the green.
-  for (const [x, z, s, k] of [[-9.6, 4.6, 1, 0], [-8.7, 8.4, .8, 2], [-10.8, 13.2, 1.1, 1], [-9.2, 17.6, .9, 0], [-11, 23, 1, 2], [-9, 27.6, .9, 3], [40.8, 19.8, 1, 2], [41.6, 28.6, 1.1, 3], [44.6, 18.6, .9, 0], [45.4, 25.4, 1, 1], [43.6, 10.6, .9, 3], [47.4, 10, 1, 0]]) bush(v, r, x, z, s, k);
-  const road = (x, z, gap) => z > 4.9 - gap && z < 8.8 + gap;
+  for (const [x, z, s, k] of [[-9.6, 4.6, 1, 0], [-8.7, 8.4, .8, 2], [-10.8, 13.2, 1.1, 1], [-9.2, 17.6, .9, 0], [-11, 23, 1, 2], [-9, 27.6, .9, 3], [40.8, 19.8, 1, 2], [41.6, 28.6, 1.1, 3], [44.6, 18.6, .9, 0], [45.4, 25.4, 1, 1], [44.6, 12.4, .8, 3], [47.4, 12, .9, 0]]) bush(v, r, x, z, s, k);
+  const road = (x, z, gap) => (x < 47.6 ? z > 3.2 - gap && z < 10.6 + gap : z > 4.9 - gap && z < 8.8 + gap);   // wider where the gate to Mothlight stands
   undergrowth(v, r, { x0: -15.6, x1: -8.2, z0: -.6, z1: 34 }, () => false);
   undergrowth(v, r, { x0: 40.4, x1: 53, z0: -.6, z1: 35 }, road, { bushes: .9, tufts: .8 });
   undergrowth(v, r, { x0: -7.4, x1: 39.6, z0: -.7, z1: 2.3 }, (x, z, gap) => Math.abs(x - ARCH.x) < 1.3 + gap || x > 37.6 && x < 40, { bushes: .9, tufts: 1.3 });
@@ -753,22 +717,22 @@ export function buildWorld() {
   arch(v, r, []);
   stringLights(v);
   // Urns line the private way in from the arch, deliberately distinct from the maze gate.
-  for (const [z, ramp] of [[4.6, "green"], [6.2, "crimson"], [7.8, "green"]]) for (const x of [18.05, 21.95]) urn(v, r, x, z, ramp);
-  for (const [x, z] of [[29.14, 18.2 + DROP], [33.4, 13.2 + DROP], [35.3, 14.2], [10.8, 9.4]]) lanternPost(v, x, z, []);
-  // Lamps along the lantern walk, between the buildings and the patch.
-  for (const x of [16, 25]) lanternPost(v, x, 9.7, []);
-  // Props round the yard: crates along the back fence, hay and a bench by the front, pumpkins everywhere.
-  for (const x of [12.9, 14.3, 15.7, 24.5]) produceCrate(v, r, x, 3.8, 1.2);
-  cask(v, r, 17, 3.8); cask(v, r, 23.3, 3.8); cask(v, r, 25.8, 3.9);
+  for (const [z, ramp] of [[4.6, "green"], [8.6, "green"]]) for (const x of [18.45, 21.55]) urn(v, r, x, z, ramp);
+  for (const z of [5.75, 7.35]) for (const x of [18.45, 21.55]) v.plant("row", x, z, { size: .98, shape: z > 6 ? 1 : 0, turn: Math.PI / 2, ramp: "green", light: .5 });
+  for (const [x, z] of [[28.75, 20.4], [33.35, 13.4], [33.1, 19.3], [10.75, 9.5]]) lanternPost(v, x, z, []);
+  // Strings of lamps along Market Row's shop side, either side of the walk down from the lake.
+  festoon(v, [11.5, 14.9, 18.3], 9.5); festoon(v, [21.7, 24.4, 27], 9.5);
+  pond(v, r); kitchenGarden(v, r); borders(v, r); drifts(v, r); cornRows(v, r, [CORN.x0 + .4, CORN.x1 - .4], CORN.z0 + .2, CORN.z1 - .2);
+  // Props round the yard: hay and seats by the front, pumpkins everywhere.
   well(v, r); harvestCart(v, r); scarecrow(v, r); barrow(v, r); fireRing(v, r);
-  bale(v, r, 4.6, 25.8, 1.3); bale(v, r, 36.4, 23.2 + DROP, 1.4); bale(v, r, 37.6, 25.9, 1.1);
-  bench(front, 26.6, 23.6 + DROP); produceCrate(v, r, 37.2, 18.8 + DROP); produceCrate(v, r, 2.6, 23.2 + DROP, 0.95);
-  for (const [x, z] of [[2.4, 17.6], [35.2, 16], [11.6, 23.4], [21.2, 23.6]].map(([x, z]) => [x, z + DROP])) jackOLantern(z > 23 + DROP ? front : v, r, x, z, 0.6, null);
-  for (const [x, z, c] of [[3.4, 18.4 + DROP, 0xd9d2ff], [27.8, 22.5 + DROP, 0x9d55e6], [26.8, 5.5, 0xf0821e], [5.7, 26.1, 0xf0821e]]) pumpkinBlock(v, x, 0, z, 0.55, c, r);
-  for (const [x, z] of [[2.2, 12.4 + DROP], [12.4, 23.8 + DROP], [19, 23.8 + DROP], [30, 21 + DROP], [38, 16.6 + DROP], [11.8, 4.2], [28, 4.4], [3.2, 9.4]]) flowers(z > 23 + DROP ? front : v, r, x, z);
+  bale(v, r, 36.4, 23.2 + DROP, 1.4); bale(v, r, 37.6, 25.9, 1.1); logSeat(v, r, 36.1, 20.1, .06); logSeat(v, r, 4.3, 14.7, .5);
+  bench(front, 25.2, 25.05); produceCrate(v, r, 23.4, 5.4, 1.2); cask(v, r, 24.6, 5.2);
+  for (const [x, z] of [[2.4, 20.6], [38.9, 20.7], [11.2, 25], [22.9, 25.2]]) jackOLantern(z > 24 ? front : v, r, x, z, 0.6, null);
+  for (const [x, z, c] of [[3.4, 21.6, 0xd9d2ff], [28, 24.9, 0x9d55e6], [26.8, 5.5, 0xf0821e], [5.7, 24.9, 0xf0821e]]) pumpkinBlock(v, x, 0, z, 0.55, c, r);
+  for (const [x, z] of [[12.4, 25.1], [18.2, 25], [29.6, 25.3], [28, 4.4], [3.2, 9.4]]) flowers(z > 24.5 ? front : v, r, x, z);
   // Leaves the wind has left about the yard, thickest along its edges and never on the patch.
-  for (let i = 0; i < 3400; i++) { const x = -7.4 + r() * 47, z = 3 + r() * 24.4; if (r() > leafDrift(x, z) * .62 || inFarmPatch(x, z, 4) || Math.hypot(x - BIG_PUMPKIN.x, z - BIG_PUMPKIN.z) < 3.4 || x > 3 && x < 10 && z < 9.4 || x > 27.6 && x < 36.6 && z < 9) continue; fallenLeaf(v, r, x, z); }
-  const group = v.build({ detailShadows: false }), frontBoundary = front.build(), patchBoundary = patch.build(); frontBoundary.name = "Original farm front"; patchBoundary.name = "Original patch rim"; group.add(frontBoundary, patchBoundary);
+  for (let i = 0; i < 3400; i++) { const x = -7.4 + r() * 47, z = 3 + r() * 24.4; if (r() > leafDrift(x, z) * .62 || inFarmPatch(x, z, 4) || pondDepth(x, z) < .3 || inBed(x, z, .1) || Math.abs(x - BARN.x) < BARN.w / 2 + .2 && z < 7.6 || Math.hypot(x - BIG_PUMPKIN.x, z - BIG_PUMPKIN.z) < 3.4 || x > 3 && x < 10 && z < 9.4 || x > 27.6 && x < 36.6 && z < 9) continue; fallenLeaf(v, r, x, z); }
+  const group = v.build({ detailShadows: false, small: .26 }), frontBoundary = front.build(), patchBoundary = patch.build(); frontBoundary.name = "Original farm front"; patchBoundary.name = "Original patch rim"; group.add(frontBoundary, patchBoundary);
   const terrain = yardGround(); group.add(terrain, outskirts());
   return { group, serviceTrees, ground: terrain, frontBoundary, patchBoundary, lights: [...lights, ...stall.lights], door: home.door };
 }
@@ -791,11 +755,11 @@ export function signBoard(text, sub, width) {
   if (sub) lettering(sub.toUpperCase(), 238, 52, "#f4d39e");
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const board = new THREE.Mesh(new THREE.BoxGeometry(width, width * 160 / 512, 0.12), [
-    new THREE.MeshStandardMaterial({ color: 0x3b2618 }), new THREE.MeshStandardMaterial({ color: 0x3b2618 }),
-    new THREE.MeshStandardMaterial({ color: 0x3b2618 }), new THREE.MeshStandardMaterial({ color: 0x3b2618 }),
-    new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9, emissive: 0xffd9a8, emissiveMap: texture, emissiveIntensity: .3 }), new THREE.MeshStandardMaterial({ color: 0x3b2618 }),   // readable by night
-  ]);
+  // Two draws, not one for each of a box's faces: the wood all round, then the lettering in front, readable by night.
+  const box = new THREE.BoxGeometry(width, width * 160 / 512, 0.12), index = box.index.array, front = index.slice(24, 30);
+  index.copyWithin(24, 30, 36); index.set(front, 30); box.clearGroups(); box.addGroup(0, 30, 0); box.addGroup(30, 6, 1);
+  const board = new THREE.Mesh(box, [new THREE.MeshStandardMaterial({ color: 0x3b2618 }),
+    new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9, emissive: 0xffd9a8, emissiveMap: texture, emissiveIntensity: .3 })]);
   board.castShadow = true;
   return board;
 }

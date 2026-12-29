@@ -2,7 +2,8 @@
 // looks squarely north and down, only ever sees the top and the front. So a box's index holds one run for every
 // choice of faces, and each batch is drawn with the run its camera needs: the faces that can look its way, or for a
 // shadow the ones that look away from the light. The picture is the same to the pixel, for a third to a half of the
-// triangles. Plants keep their faces in the same order and a coarser copy of themselves to cast shadows with.
+// triangles. Plants keep their faces in the same order and a coarser copy of themselves to cast shadows with; a batch
+// of boxes can have one too, a few plain boxes hidden inside it that come first (`userData.casts`, Voxels.cast).
 import * as THREE from "three";
 
 // The six ways a face can look, and the run of a box's index (BoxGeometry lists +x -x +y -y +z -z) each one is.
@@ -46,13 +47,14 @@ function measure(mesh) {
   }
   return s;
 }
+let whole = 0;
 const draw = (geometry, run) => geometry.setDrawRange(run[0], run[1]);
 // A batch of upright boxes that share facedBox(). (A class of mesh, so a clone of one knows its faces too.)
 export class BoxBatch extends THREE.InstancedMesh {
   onBeforeRender(renderer, scene, camera, geometry, material) { const s = measure(this); draw(geometry, s.square && material.side === THREE.FrontSide ? runs[facesMet(camera, this.matrixWorld, s.box)] : runs[ALL]); }
   onAfterRender(renderer, scene, camera, geometry) { draw(geometry, runs[ALL]); }
-  onBeforeShadow(renderer, object, camera, light, geometry, material) { const s = measure(this); draw(geometry, s.square && material.side !== THREE.DoubleSide ? runs[facesMet(light, this.matrixWorld, s.box, material.side === THREE.BackSide)] : runs[ALL]); }
-  onAfterShadow(renderer, object, camera, light, geometry) { draw(geometry, runs[ALL]); }
+  onBeforeShadow(renderer, object, camera, light, geometry, material) { const s = measure(this), casts = this.userData.casts; if (casts) { whole = this.count; this.count = Math.min(casts, whole); } draw(geometry, s.square && material.side !== THREE.DoubleSide ? runs[facesMet(light, this.matrixWorld, s.box, material.side === THREE.BackSide)] : runs[ALL]); }
+  onAfterShadow(renderer, object, camera, light, geometry) { draw(geometry, runs[ALL]); if (this.userData.casts) this.count = whole; }
 }
 
 // A plant's index runs in this order, then again for its coarse copy. Plants are turned by up to a quarter, so from

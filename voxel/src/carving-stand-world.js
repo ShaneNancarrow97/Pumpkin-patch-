@@ -1,6 +1,6 @@
-// The guests' carving stand on the farm (rules/carving-stand.js), beside the
-// Hollow House on the open ground between its west wall, the back fence and
-// the lantern path the maze guests walk. A timber pavilion
+// The guests' carving stand on the farm (rules/carving-stand.js), on Market Row
+// between the Hollow House and the walk down from the lake, clear of the
+// lantern path the maze guests walk. A timber pavilion
 // (carving-stand-models.js): a lantern wall showing every design (lit once
 // it's on the menu), a shingled hood with the sign and a great lantern on
 // its gable, and a long bench where guests sit and carve. Each guest's
@@ -9,9 +9,10 @@
 // extras change, and a guest's lantern only when its stage does.
 import * as THREE from "three";
 import { buildStandBody, lanternModel, chalkboard, GLOW } from "./carving-stand-models.js";
+import { clearPlanting, clearShared } from "./farm-foliage.js";
 import { STAND_DESIGN_BY_ID, STAND_EXTRA_BY_ID, carvingStage, standValue } from "./rules/carving-stand.js";
 
-export const STAND_SITE = Object.freeze({ x: -2.7, z: 6.3, w: 7.2, d: 4.4 });
+export const STAND_SITE = Object.freeze({ x: 14.5, z: 6.3, w: 7.2, d: 4.4 });
 
 // Drops what a build made, but never the voxels' shared cube or a kept template.
 function release(object) {
@@ -22,7 +23,7 @@ function release(object) {
   });
 }
 
-export function createCarvingStandWorld({ scene, state, signBoard, pickables, lamps = [], seatedVisitor = null, animate = null }) {
+export function createCarvingStandWorld({ scene, state, signBoard, pickables, lamps = [], ground = null, seatedVisitor = null, animate = null }) {
   const root = new THREE.Group(); root.name = "The Carving Stand"; root.visible = false; root.position.set(STAND_SITE.x, 0, STAND_SITE.z); scene.add(root);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(STAND_SITE.w, 3.6, STAND_SITE.d), new THREE.MeshBasicMaterial({ visible: false }));
   hit.position.y = 1.8; hit.userData = { type: "carving-stand" }; root.add(hit); pickables.push(hit);
@@ -42,7 +43,8 @@ export function createCarvingStandWorld({ scene, state, signBoard, pickables, la
     return templates.get(id);
   }
   function rebuild(c) {
-    if (body) { root.remove(body); release(body); }
+    if (body) { root.remove(body); body.traverse((o) => { if (o.isMesh && !o.isInstancedMesh) o.geometry.dispose(); }); clearShared(body); }
+    else if (ground) clearPlanting(ground, [{ x0: STAND_SITE.x - STAND_SITE.w / 2 - .1, x1: STAND_SITE.x + STAND_SITE.w / 2 + .1, z0: STAND_SITE.z - STAND_SITE.d / 2 - .2, z1: STAND_SITE.z + STAND_SITE.d / 2 + .1 }]);   // the lawn's flowers make way for its floor
     const built = buildStandBody({ benches: standValue(state, "benches"), designs: c.designs, extras: c.extras });
     body = built.voxels.build({ detailShadows: false }); body.name = "Carving stand pavilion";
     const sign = signBoard("The Carving Stand", "carve your own lantern", built.sign.width); sign.position.set(built.sign.x, built.sign.y, built.sign.z); sign.userData = { type: "carving-stand" }; body.add(sign);

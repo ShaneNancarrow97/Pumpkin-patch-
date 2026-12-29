@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { Voxels, seeded, vary } from "./voxels.js";
-import { buildTerrain, LAYER } from "./farm-terrain.js";
 import { cocoaProp, takeawayCup } from "./cocoa-props.js";
-import { yardGround, fenceRun, tree, lanternPost, postSign } from "./world.js";
-import { MEADOW, MEADOW_PATHS, CHAT_SPOTS, pathDistance, cocoaKioskWidth } from "./content/festival-meadow.js";
-import { hollowPathDistance } from "./content/hollow-house.js";
+import { COL, yardGround, fenceRun, tree, lanternPost, postSign, undergrowth, garland } from "./world.js";
+import { plankBench } from "./village-furniture.js";
+import { gableRoof, strut } from "./village-roofs.js";
+import { valance } from "./village-canvas.js";
+import { MEADOW, CHAT_SPOTS, cocoaKioskWidth } from "./content/festival-meadow.js";
 import { createMoth } from "./moth.js";
 import { DROP } from "./content/farm-layout.js";
 
@@ -17,6 +18,12 @@ export function cocoaKiosk(level) {
   for (let x = left; x < right; x += .24) v.box(x, .18, -1.45, .22, .1, 3.25, vary(wood, .08, r));
   // Rear cupboard, raised panels and glass-fronted cocoa jars.
   v.box(left, .28, -1.4, w, 2.55, .18, dark);
+  // The back, for whoever walks round it: weathered boards between two rails, sacks of beans, a barrel and a mop.
+  for (let x = left; x < right - .05; x += .34) v.box(x, .24, -1.49, Math.min(.31, right - x), 2.5 + r() * .1, .1, vary(0x7c5338, .1, r));
+  for (const y of [.62, 2.3]) v.box(left - .04, y, -1.56, w + .08, .13, .08, 0x5a3a28); for (const x of [left + .02, right - .02]) v.block(x, .18, -1.5, .16, 2.72, .16, dark);
+  for (const [x, y, s] of [[left + .62, .18, 1], [left + 1.22, .18, .9], [left + .92, .62, .84]]) { v.block(x, y, -1.88, .56 * s, .4 * s, .42 * s, vary(0xb08a58, .06, r)); v.block(x, y + .4 * s, -1.88, .3 * s, .1, .24 * s, 0x9a7646); v.block(x, y + .12, -1.88 - .215 * s, .2, .16, .02, 0x6b3a26); }
+  for (const [dw, dd] of [[.62, .4], [.4, .62], [.54, .54]]) v.block(right - .72, .1, -1.92, dw, .82, dd, 0x8a5a36); for (const y of [.22, .74]) for (const [dw, dd] of [[.65, .43], [.43, .65], [.57, .57]]) v.block(right - .72, y, -1.92, dw, .06, dd, 0x4c4350);
+  v.block(right - .72, .92, -1.92, .5, .03, .5, 0x5f3d28); v.slab(right - 1.42, .98, -1.68, .05, 1.7, .05, 0xa67c4c, { pitch: .12, whole: true }); v.block(right - 1.42, .1, -1.82, .26, .2, .12, 0xd9c9a4);
   for (let x = left + .12; x < right; x += .36) v.box(x, .34, -1.18, .31, 2.28, .08, vary(wood, .1, r));
   for (const y of [1.65, 2.4]) {
     v.box(left + .2, y, -1.12, w - .4, .1, .55, dark);
@@ -50,29 +57,44 @@ export function cocoaKiosk(level) {
     for (const y of [.5, 2.85]) v.block(x, y, .15, .28, .13, .28, brass);
     v.block(x, 2.3, .38, .33, .08, .33, 0x211b22); v.block(x, 2.38, .38, .25, .35, .25, 0xffbf6b, true); v.block(x, 2.73, .38, .35, .1, .35, dark);
   }
-  // Striped pitched roof and scalloped plum/copper awning.
-  for (let x = left - .4, i = 0; x < right + .4; x += .3, i++) for (let z = -1.7; z < 1.85; z += .26) {
-    const y = 3.5 + (1.7 - Math.abs(z)) * .25;
-    v.box(x, y, z, .3, .14, .26, vary(i % 3 === 0 ? 0xb76833 : 0x583245, .06, r));
-  }
-  for (let x = left - .4; x < right + .4; x += .3) v.box(x, 3.22, 1.86, .3, .35 + (Math.round(x * 10) % 2) * .08, .1, 0x583245);
+  // Slated and swept like the farm's other roofs (farm-barn.js), high enough to show the shelves: a striped valance along
+  // the eaves, a gable in the middle for the sign, and a great mug of cocoa on the ridge that says from afar what is sold.
+  const roofs = { slates: COL.slates, ridge: COL.ridge, trim: COL.cream, moss: .05, lift: .12 }, eave = .86, n = Math.round((w + .5) / .5);
+  for (const x of [left + .14, right - .14]) strut(v, [x, 2.95, .2], [x, 3.5, eave - .06], .13, dark);
+  v.box(left, 3.42, .06, w, .16, .18, dark); v.box(left, 3.42, -1.4, w, .16, .18, dark); v.box(left - .1, 3.44, eave - .12, w + .2, .14, .12, dark);
+  gableRoof(v, r, { ...roofs, x: 0, y: 3.62, z: -.62, along: "x", run: 1.44, rise: 1.3, long: w + .72, wall: w / 2 - .05, deep: .9, gable: 0x7c5338, kick: .44 });
+  valance(v, r, { points: Array.from({ length: n + 1 }, (_, i) => [left - .25 + i * (w + .5) / n, 3.54, eave + .02]), drop: .3, colours: [0xb76833, 0x583245], trim: 0xd9a84a, lit: .5 });
+  v.block(0, 3.72, eave - .74, 3.7, 1.02, 1.3, COL.cream); for (const x of [-1.8, 1.8]) v.block(x, 3.72, eave - .08, .15, 1.02, .1, 0x3b2618);
+  const hood = gableRoof(v, r, { ...roofs, x: 0, y: 4.72, z: eave - .78, along: "z", run: 2.24, rise: 1.06, long: 1.9, wall: .74, deep: 1.86, gable: COL.cream, kick: .52, lift: .09 });
+  cocoaMug(v, 0, hood.top + .14, eave - .2);
+  for (const x of [left + .5, right - .5]) v.mark("glow", x, 2.4, .7); v.mark("glow", 0, 1.9, .9);
   if (level >= 2) {
-    v.box(-1.9, 3.9, -1.1, .5, .95, .5, 0x564451); v.box(-2, 4.8, -1.2, .7, .14, .7, brass);
-    for (let i = 0; i < 9; i++) v.block(left + i * w / 8, 3.19 - Math.sin(i / 8 * Math.PI) * .14, 1.98, .08, .11, .08, i % 2 ? 0xcba2ed : 0xffd28b, true);
+    const px = -w / 2 + .8; v.block(px, 4, -1.5, .26, 1.6, .26, 0x2a2226); for (const y of [4.7, 5.3]) v.block(px, y, -1.5, .32, .06, .32, 0x3a3238); v.block(px, 5.6, -1.5, .14, .1, .14, 0x1a1214); v.block(px, 5.7, -1.5, .5, .06, .5, 0x2a2226); v.block(px, 5.76, -1.5, .28, .08, .28, 0x2a2226);
+    for (let i = 0; i <= n; i++) v.block(left - .25 + i * (w + .5) / n, 3.14, eave + .06, .08, .1, .08, i % 2 ? 0xcba2ed : 0xffd28b, true);
   }
-  if (level >= 3) for (const x of [left - .1, right + .1]) { v.block(x, .2, -1.2, .34, 4.2, .34, dark); v.block(x, 4.4, -1.2, .6, .14, .6, brass); }
+  if (level >= 3) for (const x of [left - .34, right + .34]) {                                 // a tall lamp at each side
+    v.block(x, 0, 1.3, .36, .18, .36, 0x8b8095); v.block(x, .18, 1.3, .16, 2.5, .16, dark); v.block(x, 2.68, 1.3, .3, .08, .3, 0x211b22); v.block(x, 2.76, 1.3, .24, .36, .24, 0xffbf6b, true); v.block(x, 3.12, 1.3, .36, .1, .36, 0x211b22); v.block(x, 3.22, 1.3, .16, .08, .16, brass); v.mark("glow", x, 2.9, 1.5);
+  }
   if (level >= 4) {
     for (const x of [left + .45, right - .45]) {
       v.block(x, 2.86, -.25, .48, .6, .1, 0x413246);v.block(x, 2.94, -.18, .33, .4, .035, 0xd3aa63);
       v.block(x, 3.05, -.155, .18, .18, .02, 0x8e6a9f);v.block(x, 3.12, -.14, .1, .045, .015, 0xf5d5a1, true);
     }
-    for (let i = 0; i < 5; i++) v.block(-.6+i*.3, 3.64+(.6-Math.abs(-.6+i*.3))*.3, 1.98, .13, .18, .09, i%2 ? 0xd7ba78 : 0x6a4974);
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const t = (k + .3) / 4; v.plant("garland", s * 2.24 * (1 - t), eave + .24, { y: hood.at(t) - .02, size: .54 + (k % 2) * .08, shape: k % 3, turn: s * -.5, light: .52, warm: .4 }); }
   }
   if (level >= 5) {
     for (let x=left+.2;x<right;x+=.32) {v.block(x,.85,1.515,.13,.36,.025,0xc79b56);v.block(x,1.18,1.53,.09,.06,.015,0x6d4f37);}
     for (const x of [left+.38,right-.38]) {v.block(x,2.0,-.78,.38,.64,.36,0x443147);v.block(x,2.1,-.57,.27,.36,.025,0xf0cd85,true);v.block(x,2.64,-.78,.48,.1,.46,brass);}
   }
   return v.build();
+}
+
+// The mug: cream, banded in plum, with a ghost of a marshmallow riding in the cocoa.
+function cocoaMug(v, x, y, z) {
+  const cream = 0xf3e6c8, band = 0x7a4a86; v.block(x, y - .1, z, .5, .1, .42, 0x3b2618);
+  for (const [w, h, y0, c] of [[.56, .12, 0, cream], [.68, .2, .12, cream], [.7, .14, .32, band], [.7, .22, .46, cream], [.76, .07, .68, 0xfffaf0]]) { v.block(x, y + y0, z, w, h, w * .74, c); v.block(x, y + y0, z, w * .74, h, w, c); }
+  v.block(x, y + .73, z, .56, .03, .56, 0x6c3a24); for (const [dx, dy, w, h] of [[.42, .5, .2, .09], [.49, .22, .09, .34], [.42, .16, .2, .09]]) v.block(x + dx, y + dy, z, w, h, .14, cream);
+  v.block(x - .1, y + .74, z + .04, .28, .26, .24, 0xfffaf2); v.block(x - .1, y + 1, z + .04, .2, .08, .18, 0xfffaf2); for (const s of [-1, 1]) v.block(x - .1 + s * .055, y + .88, z + .165, .045, .07, .02, 0x3a2430); v.block(x + .17, y + .74, z - .06, .16, .12, .16, 0xffe9ee);
 }
 
 // A hired helper floats behind the counter, with no extra point light.
@@ -134,7 +156,7 @@ export function chatDressing(level, comforts = []) {
   if (has("bunting")) {
     // Strung between the lantern posts round the meadow's edge (see buildLand), sagging a little.
     const f = 24.6 + DROP + .5;
-    for (const [a, b] of [[[41, f], [47, f]], [[47, f], [53.4, f]], [[43, 3.2], [49, 3.2]], [[49, 3.2], [53.1, 9]], [[53.1, 9], [53.1, 16]]]) {
+    for (const [a, b] of [[[41, f], [47, f]], [[47, f], [53.4, f]], [[43, 3.2], [49, 3.2]], [[53.1, 16], [53.4, f]]]) {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.round(len / .14);
       for (let i = 0; i <= steps; i++) {
         const t = i / steps, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, y = 2.2 - Math.sin(Math.PI * t) * .45;
@@ -144,15 +166,15 @@ export function chatDressing(level, comforts = []) {
     }
   }
   if (has("blankets")) {
-    for (const x of [42, 44]) { blanket(v, x + .15, .67, 21.62, .8, .56, .32); v.block(x - .55, .67, 21.65, .3, .12, .3, 0xd8b46a); }
+    for (const x of [42, 44]) { blanket(v, x + .15, .62, 21.5, .8, .42, .32); v.block(x - .6, .62, 21.5, .3, .12, .28, 0xd8b46a); }
     for (const [bx, bz, w, d] of bales) blanket(v, bx, .4, bz, w - .05, d - .1);
   }
   if (has("mugs") && level >= 1) {
-    // Hung under the front of the awning, at the end of the counter away from Sandy.
-    const front = MEADOW.stand[1] + 1.95, x0 = MEADOW.stand[0] - (level >= 3 ? 2.6 : 2.1);
+    // Hung from the beam behind the awning, at the end of the counter away from Sandy.
+    const front = MEADOW.stand[1] + .8, x0 = MEADOW.stand[0] - (level >= 3 ? 2.6 : 2.1);
     for (let i = 0; i < 5; i++) {
       const x = x0 + i * .26, y = 2.78 - (i % 2) * .08;
-      v.block(x, y + .14, front, .012, 3.22 - y - .14, .012, 0x3a3030);
+      v.block(x, y + .14, front, .012, 3.46 - y - .14, .012, 0x3a3030);
       v.block(x, y, front, .13, .14, .13, [0xe8dcc4, 0x7a3a5a, 0x3a5a6a, 0xd88a3a, 0x5a3a7a][i]); v.block(x + .085, y + .03, front, .04, .08, .03, [0xe8dcc4, 0x7a3a5a, 0x3a5a6a, 0xd88a3a, 0x5a3a7a][i]);
       for (const d of [-.025, .025]) v.block(x + d, y + .08, front + .066, .02, .02, .005, 0x1e1a22);
     }
@@ -219,7 +241,7 @@ export function chatDressing(level, comforts = []) {
 }
 // Open a connection through the old fence/trees without changing world.js.
 // Compact positive, nonzero instances in place; keep the shared geometry alive.
-const clearRegions = [[38, 10.7, 57, 34 + DROP], [38.4, 5.8, 43.4, 10.7], [35.3, 24.7 + DROP, 40.3, 29.7 + DROP], [34, 22.6 + DROP, 42, 25.3 + DROP]];
+const clearRegions = [[39, 10.7, 57, 34 + DROP], [38.4, 5.8, 43.4, 10.7], [35.3, 24.7 + DROP, 40.3, 29.7 + DROP], [34, 22.6 + DROP, 42, 25.3 + DROP]];
 export function openMeadowEdge(world) {
   const matrix = new THREE.Matrix4(), colour = new THREE.Color(); let removed = 0;
   const batches = []; world.traverse(m => { if (m.isInstancedMesh) batches.push(m); });
@@ -257,15 +279,16 @@ export function createFestivalWorld({ scene, state, world, signBoard, createCash
   let builtLand = false, tier = -1, booth = null, cups = [], specials = [], pickables = [], marker = null, courier = null, sandy = null, barista = null, crate = null, chatProps = null, dressed = "";
   const makeHit = (x, y, z, w, h, d, type) => { const hit = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(x, y, z); hit.userData = { type }; root.add(hit); pickables.push(hit); };
   const preview = new Voxels();
-  for (const x of [36.35, 37.65]) { preview.block(x, 0, 19.95, .13, 1.95, .13, 0x5a3a26); preview.block(x, 1.95, 19.95, .2, .07, .2, 0x7a5236); preview.block(x, 0, 19.95, .3, .1, .3, 0x5e5564); }
-  marker = preview.build(); const forSale = signBoard("The Far Meadow", "land for sale", 1.75); forSale.position.set(37, 1.42, 20.06); marker.add(forSale); root.add(marker);
-  makeHit(37, 1.2, 20, 2.8, 2.4, .6, "meadow-land");
+  // By the road out, where the land it speaks of begins.
+  for (const x of [37.85, 39.15]) { preview.block(x, 0, 12.75, .13, 1.95, .13, 0x5a3a26); preview.block(x, 1.95, 12.75, .2, .07, .2, 0x7a5236); preview.block(x, 0, 12.75, .3, .1, .3, 0x5e5564); }
+  marker = preview.build(); const forSale = signBoard("The Far Meadow", "land for sale", 1.75); forSale.position.set(38.5, 1.42, 12.86); marker.add(forSale); root.add(marker);
+  makeHit(38.5, 1.2, 12.8, 2.8, 2.4, .6, "meadow-land");
   function buildLand() {
     builtLand = true; openMeadowEdge(world.group); root.remove(marker); disposeObject(marker);
     pickables.forEach((h) => { root.remove(h); h.geometry.dispose(); h.material.dispose(); }); pickables = [];
     // Rebuild once from the original farm generator: one palette, height and
     // cobble seed across the old boundary. No overlaid connector or seam.
-    const ground = yardGround({ width: MEADOW.width, extraPath: (x, z) => pathDistance(x, z) < .95 || hollowPathDistance(x, z) < .8 });
+    const ground = yardGround({ width: MEADOW.width });
     world.group.remove(world.ground); world.ground.geometry.dispose(); world.ground.material.dispose();
     world.ground = ground; world.group.add(ground);
     const v = new Voxels(), r = seeded(819);
@@ -273,23 +296,17 @@ export function createFestivalWorld({ scene, state, world, signBoard, createCash
     fenceRun(v, r, 35.6, f, 53.6, f);
     fenceRun(v, r, 53.6, 2.9, 53.6, f, (x, z) => z > 5.1 && z < 8.1);
     fenceRun(v, r, 40, 2.9, 53.6, 2.9);
-    // Same pickets, post caps, lanterns, tree crowns and leaf colours as the farm.
-    for (const [x, z] of [[41, f + .5], [47, f + .5], [53.4, f + .5], [53.1, 16], [53.1, 9], [43, 3.2], [49, 3.2]]) lanternPost(v, x, z, [], false);
-    for (const [x, z, size, kind] of [[44.4, .6, 1, 2], [49, .8, 1.1, 0], [53.8, 1, 1.1, 1], [55.6, 3.2, 1, 2], [58.6, 3.4, 1.05, 0], [55.6, 21.8 + DROP, 1, 1]]) tree(v, r, x, z, size, kind);
-    for (const z of [5.1, 8.1]) { v.block(53.6, 0, z, .3, 2.8, .3, 0x4a2e1c); v.block(53.6, 2.8, z, .45, .12, .45, 0x6a4428); lanternPost(v, 54.1, z, [], false); }
-    v.block(53.6, 2.9, 6.6, .35, .16, 3.4, 0x6a4428);
-    // Planted drifts soften the border instead of outlining a new rectangle.
-    for (let x = 36; x < 54; x += .55) for (let k = 0; k < 3; k++) {
-      const z = f + .9 + r() * 1.2;
-      v.block(x + r() * .4, r() * .18, z, .32, .22 + r() * .2, .32, [0x8a2f1e, 0xc2552a, 0x6a2a3a][Math.floor(r() * 3)]);
-    }
-    for (const [x, z] of [[43, 8], [52, 25 + DROP]]) {
-      v.block(x, 0, z, 1.05, .4, .75, 0x6b4330); v.block(x, .4, z, 1.15, .1, .85, 0xa0784b);
-      for (let i = 0; i < 9; i++) { const xx = x + (r() - .5) * .9, zz = z + (r() - .5) * .6; v.block(xx, .5, zz, .07, .3 + r() * .3, .07, 0x476545); v.block(xx, .9, zz, .2, .12, .2, i % 2 ? 0xb58ac9 : 0xc67636); }
-    }
-    for (const x of [42, 44]) { for (const dx of [-.6, .6]) v.block(x + dx, 0, 21.6, .13, .55, .5, 0x392b27); v.block(x, .55, 21.6, 1.8, .12, .6, 0x795039); v.block(x, .85, 21.35, 1.8, .38, .1, 0x795039); }
+    // Same pickets, post caps, lanterns, tree crowns and leaf colours as the farm. The village road's own lamps light
+    // the north-east corner (farm-village-gate.js), and nothing tall stands before its gate.
+    for (const [x, z] of [[41, f + .5], [47, f + .5], [53.4, f + .5], [53.1, 16], [43, 3.2], [49, 3.2]]) lanternPost(v, x, z, [], false);
+    for (const [x, z, size, kind] of [[44.4, .6, 1, 2], [49, .8, 1.1, 0], [52.6, .2, 1, 1], [57.6, -.2, 1, 2], [60.6, 2.4, 1.05, 0], [55.8, 21.8 + DROP, 1, 1]]) tree(v, r, x, z, size, kind);
+    // A hedge along its front like the farm's own, garlands on the pickets, and drifts of flowers on the grass.
+    undergrowth(v, r, { x0: 35.8, x1: 54.4, z0: f + .9, z1: f + 3.6 }, () => false, { bushes: 1.7, tufts: 1.1 });
+    for (const x of [38.4, 43.8, 50.4]) garland(v, r, x, f + .06, x + 2.2, f + .06, .98, .95);
+    for (const [x, z, ramp, reach] of [[45.7, 9.4, "azure", .8], [50.4, 9.8, "rose", .8], [40.9, 9.8, "gold", .7], [52.2, 25.6, "violet", .9], [40.6, 25.8, "rose", .8], [51.8, 14.2, "cream", .7], [41.3, 17.6, "azure", .7]])
+      for (let i = 0; i < 8; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * reach; v.plant(i % 4 === 3 ? "tuft" : i % 2 ? "peony" : "star", x + Math.cos(a) * d * 1.3, z + Math.sin(a) * d * .8, { size: .72 + r() * .35, shape: (r() * 3) | 0, turn: r() * 6.28, ramp: i % 4 === 3 ? "green" : ramp, light: .5 + r() * .2 }); }
+    for (const x of [42, 44]) plankBench(v, x, 21.5, { long: 1.8, wood: 0x8a5a38, high: .52, cushion: 0x7a3f6a, r });
     root.add(v.build());
-    const exitPath = buildTerrain({ x0: 54, x1: 58, z0: 5.5, z1: 7.7 }, () => LAYER.path, { litter: () => .3 }); root.add(exitPath);
     makeHit(47, 1.4, 17.9, 5.5, 3, 4, "cocoa-stand");
   }
   function sync() {
@@ -313,7 +330,7 @@ export function createFestivalWorld({ scene, state, world, signBoard, createCash
       const stake = new Voxels(); for (const x of [-2, 2]) stake.block(x, 0, 0, .14, .6, .14, 0x7a5236); booth.add(stake.build());
       const sign = signBoard("Cocoa stand", "build a warm welcome here", 3); sign.position.set(0, 1.3, .5); booth.add(sign);
     } else {
-      const label = signBoard("Haunted Cocoa", "Sandy’s cocoa & s’mores", 4.6); label.position.set(0, 4.45, 1.65); label.userData = { type: "cocoa-stand", festivalRoof: true }; booth.add(label); pickables.push(label);
+      const label = signBoard("Haunted Cocoa", "Sandy’s cocoa & s’mores", 3.4); label.position.set(0, 4.24, .92); label.userData = { type: "cocoa-stand", festivalRoof: true }; booth.add(label); pickables.push(label);
       for (let i = 0; i < 3; i++) {
         const cup = takeawayCup("cocoa"); cup.position.set(-2.05 + i * .24, 1.55, 1.05); booth.add(cup); cups.push(cup);
       }

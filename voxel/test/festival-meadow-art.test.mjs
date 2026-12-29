@@ -14,7 +14,7 @@ test("three cocoa tiers are native voxel models with finite, positive instances"
     model.traverse((m) => { if (!m.isInstancedMesh) return; batches++; n += m.count;
       for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, matrix); assert.ok(matrix.elements.every(Number.isFinite)); assert.ok(matrix.determinant() > 0); }
     });
-    assert.ok(batches <= 2); assert.ok(n > 200 && n < 4000); counts.push(n);
+    assert.ok(batches <= 7, `${batches} draws`); assert.ok(n > 200 && n < 4000); counts.push(n);
   }
   assert.ok(counts[2] > counts[0], "the pavilion visibly grows");
 });

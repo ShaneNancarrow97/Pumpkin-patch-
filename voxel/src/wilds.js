@@ -1,6 +1,6 @@
-// The wilds round the farm: terraced hills under a thick autumn treeline and
+// The wilds round the farm: rolling hills under a thick autumn treeline and
 // dark pines, rising away from every side but the lake and fading into the
-// night, so the farm never ends at an edge of nothing. The roads the guests use
+// dusk, so the farm never ends at an edge of nothing. The roads the guests use
 // run on into the hills, and the hayride's track runs into the trees. Rebuilt
 // whenever the farm grows (the meadow, the hayride, a new field), always just
 // outside it.
@@ -17,21 +17,23 @@ import { groundMaterial, LAYER } from "./farm-terrain.js";
 import { Planting, plantGeometry, KINDS } from "./farm-foliage.js";
 
 // How far the wilds reach past the farm's edge, and where they fade: fully
-// into the night by FADE[1] units out, so their far edge never shows.
-export const WILDS = Object.freeze({ reach: 46, fade: [8, 32], chunk: 26, haze: 0x150f24 });
+// into the dusk by FADE[1] units out, so their far edge never shows.
+export const WILDS = Object.freeze({ reach: 46, fade: [5, 31], chunk: 52, haze: 0x33285c });
 // The farm camera looks north and down at PITCH, so anything standing h tall
 // covers the ground up to h * REACH_BACK units north of it on screen.
 export const REACH_BACK = 1 / Math.tan(PITCH), CROWN = 1.8;
 // A narrow sightline protects the last stretch of the public road and its low
-// roadside board. Unlike a ground footprint, this never removes the floor.
+// roadside board. Unlike a ground footprint, this never removes the floor. The
+// gate stands `tall` over it: whatever is in front of that is kept below it too.
 export function villageExitViewWindow(state) {
   const g = villageGateway(state);
-  return { x0: g.x - 3.5, x1: g.x + 1.2, z0: g.z - 1.2, z1: g.z + 2.2 };
+  return { x0: g.x - 3.5, x1: g.x + 2.8, z0: g.z - 1.2, z1: g.z + 2.4, gate: g.z + 1.4, tall: 5.4 };
 }
 export function blocksVillageExitView(view, box) {
   const north = box.z - box.d / 2 - (box.y + box.h / 2) * REACH_BACK;
   const south = box.z + box.d / 2 - (box.y - box.h / 2) * REACH_BACK;
-  return box.x + box.w / 2 > view.x0 && box.x - box.w / 2 < view.x1 && north < view.z1 && south > view.z0;
+  const z0 = view.tall && box.z > view.gate ? view.z0 - view.tall * REACH_BACK : view.z0;
+  return box.x + box.w / 2 > view.x0 && box.x - box.w / 2 < view.x1 && north < view.z1 && south > z0;
 }
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -67,14 +69,14 @@ const roadDistance = (roads, x, z) => Math.min(...roads.map((r) => r.axis === "z
   ? (z < (r.from ?? -Infinity) || z > (r.to ?? Infinity) ? Infinity : Math.abs(x - r.x))
   : (x < (r.from ?? -Infinity) ? Infinity : Math.abs(z - r.z))));
 
-// The height of the wilds: flat by the farm, rising in terraces to about seven
-// units, rolling, and sloping down to the lake at the north. Roads run level.
+// The height of the wilds: flat by the farm, rising to about seven units, rolling, and sloping down to the lake at
+// the north. Roads run level.
 export function wildsHeight(d, x, z, road) {
   const roll = Math.sin(x * .21 + z * .07) * 1.2 + Math.sin(z * .17 - x * .05) * 1.0 + Math.sin((x + z) * .11) * .8;
-  let h = 7 * smooth(2, 26, d) + roll * smooth(3, 12, d);
-  h *= smooth(-1, 8, z) * smooth(1.6, 5, road);
-  return Math.max(0, Math.round(h * 2) / 2);
+  return Math.max(0, (7 * smooth(3, 26, d) + roll * smooth(4, 13, d)) * smooth(-1, 8, z) * smooth(2.2, 6, road));
 }
+// How steeply it may climb, a unit up for each along, wherever a hill had to be kept low beside one that need not be.
+const STEEPEST = .62;
 
 // What stands in the wilds: how it is grown (farm-foliage.js), and its reach and height at a size of one, from the
 // model itself, so nothing is planted where it would hide the farm.
@@ -104,58 +106,45 @@ export function createWilds(scene, state) {
     const fx0 = Math.min(...rects.map((q) => q.x0)), fx1 = Math.max(...rects.map((q) => q.x1)), fz1 = Math.max(...rects.map((q) => q.z1));
     uniforms.uHazeRect.value.set(fx0, -1, fx1, fz1);
     const X0 = Math.floor(fx0 - WILDS.reach), X1 = Math.ceil(fx1 + WILDS.reach), Z0 = -1, Z1 = Math.ceil(fz1 + WILDS.reach);
-    const nx = X1 - X0, nz = Z1 - Z0, hgt = new Float32Array(nx * nz).fill(NaN);
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const x = X0 + i + .5, z = Z0 + j + .5, d = outside(rects, x, z), k = j * nx + i;
-      if (d < 0) continue;
-      const road = roadDistance(roads, x, z);
-      // Never so tall that, seen from the farm camera, it covers the farm.
-      let h = wildsHeight(d, x, z, road);
-      while (h > 0 && outside(rects, x, z - h * REACH_BACK) < 0) h -= .5;
-      // Keep any foreground terrace below the road's projected sightline;
-      // a flat floor remains here, avoiding a black cut-out in the wilds.
-      while (h > 0 && blocksVillageExitView(view, { x, y: h / 2, z, w: 1, h, d: 1 })) h -= .5;
-      hgt[k] = h;
+    // Heights stand at the corners of two-unit squares; a square the farm's edge crosses is laid by its four units.
+    const nx = Math.ceil((X1 - X0) / 2), nz = Math.ceil((Z1 - Z0) / 2), wide = nx + 1, high = new Float32Array(wide * (nz + 1)), open = (x, z) => outside(rects, x, z) >= 0;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = X0 + i * 2, z = Z0 + j * 2, d = outside(rects, x, z); if (d < 0) continue;
+      let h = wildsHeight(d, x, z, roadDistance(roads, x, z));
+      // Never so tall that, seen from the farm camera, it covers the farm, nor the road's own way out of it.
+      while (h > 0 && (outside(rects, x, z - 2 - h * REACH_BACK) < 0 || outside(rects, x - 2, z - 2 - h * REACH_BACK) < 0 || outside(rects, x + 2, z - 2 - h * REACH_BACK) < 0 || blocksVillageExitView(view, { x, y: h / 2, z, w: 4, h, d: 4 }))) h = Math.max(0, h - .25);
+      high[j * wide + i] = h;
     }
+    // Two sweeps each way ease what was cut into a slope.
+    for (let pass = 0; pass < 2; pass++) for (const s of [1, -1]) for (let j = s > 0 ? 0 : nz; j >= 0 && j <= nz; j += s) for (let i = s > 0 ? 0 : nx; i >= 0 && i <= nx; i += s) {
+      const k = j * wide + i;
+      for (const [di, dj] of [[-s, 0], [0, -s], [-s, -s], [s, -s]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a > nx || b > nz) continue; high[k] = Math.min(high[k], high[b * wide + a] + 2 * Math.hypot(di, dj) * STEEPEST); }
+    }
+    const height = (x, z) => {
+      const u = Math.max(0, Math.min(nx - 1e-4, (x - X0) / 2)), v = Math.max(0, Math.min(nz - 1e-4, (z - Z0) / 2)), i = u | 0, j = v | 0, p = u - i, q = v - j, k = j * wide + i;
+      return (high[k] * (1 - p) + high[k + 1] * p) * (1 - q) + (high[k + wide] * (1 - p) + high[k + wide + 1] * p) * q;
+    };
+    const lie = (x, z) => { const a = height(x + 1, z) - height(x - 1, z), b = height(x, z + 1) - height(x, z - 1), n = Math.hypot(a, 2, b); return [-a / n, 2 / n, -b / n]; };
     // Leaves and moss under the trees, thinning to open grass by the farm; the roads run on in worn stone.
     floor = groundMaterial({ x0: X0, x1: X1, z0: Z0, z1: Z1 }, (x, z) => (roadDistance(roads, x, z) < .95 ? LAYER.path : noise(x * .16, z * .16, 21) * 1.3 + smooth(0, 9, outside(rects, x, z)) > .85 ? LAYER.litter : LAYER.grass),
       { haze: uniforms, perUnit: 2, litter: (x, z) => (roadDistance(roads, x, z) < .95 ? .45 : .7) });
-    // The ground, in squares so the renderer skips those out of view: tops in
-    // runs of equal height, and the south faces, the only sides the
-    // farm camera sees.
+    // The ground, in squares so the renderer skips those out of view. The farm camera sees every slope that faces it
+    // and the play camera all of them: one mesh serves both. Only the bank down to the water is the walker's alone.
     const chunks = new Map(), backs = { pos: [], nor: [], rgb: [], idx: [] };
     const chunk = (x, z) => { const id = `${Math.floor(x / WILDS.chunk)},${Math.floor(z / WILDS.chunk)}`; let c = chunks.get(id); if (!c) chunks.set(id, c = { pos: [], nor: [], rgb: [], idx: [] }); return c; };
-    const beside = (i, j) => { const h = i < 0 || i >= nx || j >= nz ? NaN : j < 0 ? -.6 : hgt[j * nx + i]; return Number.isNaN(h) ? 0 : h; };    // the bank drops to the water at the north
-    const quad = (c, corners, normal, shade) => {
+    const quad = (c, corners, normals, shade) => {
       const n = c.pos.length / 3;
-      for (const p of corners) { c.pos.push(...p); c.nor.push(...normal); c.rgb.push(shade, shade, shade); }
+      corners.forEach((p, i) => { c.pos.push(...p); c.nor.push(...normals[i]); c.rgb.push(shade, shade, shade); });
       c.idx.push(n, n + 1, n + 2, n, n + 2, n + 3);
     };
     let tops = 0;
-    for (let j = 0; j < nz; j++) {
-      const za = Z0 + j, zb = za + 1;
-      for (let i = 0; i < nx;) {
-        const k = j * nx + i, h = hgt[k];
-        if (Number.isNaN(h)) { i++; continue; }
-        let e = i + 1;
-        while (e < nx && hgt[j * nx + e] === h && Math.floor((X0 + e) / WILDS.chunk) === Math.floor((X0 + i) / WILDS.chunk)) e++;
-        quad(chunk(X0 + i, za), [[X0 + i, h, za], [X0 + i, h, zb], [X0 + e, h, zb], [X0 + e, h, za]], [0, 1, 0], 1); tops++;
-        i = e;
-      }
-      for (let i = 0; i < nx; i++) {
-        const k = j * nx + i, h = hgt[k], below = j + 1 < nz ? hgt[k + nx] : NaN, south = Number.isNaN(below) ? 0 : below;
-        if (Number.isNaN(h) || south >= h || (j + 1 >= nz)) continue;
-        const xa = X0 + i;
-        quad(chunk(xa, za), [[xa, south, zb], [xa + 1, south, zb], [xa + 1, h, zb], [xa, h, zb]], [0, 0, 1], .62);
-      }
-      for (let i = 0; i < nx; i++) {
-        const h = hgt[j * nx + i]; if (Number.isNaN(h)) continue;
-        const xa = X0 + i, xb = xa + 1, north = beside(i, j - 1), west = beside(i - 1, j), east = beside(i + 1, j);
-        if (north < h) quad(backs, [[xb, north, za], [xa, north, za], [xa, h, za], [xb, h, za]], [0, 0, -1], .62);
-        if (west < h) quad(backs, [[xa, west, za], [xa, west, zb], [xa, h, zb], [xa, h, za]], [-1, 0, 0], .7);
-        if (east < h) quad(backs, [[xb, east, zb], [xb, east, za], [xb, h, za], [xb, h, zb]], [1, 0, 0], .7);
-      }
+    const lay = (xa, za, w, d) => { const at = [[xa, za], [xa, za + d], [xa + w, za + d], [xa + w, za]]; quad(chunk(xa, za), at.map(([x, z]) => [x, height(x, z), z]), at.map(([x, z]) => lie(x, z)), 1); tops++; };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = X0 + i * 2, z = Z0 + j * 2, whole = open(x + .5, z + .5) && open(x + 1.5, z + .5) && open(x + .5, z + 1.5) && open(x + 1.5, z + 1.5);
+      if (whole) lay(x, z, 2, 2);
+      else for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (open(x + a + .5, z + b + .5)) lay(x + a, z + b, 1, 1);
     }
+    for (let x = X0; x < X0 + nx * 2; x += 2) if (open(x + 1, Z0 + .5)) quad(backs, [[x + 2, -.6, Z0], [x, -.6, Z0], [x, height(x, Z0), Z0], [x + 2, height(x + 2, Z0), Z0]], Array(4).fill([0, 0, -1]), .62);
     for (const c of [...chunks.values(), backs]) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.Float32BufferAttribute(c.pos, 3)); geo.setAttribute("normal", new THREE.Float32BufferAttribute(c.nor, 3)); geo.setAttribute("color", new THREE.Float32BufferAttribute(c.rgb, 3));
@@ -166,11 +155,10 @@ export function createWilds(scene, state) {
     // The treeline: autumn trees in the first rows, then their simpler kin, dark pines and the odd dead tree over the
     // hills, thinning into the fog. Planted by the sector, so what is out of view is not drawn.
     const hidden = new Planting(), sectors = new Map(), sector = (x, z) => { const id = `${Math.floor(x / SECTOR)},${Math.floor(z / SECTOR)}`; let p = sectors.get(id); if (!p) sectors.set(id, p = new Planting()); return p; };
-    const ground = (x, z) => { const i = Math.floor(x - X0), j = Math.floor(z - Z0); return i < 0 || j < 0 || i >= nx || j >= nz ? NaN : hgt[j * nx + i]; };
     let trees = 0;
     for (let gx = X0; gx < X1; gx += 2.5) for (let gz = Z0; gz < Z1; gz += 2.5) {
-      const x = gx + r() * 2, z = gz + r() * 2, h = ground(x, z), d = outside(rects, x, z), roll = r();
-      if (Number.isNaN(h) || d < .8 || d > WILDS.fade[1] - 1 || roadDistance(roads, x, z) < 2.6) continue;
+      const x = gx + r() * 2, z = gz + r() * 2, h = height(x, z), d = outside(rects, x, z), roll = r();
+      if (d < .8 || d > WILDS.fade[1] - 1 || roadDistance(roads, x, z) < 2.6) continue;
       if (roll > (d < 6 ? .6 : .8 - d / 80)) continue;
       const pick = r(), scale = .85 + r() * .4;
       const type = d < 10 ? (pick < .64 ? "round" : pick < .92 ? "pine" : "dead") : (pick < .5 ? "pine" : pick < .94 ? "crown" : "dead"), like = shapes[type];
@@ -180,7 +168,9 @@ export function createWilds(scene, state) {
       const covers = rects.some((rect) => blocksVillageExitView(rect, box)) || blocksVillageExitView(view, box);
       if (covers && d < 2.4) continue;
       const pick2 = covers ? inside : r, ramp = type === "pine" ? "pine" : ["crimson", "amber", "plum", "rust", "gold"][(pick2() * 4.6) | 0];
-      (covers ? hidden : sector(x, z)).add(like.kind, x, z, { y: h, size: like.size * scale, shape: (pick2() * 6) | 0, turn: ((pick2() * 4) | 0) * Math.PI / 2, ramp, light: .25 + pick2() * .4, warm: pick2() });
+      // Those only the walker sees stand among nearer trees: past the first row their simpler kin will do.
+      const kin = covers && type === "round" && d > 5 ? shapes.crown : like;
+      (covers ? hidden : sector(x, z)).add(kin.kind, x, z, { y: h - .08, size: kin.size * scale, shape: (pick2() * 6) | 0, turn: ((pick2() * 4) | 0) * Math.PI / 2, ramp, light: .25 + pick2() * .4, warm: pick2() });
       if (!covers) trees++;
     }
     hidden.build(beyond, { place: "wilds", haze: uniforms });

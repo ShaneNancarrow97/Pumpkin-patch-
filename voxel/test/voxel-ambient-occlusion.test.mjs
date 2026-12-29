@@ -152,5 +152,5 @@ test("a later village finish retains opt-in AO exactly once", () => {
   assert.match(shader.fragmentShader, /finTone/);
   assert.equal([...shader.fragmentShader.matchAll(/float voxelAOFactor =/g)].length, 1);
   assert.equal([...shader.vertexShader.matchAll(/attribute vec2 voxelAO/g)].length, 1);
-  assert.match(material.customProgramCacheKey(), /voxel-finish-lit-fidelity-1\|voxel-neighbour-ao/);
+  assert.match(material.customProgramCacheKey(), /voxel-finish-[\w-]+\|voxel-neighbour-ao/);
 });

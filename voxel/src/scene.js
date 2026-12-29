@@ -18,6 +18,7 @@ import { createPacer } from "./frame-pacing.js";
 import { createResolutionGovernor } from "./dynamic-resolution.js";
 import { createFarmAtmosphere } from "./farm-atmosphere.js";
 import { groundLight } from "./ground-light.js";
+import { farmTall, clearYaw, createSightline } from "./farm-sight.js";
 import { Voxels, seeded, vary } from "./voxels.js";
 import { createSandy, sandyTextures } from "./sandy.js";
 import { specialSpriteReady, specialSpriteTexture } from "./special-sprites.js";
@@ -34,7 +35,7 @@ import { loadSprites, spriteCharacter, animateSprite, animateSkyla } from "./spr
 import { ownerFigure, ownersLoading, ownerTextures } from "./owners/owner-actor.js";
 import { dressFarm } from "./ground-light.js";
 import { loadSpriteSheets, spriteActor, spriteVisitor, seatedVisitor, animateVisitor, portraitURL } from "./sprite-actors.js";
-import { VARIETIES, VISIT, visitorLeaveSeconds, openPlots, activeLook, counterSide, cleanLitter, storyObjectsHere } from "./model.js";
+import { VARIETIES, VISIT, visitorLeaveSeconds, visitorBonus, openPlots, activeLook, counterSide, cleanLitter, storyObjectsHere } from "./model.js";
 import { createPlaces, ORIGIN } from "./places.js";
 import { projectWallRay } from "./wall-drag.js";
 import { INTERIOR } from "./interiors.js";
@@ -61,6 +62,9 @@ import { buildLake, buildJetty } from "./farm-lake.js";
 import { createFarmAir } from "./farm-air.js";
 import { createCookingWorld } from "./cooking-world.js";
 import { createCarvingStandWorld, STAND_SITE } from "./carving-stand-world.js";
+import { farmRoute } from "./farm-ways.js";
+import { BARN } from "./content/farm-plan.js";
+import { createFarmBarn } from "./farm-barn.js";
 import { buildFoodProp } from "./food-props.js";
 import { COOKING_SITE } from "./content/cooking-layout.js";
 import { createActionFx } from "./action-fx.js";
@@ -109,8 +113,8 @@ export function createScene(canvas, state, hooks) {
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = FARM_EXPOSURE;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x150f24);
-  scene.fog = new THREE.Fog(0x1a1330, 60, 110);
+  scene.background = new THREE.Color(WILDS.haze);
+  scene.fog = new THREE.Fog(WILDS.haze, 60, 110);
 
   // Night over the farm: a low violet sky, moonlight from the north-east, and a breath of warmth from the viewer's
   // side so faces read. The lanterns own the rest (farm-atmosphere.js). Rooms borrow the three at their own strength
@@ -147,8 +151,8 @@ export function createScene(canvas, state, hooks) {
   scene.add(backdrop);
 
   // Signs.
-  const shopSign = signBoard("Skyla’s Shop", "the honest pumpkin", 4.4);   // between the gable's moon windows
-  shopSign.position.set(SHOP.x, 6.1, SHOP.z - 2.0); shopSign.userData = { type: "shop" }; scene.add(shopSign);
+  const shopSign = signBoard("Skyla’s Shop", "the honest pumpkin", 4.3);   // on the front gable, under its lit crescent
+  shopSign.position.set(SHOP.x, 5.24, SHOP.z + 1.04); shopSign.userData = { type: "shop" }; scene.add(shopSign);
 
   // The big pumpkin.
   const big = new THREE.Group(), pumpkinTilt = new THREE.Group(), pumpkinArt = bigPumpkin();
@@ -193,14 +197,15 @@ export function createScene(canvas, state, hooks) {
   const hayrideWorld = createHayrideWorld({ scene, state, world, signBoard, createScares: createHayrideScares });
   const cookingWorld = createCookingWorld({ scene, state, world, signBoard, lamps, createMaisie, visitorModel: kind => visitorModel(kind), seatedVisitor: kind => seatedVisitor(sheets,kind), animate: (...args) => animateFigure(...args) });
   let carvingStand = null;  // built once the pickables exist, below
-  const farmViewWidth = () => Math.max(fieldWidth(state), state.kitchen?.purchased ? COOKING_SITE.bounds.x1 : 0, villageGateway(state).x+.8);
+  const farmViewWidth = () => Math.max(fieldWidth(state), state.kitchen?.purchased ? COOKING_SITE.bounds.x1 : 0, villageGateway(state).x+2.4);
   const bigHit = new THREE.Mesh(new THREE.BoxGeometry(4, 3.6, 4), new THREE.MeshBasicMaterial({ visible: false }));
   bigHit.position.set(BIG_PUMPKIN.x, 1.8, BIG_PUMPKIN.z); bigHit.userData = { type: "pumpkin" }; scene.add(bigHit);
-  carvingStand = createCarvingStandWorld({ scene, state, signBoard, pickables, lamps, seatedVisitor: (kind) => seatedVisitor(sheets, kind), animate: (...args) => animateFigure(...args) }); pickables.push(bigHit);
+  carvingStand = createCarvingStandWorld({ scene, state, signBoard, pickables, lamps, ground: world.group, seatedVisitor: (kind) => seatedVisitor(sheets, kind), animate: (...args) => animateFigure(...args) }); pickables.push(bigHit);
+  const farmBarn = createFarmBarn(scene, state); pickables.push(farmBarn.hit);
   const shopHit = new THREE.Mesh(new THREE.BoxGeometry(9, 5, 5.5), new THREE.MeshBasicMaterial({ visible: false }));
   shopHit.position.set(SHOP.x, 2.5, SHOP.z + 0.4); shopHit.userData = { type: "shop" }; scene.add(shopHit); pickables.push(shopHit);
   const homesteadArch = new THREE.Mesh(new THREE.BoxGeometry(3.4, 5, 1), new THREE.MeshBasicMaterial({ visible: false })); homesteadArch.position.set(20, 2.5, 3); homesteadArch.userData = { type: "home" }; scene.add(homesteadArch); pickables.push(homesteadArch);
-  const villageRoad=buildVillageGateway(signBoard,state);scene.add(villageRoad.root);pickables.push(villageRoad.hit);
+  const villageRoad=buildVillageGateway(signBoard,state,{onLamp:(i,n)=>hooks.onRoadLamp?.(i,n)});scene.add(villageRoad.root);pickables.push(villageRoad.hit);
 
 
   // Shane and Natalie are modelled (owners/owner-actor.js) in their own clothes; in a costume they, and always Skyla and
@@ -292,7 +297,7 @@ export function createScene(canvas, state, hooks) {
   // no caretaker is on and tidies it, or else strolls between the patch, the
   // big pumpkin and the stall and lingers a while. Never in a parcel walk.
   let partnerAt = 0, strollAt = 0;
-  const STROLL = () => [{ x: BIG_PUMPKIN.x + 2.2, z: BIG_PUMPKIN.z + .8 }, ...PLOTS.slice(0, openPlots(state)).filter((_, i) => i % 3 === 0).map((p) => ({ x: p.x + .9, z: p.z + .6 })), { x: SHOP.x - 2, z: SHOP.z + 3.2 }, HOMES.natalie, HOMES.shane];
+  const STROLL = () => [{ x: BIG_PUMPKIN.x + 2.2, z: BIG_PUMPKIN.z + .8 }, ...PLOTS.slice(0, openPlots(state)).filter((_, i) => i % 3 === 0).map((p) => ({ x: p.x + .9, z: p.z + .6 })), { x: SHOP.x - 2, z: SHOP.z + 3.9 }, { x: 33, z: 16.85 }, { x: BARN.door[0], z: BARN.door[1] + .8 }, { x: -2.3, z: 14.9 }, HOMES.natalie, HOMES.shane];
   function partnerChores() {
     const ps = player.state();
     if (!ps.enabled || view.place || state.paused || time < partnerAt) return;
@@ -417,7 +422,10 @@ export function createScene(canvas, state, hooks) {
   // The ground's far sides (ground.js) show only while the play camera can turn.
   function showFarSides(on) { farSides = on; scene.traverse((o) => { if (o.userData.groundFar) o.visible = on; }); }
   const FOLLOW = { pitch: THREE.MathUtils.degToRad(21), near: 7.5, far: 19 };
-  const farmFollow = createFollowCameraRig({ pitch: FOLLOW.pitch, distance: 14, minDistance: FOLLOW.near, maxDistance: FOLLOW.far, minPitch: THREE.MathUtils.degToRad(7), maxPitch: THREE.MathUtils.degToRad(66) });
+  // The buildings it keeps out of, and how it keeps the walker in sight past them (farm-sight.js).
+  const sightline = createSightline(); let tall = [], tallKey = "";
+  const standing = () => { const k = [state.carvingStand?.built, state.kitchen?.purchased, state.festival?.meadow, state.festival?.cocoa?.level].join(); if (k !== tallKey) { tallKey = k; tall = farmTall(state); } return tall; };
+  const farmFollow = createFollowCameraRig({ clearYaw: (at, yaw, pitch, distance) => clearYaw(at, yaw, pitch, distance, standing()), pitch: FOLLOW.pitch, distance: 14, minDistance: FOLLOW.near, maxDistance: FOLLOW.far, minPitch: THREE.MathUtils.degToRad(7), maxPitch: THREE.MathUtils.degToRad(66) });
   const active = () => view.place === "village" ? villageView.camera : view.place === "carving" ? carvingView.camera : view.place === "hayride" ? hayrideView.camera : view.place === "maze" ? mazeView.camera : view.place === "estate" ? estateView.camera : view.place === "foyer" ? foyerView.camera : view.place ? roomCam : followOn ? followCam : camera;
   const activeScene = () => view.place === "village" ? villageView.scene : view.place === "carving" ? carvingView.scene : view.place === "hayride" ? hayrideWorld.rideScene : view.place === "maze" ? mazeView.scene : view.place === "estate" ? estateView.scene : view.place === "foyer" ? foyerView.scene : scene;
   const view = { x: (fieldWidth(state) + HOLLOW_PROPERTY.westEdge) / 2, z: 8.4, zoom: 1, place: null, reach: { x: 0, z: 0 } };
@@ -441,12 +449,12 @@ export function createScene(canvas, state, hooks) {
     cameraZoom(direction){if(view.place==='estate'){estateView.play.zoom(direction);return;}if(touches.size||kept||!direction)return;const l=cameraLayout(canvas.clientWidth),inside=view.place==='room';view.zoom=THREE.MathUtils.clamp(view.zoom*Math.exp(direction*.13),inside?l.roomMinZoom:l.minZoom,inside?1.9:l.maxZoom);frame();},
     cameraReset(pos,inside,heading){if(view.place==='estate'){estateView.play.reset(pos);return;}
       if(inside){playerOrbit.yaw=0;playerOrbit.pitch=INTERIOR.pitch;view.x=pos.x-places.place.w/2;view.z=pos.z-places.place.d*.42;view.zoom=1;}
-      else if(followOn&&farmFollow.state.ready)farmFollow.recenter(heading);
-      else {view.zoom=viewW>=740?2.3:1.35;farmFollow.reset(pos,{heading,distance:farmFollowDistance()});const f=farmFollow.state;playerOrbit.yaw=f.yaw;playerOrbit.pitch=f.pitch;view.x=f.target.x;view.z=f.target.z;}
+      else if(followOn&&farmFollow.state.ready)farmFollow.recenter(heading,pos);
+      else {view.zoom=viewW>=740?2.3:1.35;farmFollow.reset(pos,{heading,distance:farmFollowDistance()});const f=farmFollow.state;playerOrbit.yaw=f.yaw;playerOrbit.pitch=f.pitch;view.x=f.target.x;view.z=f.target.z;sightline.reset();sightline.step(f.target,f,standing(),0);}
       playerLook.x=playerLook.z=0;frame();},
     follow(pos,dt,inside,motion={}){if(farmCameraOn&&!view.place)return;if(view.place==='estate'){estateView.play.follow(pos,dt);return;}if(touches.size||kept)return;
       if(inside){const k=1-Math.exp(-Math.max(0,dt)*9),tx=pos.x-ORIGIN.room.x-places.place.w/2,tz=pos.z-ORIGIN.room.z-places.place.d*.42;view.x+=(tx-view.x)*k;view.z+=(tz-view.z)*k;}
-      else {farmFollow.setDistance(farmFollowDistance());const f=farmFollow.step(pos,dt,motion);view.x=f.target.x;view.z=f.target.z;playerOrbit.yaw=f.yaw;playerOrbit.pitch=f.pitch;playerLook.x=f.yaw;playerLook.z=f.pitch-PITCH;}
+      else {farmFollow.setDistance(farmFollowDistance());const f=farmFollow.step(pos,dt,motion);view.x=f.target.x;view.z=f.target.z;playerOrbit.yaw=f.yaw;playerOrbit.pitch=f.pitch;playerLook.x=f.yaw;playerLook.z=f.pitch-PITCH;sightline.step(f.target,f,standing(),dt);}
       frame();},
   });
   // The guide moth over the next thing to do (ui/farm-guide.js says what and where).
@@ -607,6 +615,7 @@ export function createScene(canvas, state, hooks) {
     backdrop.visible = view.place !== "hayride" && !(control && !view.place);
     orbitGround.visible=orbitBackdrop.visible=control&&!view.place;
     followOn = control && !view.place;
+    groundLight.sight.value.w = followOn ? 1 : 0;
     if (followOn !== farSides) showFarSides(followOn);
     renderPass.camera = active();
     renderPass.scene = activeScene();
@@ -629,11 +638,11 @@ export function createScene(canvas, state, hooks) {
     camera.lookAt(target);camera.updateMatrixWorld();
     if(control){
       // Zoomed in is close over the shoulder; zoomed out pulls back and up a little.
-      const d = farmFollow.state.ready ? farmFollow.state.distance : farmFollowDistance();
+      const { pitch: p, distance: d } = sightline.apply({ pitch, distance: farmFollow.state.ready ? farmFollow.state.distance : farmFollowDistance() });
       followCam.aspect = aspect; followCam.fov = aspect < 1 ? 56 : 45; followCam.updateProjectionMatrix();
       target.y = 1.3;
-      followCam.position.set(target.x+Math.sin(yaw)*Math.cos(pitch)*d, target.y+Math.sin(pitch)*d, target.z+Math.cos(yaw)*Math.cos(pitch)*d);
-      followCam.lookAt(target.x, target.y + .4, target.z); followCam.updateMatrixWorld();
+      followCam.position.set(target.x+Math.sin(yaw)*Math.cos(p)*d, target.y+Math.sin(p)*d, target.z+Math.cos(yaw)*Math.cos(p)*d);
+      followCam.lookAt(target.x, target.y + .4, target.z); followCam.updateMatrixWorld(); groundLight.sight.value.set(target.x, target.y, target.z, 1);
       backdrop.userData.stand(followCam.position,150);
     }
   }
@@ -957,11 +966,14 @@ export function createScene(canvas, state, hooks) {
     for (const [who, a] of Object.entries(actors)) {
       if (player.state().enabled && player.state().who === who) { a.queue.length = 0; a.delivery = null; a.work = 0; continue; }
       const pos = a.model.position, oldX = pos.x, oldZ = pos.z;
-      let target = a.queue[0] ?? HOMES[who];
-      const dx = target.x - pos.x, dz = target.z - pos.z, d = Math.hypot(dx, dz);
+      // Where they are bound, and the way there round whatever stands between (farm-ways.js).
+      const target = a.queue[0] ?? HOMES[who];
+      if (a.goal !== target) { a.goal = target; a.way = farmRoute(state, pos, target); }
+      while (a.way.length > 1 && Math.hypot(a.way[0].x - pos.x, a.way[0].z - pos.z) < .16) a.way.shift();
+      const next = a.way.length > 1 ? a.way[0] : target, dx = next.x - pos.x, dz = next.z - pos.z, d = Math.hypot(dx, dz);
       // Wait beside the actual parcel until it is credited (or cancelled),
       // including a full-pantry hold. A fixed idle delay can end before arrival.
-      const receiving = d <= .12 && target.receive && state.kitchen.orders.some(o => o.id === target.receive);
+      const receiving = next === target && d <= .12 && target.receive && state.kitchen.orders.some(o => o.id === target.receive);
       a.moving = !receiving && d > 0.12 && a.work <= 0;
       if (receiving) a.work = 0;
       else if (a.work > 0) a.work -= dt;
@@ -973,10 +985,11 @@ export function createScene(canvas, state, hooks) {
     }
 
     festivalWorld.tick(time);
-    farmExpansion.sync(); wilds.sync(); villageRoad.sync();
+    farmExpansion.sync(); wilds.sync(); villageRoad.tick(time, { still: !!hooks.villageReducedMotion?.(), covered: !!hooks.farmCovered?.() });
     const land = `${farmViewWidth()}:${fieldDepth(state)}`;
     if (land !== framedLand) { framedLand = land; frame(); clearMist(); if (farSides) showFarSides(true); }
     hollowFarm.sync(); hollowFarm.tick(time); farmAir.chimneys(hollowFarm.chimneys); farmAir.tick(!!hooks.villageReducedMotion?.()); carvingStand?.sync(time);
+    farmBarn.tick(time, { speed: 1 + 2 * visitorBonus(state), still: !!hooks.villageReducedMotion?.() });
     hayrideWorld.tick(time);
     cookingWorld.tick(time);
 
@@ -1072,7 +1085,7 @@ export function createScene(canvas, state, hooks) {
       // A spread copies a getter's value once; these must stay live.
       get enabled() { return player.enabled; },
       get passing() { return player.passing; },
-      setEnabled(on,who){playerLook.x=playerLook.z=0;playerOrbit.yaw=0;playerOrbit.pitch=view.place==='room'?INTERIOR.pitch:PITCH;const result=player.setEnabled(on,who);if(on){const p=player.state().position;view.x=view.place==='room'?p.x-places.place.w/2:p.x;view.z=view.place==='room'?p.z-places.place.d*.42:p.z;}if(!view.place){view.zoom=on?Math.max(view.zoom,viewW>=740?2.3:1.35):1;if(on){const f=farmFollow.reset(result.position,{heading:result.heading,distance:farmFollowDistance()});playerOrbit.yaw=f.yaw;playerOrbit.pitch=f.pitch;view.x=f.target.x;view.z=f.target.z;}}if(!on)restoreCast();frame();return result;},
+      setEnabled(on,who){playerLook.x=playerLook.z=0;playerOrbit.yaw=0;playerOrbit.pitch=view.place==='room'?INTERIOR.pitch:PITCH;const result=player.setEnabled(on,who);if(on){const p=player.state().position;view.x=view.place==='room'?p.x-places.place.w/2:p.x;view.z=view.place==='room'?p.z-places.place.d*.42:p.z;}if(!view.place){view.zoom=on?Math.max(view.zoom,viewW>=740?2.3:1.35):1;if(on){const f=farmFollow.reset(result.position,{heading:result.heading,distance:farmFollowDistance()});playerOrbit.yaw=f.yaw;playerOrbit.pitch=f.pitch;view.x=f.target.x;view.z=f.target.z;sightline.reset();sightline.step(f.target,f,standing(),0);}}if(!on)restoreCast();frame();return result;},
     },
     sendTo(plotIndex, owner) {
       const p = PLOTS[plotIndex]; if (!p) return;
@@ -1205,7 +1218,7 @@ export function createScene(canvas, state, hooks) {
     guideTo(spot) {
       if (view.place) return false;
       const p = player.state();
-      if (p.enabled) { farmFollow.recenter({ x: spot.x - p.position.x, z: spot.z - p.position.z }); return true; }
+      if (p.enabled) { farmFollow.recenter({ x: spot.x - p.position.x, z: spot.z - p.position.z }, p.position); return true; }
       const wide = canvas.clientWidth >= 740;
       glide = { x: view.x, z: view.z, zoom: view.zoom, to: { x: spot.x, z: spot.z - 1, zoom: Math.max(view.zoom, wide ? 1.7 : 1.3) }, t: calmly() ? 1 : 0 }; return true;
     },

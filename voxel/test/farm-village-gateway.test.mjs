@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { villageGateway, atVillageGateway, villageRoadDistance, onVillageExitCorridor } from '../src/content/village-gateway.js';
+import { villageGateway, atVillageGateway, villageRoadDistance, onVillageExitCorridor, ROAD_LAMPS } from '../src/content/village-gateway.js';
 import { buildVillageGateway } from '../src/farm-village-gate.js';
 import { createPlayerControl, farmPlayerGeometry, playerPointFree, slidePlayer } from '../src/player-control.js';
 import { inFarmPatch, ROUTE_OUT } from '../src/content/farm-layout.js';
@@ -39,10 +39,10 @@ test('only the public exit corridor extends the farm across every expansion and 
  assert.equal(onVillageExitCorridor(42.5,9,villageGateway(state()).corridor),false);
 });
 
-test('the small roadside marker and exact cobble continuation follow purchased land without a portal',()=>{
+test('the gate and the exact continuation of the road follow purchased land without a portal',()=>{
  const s=state(),signs=[],build=buildVillageGateway((title,sub,width)=>{const sign=new THREE.Group();sign.userData={title,sub,width};signs.push(sign);return sign;},s);
  assert.equal(signs.length,1);assert.equal(signs[0].userData.title,'Mothlight');assert.ok(signs[0].rotation.y<-.5,'lettering faces arriving travellers');
- let boxes=0,lights=0;build.root.traverse(o=>{if(o.isInstancedMesh)boxes+=o.count;if(o.isLight)lights++;});assert.ok(boxes<12);assert.equal(lights,0);assert.equal(build.hit.userData.type,'village');
+ let boxes=0,lights=0;build.root.traverse(o=>{if(o.isInstancedMesh)boxes+=o.count;if(o.isLight)lights++;});assert.ok(boxes>200&&boxes<1100,`a proper gate, and still a cheap one: ${boxes}`);assert.equal(lights,0,'its lamps are painted into the farm’s own light');assert.equal(build.hit.userData.type,'village');
  let previous=null;
  for(const [kitchen,meadow,start] of [[false,false,40],[true,false,53.7],[true,true,54]]){
   s.kitchen.purchased=kitchen;s.festival.meadow=meadow;build.sync();const g=villageGateway(s),road=build.root.getObjectByName('Existing public road continuation'),ground=road.material.userData.ground;
@@ -55,6 +55,20 @@ test('the small roadside marker and exact cobble continuation follow purchased l
   }
  }
  assert.equal(villageGateway(state(0,true)).extension.x0,COOKING_SITE.pavingBounds.x1,'no overlap with the truck apron');
+});
+
+test('the road stays dark until the letter has been read, then lights lamp by lamp to the moth over the gate',()=>{
+ const s=state(),rung=[],make=()=>new THREE.Group(),gate=buildVillageGateway(make,s,{onLamp:(i,n)=>rung.push([i,n])}),wings=()=>{const lit=[];gate.root.traverse(o=>{if(o.userData.lit)lit.push(o.userData.lit.visible);});return lit;},glow=()=>gate.root.getObjectByName('Lit lamps on the village road').userData.marks?.glow?.length??0;
+ s.village={letter:false,invited:false};for(let t=0;t<3;t+=.1)gate.tick(t);assert.equal(gate.lit,0,'dark before the letter');assert.deepEqual(wings(),[false,false]);assert.equal(glow(),0);
+ s.village.letter=true;for(let t=3;t<6;t+=.1)gate.tick(t,{covered:true});assert.equal(gate.lit,0,'the lamps wait while a page covers the farm');
+ const steps=[];for(let t=6;t<12;t+=.05){gate.tick(t);if(steps.at(-1)!==gate.lit)steps.push(gate.lit);}
+ assert.deepEqual(steps,Array.from({length:gate.lamps+1},(_,i)=>i),'one after another');assert.deepEqual(rung.map(([i])=>i),Array.from({length:gate.lamps},(_,i)=>i));assert.deepEqual(wings(),[true,true],'the moth wakes last');assert.equal(glow(),gate.lamps+1,'and then they light the farm');
+ const calm=buildVillageGateway(make,Object.assign(state(),{village:{letter:true}}));assert.equal(calm.lit,calm.lamps,'a saved farm opens with its road lit');
+ const quiet=state();quiet.village={};const still=buildVillageGateway(make,quiet);still.tick(0);quiet.village.letter=true;still.tick(1,{still:true});assert.equal(still.lit,still.lamps,'all at once when less motion is asked for');
+});
+
+test('every lamp stands beside the road, clear of whoever walks it',()=>{
+ for(const [kitchen,meadow] of [[false,false],[true,false],[false,true],[true,true]]){const g=villageGateway(state(0,kitchen,meadow));for(const [x,z] of ROAD_LAMPS[g.expanded?'far':'near']){assert.ok(villageRoadDistance(x,z,g.lane)>=1.15,`lamp ${x},${z}`);assert.ok(villageRoadDistance(x,z,g.lane)<3.2,`lamp ${x},${z} is still on the road`);}}
 });
 
 test('real controller teleports and clicked walks retain exit endpoints beyond the old yard bounds',async()=>{

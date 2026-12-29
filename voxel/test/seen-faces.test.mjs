@@ -65,3 +65,18 @@ test("plants keep the half that shows for the manager, a coarse copy for the moo
   assert.deepEqual(PLANT_ORDER.slice().sort(), [0, 1, 2, 3, 4, 5]); const box = plantGeometry("tree", 0).boundingBox; assert.ok(box.max.y > 4 && box.max.y < 8);
   for (const kind of Object.keys(KINDS)) { const g = plantGeometry(kind, 0); assert.equal(g.drawRange.count, g.userData.runs.all); assert.ok(g.index.array.every((i) => i < g.getAttribute("position").count)); }
 });
+
+test("a pumpkin's shadow is a few plain boxes that never show through its rind", async () => {
+  const { lobeShape, pumpkinTemplate, bigPumpkin, shadowRounds, shapedForm } = await import("../src/pumpkins.js"), { PUMPKIN_SHAPES } = await import("../src/content/pumpkin-shapes.js");
+  const R = 13;
+  for (let variety = 0; variety < 5; variety++) for (const { id } of PUMPKIN_SHAPES) {
+    const f = shapedForm(variety, id), H = Math.round(f.tall * 2 * R), { inside } = lobeShape({ ...f, R, H, seed: variety + 1 });
+    for (const [x, y, z, w, h, d] of shadowRounds({ ...f, s: 1, R, H, seed: variety + 1 })) for (const a of [x, x + w]) for (const b of [y, y + h - 1]) for (const c of [z, z + d]) assert.ok(inside(Math.floor(a), Math.floor(b), Math.floor(c)), `${variety} ${id}: ${a.toFixed(1)},${b.toFixed(1)},${c.toFixed(1)}`);
+  }
+  const widest = Math.max(...shadowRounds({ ...shapedForm(0), s: 1, R, H: 18 }).map(([, , , w, , d]) => Math.hypot(w, d) / 2)); assert.ok(widest > R * .84, `nearly as wide as the pumpkin: ${widest}`);
+  for (const [model, most] of [[pumpkinTemplate(0), 21], [pumpkinTemplate(1, .62, "tall").clone(), 21], [bigPumpkin(), 21]]) {
+    const body = model.children.find((o) => o.castShadow), all = body.count; assert.equal(body.userData.casts, most); assert.ok(all > 1000);
+    const light = new THREE.OrthographicCamera(-5, 5, 5, -5); light.position.set(4, 9, 5); light.lookAt(0, 0, 0); light.updateMatrixWorld();
+    body.onBeforeShadow(null, body, light, light, body.geometry, { side: THREE.BackSide }); assert.equal(body.count, most); body.onAfterShadow(null, body, light, light, body.geometry); assert.equal(body.count, all);
+  }
+});

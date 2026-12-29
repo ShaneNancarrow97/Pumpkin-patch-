@@ -75,4 +75,14 @@ export function buildFarmRange(laid, uniforms) {
   });
   return { flat, round, material };
 }
-export const farmRange = (shoreHigh) => layRange(rangeSheets(), shoreHigh);
+// Neighbouring sectors go together, `by` to a draw.
+function gather(laid, by = 3) {
+  const out = [], sorted = [...laid].sort((a, b) => a.flat[0] - b.flat[0]), join = (list) => { const all = new list[0].constructor(list.reduce((n, a) => n + a.length, 0)); let at = 0; for (const a of list) { all.set(a, at); at += a.length; } return all; };
+  for (let i = 0; i < sorted.length; i += by) {
+    const parts = sorted.slice(i, i + by); let first = 0;
+    const index = join(parts.map(({ sheet }) => { const part = Uint32Array.from(sheet.index.subarray(0, sheet.slopes), (v) => v + first); first += sheet.positions.length / 3; return part; }));
+    out.push({ ...Object.fromEntries(["flat", "round", "shore", "air"].map((k) => [k, join(parts.map((q) => q[k]))])), sheet: { ...Object.fromEntries(["positions", "uvs", "wear"].map((k) => [k, join(parts.map((q) => q.sheet[k]))])), index, slopes: index.length } });
+  }
+  return out;
+}
+export const farmRange = (shoreHigh) => gather(layRange(rangeSheets(), shoreHigh));

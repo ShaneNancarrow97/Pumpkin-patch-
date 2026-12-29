@@ -53,7 +53,8 @@ const SURFACE = `
   float gYard = max(0., 1. - gZone.r - gZone.g - gZone.b), gW0 = -9., gW1 = -9., gW2 = -9., gW3 = -9.; vec4 gC0 = vec4(0.), gC1 = gC0, gC2 = gC0, gC3 = gC0;
   if (gYard > .01) { gC0 = groundPaint(GROUND(groundColour, 0.), groundMean[0], .5, vec3(2.05, 1.98, 2.45)); gW0 = gYard * 1.6 + gC0.a * .42; }
   if (gZone.r > .01) { gC1 = groundPaint(GROUND(groundColour, 1.), groundMean[1], .5, vec3(2.05, 1.98, 2.4)); gW1 = gZone.r * 1.6 + gC1.a * .42; }
-  if (gZone.g > .01) { gC2 = groundPaint(GROUND(groundColour, 2.), groundMean[2], .4, vec3(1.55, 1.62, 1.6)); gW2 = gZone.g * 1.6 + gC2.a * .55; }
+  // Mown lawn is lighter, smoother and lies in the mower's bands; wild grass keeps its rough pattern.
+  if (gZone.g > .01) { float gBand = sin((vFarmAt.x * .82 + vFarmAt.z * .57) * 3.7), gMown = gMask.a; gC2 = groundPaint(GROUND(groundColour, 2.), groundMean[2], mix(.4, .22, gMown), mix(vec3(1.55, 1.62, 1.6), vec3(1.72, 2.12, 1.7) * (1. + .055 * smoothstep(-.5, .5, gBand) - .0275), gMown)); gW2 = gZone.g * 1.6 + gC2.a * .55; }
   if (gZone.b > .01) { gC3 = groundPaint(GROUND(groundColour, 3.), groundMean[3], .5, vec3(1.7, 1.62, 1.85)); gW3 = gZone.b * 1.6 + gC3.a * .3; }
   float gTop = max(max(gW0, gW1), max(gW2, gW3)) - .16; gW0 = max(0., gW0 - gTop); gW1 = max(0., gW1 - gTop); gW2 = max(0., gW2 - gTop); gW3 = max(0., gW3 - gTop);
   float gSum = gW0 + gW1 + gW2 + gW3; vec4 gC = (gC0 * gW0 + gC1 * gW1 + gC2 * gW2 + gC3 * gW3) / gSum; groundRel = vec4(0.);
@@ -99,7 +100,7 @@ function terrainMaterial(uniforms, haze) {
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>${LIGHT}`);
     if (haze) shader.fragmentShader = shader.fragmentShader.replace("#include <fog_fragment>", "#include <fog_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, uHazeColour, vHaze);");
   };
-  material.customProgramCacheKey = () => "farm-terrain-5" + (haze ? "-haze" : "");
+  material.customProgramCacheKey = () => "farm-terrain-6" + (haze ? "-haze" : "");
   material.userData.farmLight = true;                                                       // it takes the lamps itself
   material.addEventListener("dispose", () => { uniforms.groundZones.value.dispose(); uniforms.groundMask.value.dispose(); });
   return material;
@@ -108,8 +109,8 @@ function terrainMaterial(uniforms, haze) {
 // What lies where, as two small pictures: each layer's share of every spot (softened over a texel each way, so an
 // edge can wander) with how thick leaves lie, and how worn, how wet and how warm the ground is there.
 //   zone(x, z): one of LAYER, or null where the ground is left out
-//   litter(x, z): 0 to 1, how thick leaves lie; wet(x, z): 0 to 1, over the weather's own patches
-export function paintZones({ x0, x1, z0, z1 }, zone, { litter = () => 0, wet = () => 0, perUnit = 5 } = {}) {
+//   litter(x, z): 0 to 1, how thick leaves lie; wet(x, z): 0 to 1, over the weather's own patches; mown(x, z): 1 on a lawn
+export function paintZones({ x0, x1, z0, z1 }, zone, { litter = () => 0, wet = () => 0, mown = () => 0, perUnit = 5 } = {}) {
   const w = Math.max(2, Math.round((x1 - x0) * perUnit)), h = Math.max(2, Math.round((z1 - z0) * perUnit)), W = w + 2, n = w * h;
   const kind = new Int8Array(W * (h + 2)), zones = new Uint8Array(n * 4), mask = new Uint8Array(n * 4);
   // One texel beyond each edge, so two pieces of ground agree where they meet.
@@ -118,12 +119,13 @@ export function paintZones({ x0, x1, z0, z1 }, zone, { litter = () => 0, wet = (
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     share.fill(0); const here = kind[(j + 1) * W + i + 1];
     for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) { const k = kind[(j + b) * W + i + a]; share[k < 0 ? Math.max(0, here) : k] += (a === 1 ? 2 : 1) * (b === 1 ? 2 : 1) / 16; }
+    share[2] += share[4];                                                                  // leaves lie on grass, so where they thin out it is grass that shows
     const at = (j * w + i) * 4, x = x0 + (i + .5) / perUnit, z = z0 + (j + .5) / perUnit, wander = (noise(x * 1.9, z * 1.9, 11) - .5) * .5;
     for (let q = 0; q < 3; q++) { const v = share[q + 1]; zones[at + q] = Math.round(255 * clamp(v + wander * v * (1 - v) * 4)); }
     zones[at + 3] = Math.round(255 * Math.max(share[4], .8 * clamp(litter(x, z) * (.5 + noise(x * .8, z * .8, 5)))));
     mask[at] = Math.round(255 * (noise(x * .33 + 40, z * .33, 1) * .6 + noise(x * .11, z * .11 + 70, 2) * .4));
     mask[at + 1] = Math.round(255 * clamp(Math.max(wet(x, z), .2 + noise(x * .27 + 9, z * .27, 3) * .42 + noise(x * .9, z * .9, 4) * .12)));
-    mask[at + 2] = Math.round(255 * noise(x * .19 + 5, z * .19, 6)); mask[at + 3] = 255;
+    mask[at + 2] = Math.round(255 * noise(x * .19 + 5, z * .19, 6)); mask[at + 3] = Math.round(255 * clamp(mown(x, z)));
   }
   return { zones, mask, w, h, perUnit };
 }
@@ -135,11 +137,11 @@ export function groundMaterial(bounds, zone, { haze = null, ...lie } = {}) {
   return material;
 }
 // Ground over `bounds`. height(x, z) heaps it up (0 leaves it level); `hole` leaves it out where another piece lies.
-export function buildTerrain(bounds, zone, { height = null, hole = null, farmView = true, ...lie } = {}) {
+export function buildTerrain(bounds, zone, { height = null, hole = null, farmView = true, flush = false, ...lie } = {}) {
   const nx = Math.round((bounds.x1 - bounds.x0) / G), nz = Math.round((bounds.z1 - bounds.z0) / G), hgt = new Float32Array(nx * nz);
   if (height || hole) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const x = bounds.x0 + (i + .5) * G, z = bounds.z0 + (j + .5) * G;
     hgt[j * nx + i] = hole?.(x, z) ? NaN : height ? Math.round(height(x, z) * 200) / 200 : 0;
   }
-  return meshHeights(bounds, hgt, nx, nz, groundMaterial(bounds, zone, lie), farmView);
+  return meshHeights(bounds, hgt, nx, nz, groundMaterial(bounds, zone, lie), farmView, flush);
 }

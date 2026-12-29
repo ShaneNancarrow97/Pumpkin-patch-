@@ -1,12 +1,13 @@
 // The farm's evening light, gathered from what stands on it: every lantern built into the scene marks itself
 // (`v.mark("glow")` in world.js), every tree its shade, and every solid model its height, so a bought field, the
 // meadow or Maisie's plot lights up, throws its shadows and settles into the ground with no list to keep. Looked
-// over twice a second or so and repainted only when something came or went.
+// over twice a second or so, and at once when something has been built; repainted only when a lamp or a tree came or went.
 import * as THREE from "three";
 import { bakeGroundLight, createFarmHalos, dressFarm, groundLight } from "./ground-light.js";
 import { heightGrid } from "./content/ground-light.js";
 import { isVoxelBatch } from "./voxel-finish.js";
 import { wind } from "./farm-foliage.js";
+import { built } from "./voxels.js";
 import { SHOP, BIG_PUMPKIN, MAP } from "./world.js";
 import { HOLLOW_PROPERTY } from "./content/hollow-house.js";
 
@@ -38,7 +39,7 @@ export function createFarmAtmosphere({ scene, lamps, still = () => false, onLamp
   const halos = createFarmHalos(scene), at = new THREE.Vector3();
   // The hayride keeps two lamps on the farm: its station's, baked with the rest, and its wagon's, which travels.
   const kept = scene.children.filter((o) => o.isPointLight && o.userData.farmLamp), standing = kept.filter((l) => l.userData.farmLamp === "still"), travelling = kept.find((l) => l.userData.farmLamp === "moving");
-  let ticks = 0, key = "", baked = null;
+  let ticks = 0, key = "", baked = null, seen = -1;
   function gather() {
     const glows = [], shades = [];
     scene.traverseVisible((o) => {
@@ -52,7 +53,7 @@ export function createFarmAtmosphere({ scene, lamps, still = () => false, onLamp
   }
   function look() {
     const { glows, shades } = gather(), next = glows.map((g) => `${g.x.toFixed(1)},${g.z.toFixed(1)}`).join(";") + "|" + shades.length;
-    dressFarm(scene);                                                                      // whatever was built since takes the light too
+    seen = built.count; dressFarm(scene);                                                                      // whatever was built since takes the light too
     if (next === key) return; key = next;
     const started = performance.now(), x1 = Math.max(MAP.w + 16, ...glows.map((g) => g.x + 6)), z1 = Math.max(MAP.d + 12, ...glows.map((g) => g.z + 6)), bounds = { x0: -18, z0: -2, x1, z1 };
     // The lamp stands on its post, so its pool falls a little in front of it as the farm camera sees it.
@@ -69,7 +70,7 @@ export function createFarmAtmosphere({ scene, lamps, still = () => false, onLamp
   look();
   return {
     tick(time) {
-      if (++ticks === 2 || ticks % LOOK_EVERY === 0) look(); halos.tick(time, still()); if (!still()) { groundLight.clock.value = time % 3600; wind.time.value = time % 3600; }
+      if (++ticks === 2 || ticks % LOOK_EVERY === 0 || seen !== built.count && ticks % 5 === 0) look(); halos.tick(time, still()); if (!still()) { groundLight.clock.value = time % 3600; wind.time.value = time % 3600; }
       if (travelling) groundLight.mover.value.set(travelling.position.x, travelling.position.y, travelling.position.z, travelling.intensity * .55);
     },
     look, get status() { return { baked, lamps: key.split("|")[0].split(";").length }; },

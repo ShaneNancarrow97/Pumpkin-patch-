@@ -5,6 +5,8 @@
 import * as THREE from "three";
 import "./cel.js";
 import { RAMPS, RAMP_ROWS, rowOf, growTree, growFarTree, growDimTree, growDeadTree, growPine, growBush, growTuft, growFlowers, growToadstools, growFallenLeaf, growArch, growHedge, growGarland, growIvy, growVine } from "./content/foliage.js";
+import { growReeds, growLily, growTopiary, growRow, growVegetable, growBloom } from "./content/village-plants.js";
+import { growCorn } from "./content/village-harvest.js";
 import { FACING, PLANT_ORDER, PlantBatch } from "./seen-faces.js";
 
 const ROWS = RAMP_ROWS.length;
@@ -22,23 +24,35 @@ export function rampTexture() {
 // (`coarse: false` where its own thin boughs must cast it). One that is `set` keeps the turn it is given; the rest
 // are turned within a quarter, which is all the difference anyone can see and half the faces to draw.
 export const KINDS = Object.freeze({
-  tree: { shapes: 6, grow: (i) => growTree(101 + i * 17), shadow: true, sway: .075 },
-  farTree: { shapes: 4, grow: (i) => growFarTree(301 + i * 13), shadow: false, sway: .05 },
-  dimTree: { shapes: 3, grow: (i) => growDimTree(501 + i * 11), shadow: false, sway: 0 },
-  dead: { shapes: 3, grow: (i) => growDeadTree(83 + i * 5), shadow: true, coarse: false, sway: .03 },
+  tree: { shapes: 4, grow: (i) => growTree(101 + i * 17, { cell: .23 }), shadow: true, sway: .075 },
+  farTree: { shapes: 3, grow: (i) => growFarTree(301 + i * 13), shadow: false, sway: .05 },
+  dimTree: { shapes: 2, grow: (i) => growDimTree(501 + i * 11), shadow: false, sway: 0 },
+  dead: { shapes: 2, grow: (i) => growDeadTree(83 + i * 5), shadow: true, coarse: false, sway: .03 },
   pine: { shapes: 2, grow: (i) => growPine(41 + i * 7), shadow: true, sway: .05 },
-  farPine: { shapes: 2, grow: (i) => growPine(61 + i * 7, { cell: .36, tall: .9 }), shadow: false, sway: .04 },
-  bush: { shapes: 4, grow: (i) => growBush(11 + i * 5, { wide: i % 2 ? 1.15 : .9 }), shadow: true, sway: .035 },
+  farPine: { shapes: 2, grow: (i) => growPine(61 + i * 7, { cell: .44, tall: .9 }), shadow: false, sway: .04 },
+  bush: { shapes: 3, grow: (i) => growBush(11 + i * 5, { wide: i % 2 ? 1.15 : .9 }), shadow: true, sway: .035 },
   blooming: { shapes: 3, grow: (i) => growBush(71 + i * 5, { bloom: ["bloom", "ember", "violet"][i] }), shadow: true, sway: .035 },
-  tuft: { shapes: 4, grow: (i) => growTuft(7 + i * 3, { tall: .8 + i * .16 }), shadow: false, sway: .09 },
+  tuft: { shapes: 2, grow: (i) => growTuft(7 + i * 3, { tall: .85 + i * .4 }), shadow: false, sway: .09 },
   flowers: { shapes: 3, grow: (i) => growFlowers(23 + i * 3, { bloom: ["bloom", "ember", "violet"][i] }), shadow: false, sway: .06 },
   toadstools: { shapes: 2, grow: (i) => growToadstools(5 + i * 9), shadow: false, sway: 0 },
-  leaf: { shapes: 3, grow: (i) => growFallenLeaf(i), shadow: false, sway: 0 },
+  leaf: { shapes: 2, grow: (i) => growFallenLeaf(i), shadow: false, sway: 0 },
   arch: { shapes: 1, set: true, grow: () => growArch(9), shadow: true, sway: .04 },
-  hedge: { shapes: 3, set: true, grow: (i) => growHedge(17 + i * 3), shadow: true, sway: .02 },
-  garland: { shapes: 3, set: true, grow: (i) => growGarland(31 + i * 7), shadow: false, sway: .05 },
-  ivy: { shapes: 3, set: true, grow: (i) => growIvy(3 + i * 4), shadow: false, sway: .02 },
-  vine: { shapes: 3, set: true, grow: (i) => growVine(13 + i * 6), shadow: false, sway: .03 },
+  hedge: { shapes: 2, set: true, grow: (i) => growHedge(17 + i * 3), shadow: true, sway: .02 },
+  garland: { shapes: 2, set: true, grow: (i) => growGarland(31 + i * 7), shadow: false, sway: .05 },
+  ivy: { shapes: 2, set: true, grow: (i) => growIvy(3 + i * 4), shadow: false, sway: .02 },
+  vine: { shapes: 2, set: true, grow: (i) => growVine(13 + i * 6), shadow: false, sway: .03 },
+  // For the gardens between the streets (farm-garden.js), after the village's own.
+  reeds: { shapes: 2, grow: (i) => growReeds(29 + i * 7, { cell: .08 }), shadow: false, sway: .1 },
+  lily: { shapes: 2, grow: (i) => growLily([6, 8][i], { cell: .075 }), shadow: false, sway: .02 },
+  ball: { shapes: 1, grow: () => growTopiary(5), shadow: true, sway: 0 },
+  cone: { shapes: 1, grow: () => growTopiary(9, { cone: true }), shadow: true, sway: 0 },
+  row: { shapes: 2, set: true, grow: (i) => growRow(17 + i * 3), shadow: true, sway: .02 },
+  cabbage: { shapes: 2, grow: (i) => growVegetable(3 + i * 4, { cell: .06 }), shadow: false, sway: 0 },
+  tops: { shapes: 2, grow: (i) => growVegetable(5 + i * 4, { cell: .06, tops: true }), shadow: false, sway: .05 },
+  star: { shapes: 1, grow: (i) => growBloom(23 + i * 3, { cell: .06, kind: 0 }), shadow: false, sway: .06 },
+  spire: { shapes: 1, grow: (i) => growBloom(43 + i * 3, { cell: .06, kind: 1 }), shadow: false, sway: .07 },
+  peony: { shapes: 2, grow: (i) => growBloom(63 + i * 3, { cell: .06, kind: 2 }), shadow: false, sway: .05 },
+  corn: { shapes: 2, grow: (i) => growCorn(19 + i * 6, { cell: .12 }), shadow: true, sway: .13 },
 });
 const grown = new Map();
 // Lays a plant's faces out by the way they look (seen-faces.js), then its coarse copy's, which only shadows use.
@@ -97,6 +111,7 @@ attribute vec4 leaf; attribute vec4 form; varying vec4 vLeaf; uniform float wind
   materials.set(key, material); return material;
 }
 
+const EACH = { farTree: 5, dimTree: 5, farPine: 5, dead: 5, flowers: 5, lily: 4 };     // plants of a kind it takes to be worth another shape
 const QUARTER = Math.PI / 2, quarter = (turn) => { const t = ((turn % Math.PI) + Math.PI) % Math.PI; return t > QUARTER ? t - QUARTER : t; };
 // A list of plants, built as one mesh for each shape that is used. `ramp` is a name from RAMPS.
 export class Planting {
@@ -104,7 +119,10 @@ export class Planting {
   add(kind, x, z, { size = 1, turn = 0, shape = 0, ramp = "crimson", y = 0, light = .5, warm = .5, tilt = 0 } = {}) { if (!KINDS[kind].set) turn = quarter(turn); this.plants.push({ kind, x, y, z, size, turn, shape: shape % KINDS[kind].shapes, ramp, light, warm, tilt }); return this; }
   build(into = new THREE.Group(), look = {}) {
     const lists = new Map(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color();
-    for (const plant of this.plants) { const key = plant.kind + ":" + plant.shape; (lists.get(key) ?? lists.set(key, []).get(key)).push(plant); }
+    // Every shape in use is another draw, so a few plants of a kind share one: turned and sized apart, nobody can tell.
+    const many = {}; for (const plant of this.plants) many[plant.kind] = (many[plant.kind] ?? 0) + 1;
+    const kept = (plant) => plant.shape % Math.max(1, Math.min(KINDS[plant.kind].shapes, Math.round(many[plant.kind] / (EACH[plant.kind] ?? (KINDS[plant.kind].shadow ? 5 : 14)))));
+    for (const plant of this.plants) { const key = plant.kind + ":" + kept(plant); (lists.get(key) ?? lists.set(key, []).get(key)).push(plant); }
     for (const [key, list] of lists) {
       const [kind, shape] = key.split(":"), { shadow, sway } = KINDS[kind], mesh = new PlantBatch(plantGeometry(kind, +shape), foliageMaterial(sway, look), list.length);
       list.forEach((plant, i) => {

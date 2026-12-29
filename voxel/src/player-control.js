@@ -7,6 +7,7 @@ import { HOLLOW_PROPERTY } from "./content/hollow-house.js";
 import { MEADOW, cocoaKioskWidth } from "./content/festival-meadow.js";
 import { openPlots } from "./model.js";
 import { STAND_SITE } from "./carving-stand-world.js";
+import { BARN, PLAN_SOLIDS } from "./content/farm-plan.js";
 import { playWays, wayThrough, inZone, gardenGeometry, gardenTargets } from "./play-ways.js";
 import { gaitPhase, BASE_OWNER_STRIDE } from "./directional-sprite-math.js";
 
@@ -37,7 +38,7 @@ export function farmPlayerGeometry(state) {
     { x: SHOP.x, z: 5.6, w: 9.7, d: 6.7 },
     { x: HOLLOW_PROPERTY.x, z: 5.2, w: 8.8, d: 7.3 },
     { x: BIG_PUMPKIN.x, z: BIG_PUMPKIN.z, w: 3.4, d: 3.2 },
-    ...farmFurniture(state),
+    ...farmFurniture(state), ...PLAN_SOLIDS,
   ];
   if (state.carvingStand?.built) obstacles.push({ x: STAND_SITE.x, z: STAND_SITE.z, w: STAND_SITE.w, d: STAND_SITE.d });
   if (kitchen) obstacles.push({ x: COOKING_SITE.truck.x, z: COOKING_SITE.truck.z, w: COOKING_SITE.truck.w, d: COOKING_SITE.truck.d });
@@ -49,7 +50,7 @@ export function farmPlayerGeometry(state) {
   if (open !== null && open < front) obstacles.push({ x: EAST_FENCE + 10, z: (open + front + 2) / 2, w: 20, d: front + 2 - open, exitBoundary:true });
   // The meadow's front fence starts at the lane (x 35.6); a grown field runs on past it.
   if (meadow && open < front) obstacles.push({ x: (35.6 + EAST_FENCE) / 2, z: MEADOW_FRONT, w: EAST_FENCE - 35.6, d: .5 });
-  return { bounds: { x0: -5, x1: meadow || kitchen ? COOKING_SITE.bounds.x1 : EAST_FENCE, z0: 3.9, z1: front, exitCorridor:villageGateway(state).corridor }, obstacles };
+  return { bounds: { x0: -7.1, x1: meadow || kitchen ? COOKING_SITE.bounds.x1 : EAST_FENCE, z0: 3.9, z1: front, exitCorridor:villageGateway(state).corridor }, obstacles };
 }
 // Substeps stop a slow frame tunnelling through a narrow chair or wall.
 export function slidePlayer(position, dx, dz, bounds, obstacles, radius = .25) {
@@ -150,6 +151,7 @@ export function createPlayerControl({ scene, state, actors, places, getPlace, ge
       ...PLOTS.slice(0, openPlots(state)).map((p, index) => ({ type: "plot", index, x: p.x, z: p.z, label: state.plots[index].phase === "ready" ? "Pick pumpkin" : state.plots[index].phase === "growing" ? "Water pumpkin" : "Plant pumpkin" })),
       { type: "pumpkin", label: "Encourage the patch", x: BIG_PUMPKIN.x + 2, z: BIG_PUMPKIN.z },
       { type: "shop", label: "Visit Skyla’s shop", x: SHOP.x, z: SHOP.counterZ + 1.2 },
+      { type: "barn", label: "Open the barn", x: BARN.door[0], z: BARN.door[1] },
       { type: "village", label: "Travel to Mothlight", ...villageGateway(state).approach },
       { type: "home", label: "Go home", x: 20, z: 4.6 },
       ...(state.kitchen?.purchased ? [{ type: "cooking", label: "Cook at Maisie’s truck", x: COOKING_SITE.truck.x, z: COOKING_SITE.truck.z + 2.1 }] : []),

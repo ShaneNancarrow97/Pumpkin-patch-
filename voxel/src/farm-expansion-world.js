@@ -1,6 +1,6 @@
 import { Voxels, seeded } from "./voxels.js";
 import { COL, MAP, yardGround, fenceRun, tree, patchBorder, farmFront, fallenLeaf } from "./world.js";
-import { MEADOW, pathDistance } from "./content/festival-meadow.js";
+import { MEADOW } from "./content/festival-meadow.js";
 import { farmExpansionTier, fieldDepth, farmPathEnd, DROP } from "./content/farm-layout.js";
 import { harvestHeap, lanternTree } from "./farm-props.js";
 import { pumpkinBlock } from "./pumpkins.js";
@@ -28,7 +28,7 @@ export function buildFarmAnnex(state) {
     for (const dx of [-.2, .2]) pumpkinBlock(v, x + dx, .55, front - 1.3, .25, 0xf0821e, r);
   }
   for (let i = 0; i < 60; i++) { const x = -7 + r() * 46, z = 28 + r() * (front - 29); if (x > 10.6 && x < 29.4 || Math.abs(x - 33) < .6 || r() > .6) continue; fallenLeaf(v, r, x, z); }
-  const group = v.build();
+  const group = v.build({ detailShadows: false, small: .3 });
   group.name = "Purchased south field";
   Object.assign(group.userData, { tier, depth, pathEnd: end, plots: tier === 2 ? 24 : 18 });
   return group;
@@ -47,7 +47,7 @@ export function createFarmExpansion(state, world) {
     world.frontBoundary.visible = world.patchBoundary.visible = !tier;
     if (annex) { world.group.remove(annex); clearShared(annex); annex = null; }
     if (tier || previousTier) {
-      const terrain = yardGround({ width, depth: fieldDepth(state), plotsTier: state.upgrades.plots, pathEnd: farmPathEnd(state), extraPath: (x, z) => !!state.festival?.meadow && pathDistance(x, z) < .95 });
+      const terrain = yardGround({ width, depth: fieldDepth(state), plotsTier: state.upgrades.plots, pathEnd: farmPathEnd(state) });
       world.group.remove(world.ground); world.ground.geometry.dispose(); world.ground.material.dispose();
       world.ground = terrain; world.group.add(terrain);
     }

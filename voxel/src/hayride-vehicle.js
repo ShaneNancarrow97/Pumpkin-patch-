@@ -188,7 +188,8 @@ export function buildHayrideVehicle({ capacity = 4, shadows = true } = {}) {
     const object = voxels.build({ shadows }); object.name = part.name;
     object.position.set(...part.origin); groups.set(part.name, object);
     (part.parent ? groups.get(part.parent) : group).add(object);
-    if (part.radius) wheels.push({ group: object, radius: part.radius });
+    // A wheel stands under the body it carries, within that body's shadow, so its own is not worth a draw.
+    if (part.radius) { wheels.push({ group: object, radius: part.radius }); object.traverse((o) => { o.castShadow = false; }); }
     if (part.name.startsWith("front-steer-")) steering.push(object);
   }
   const tractor = groups.get("tractor-body"), wagon = groups.get("wagon-body");

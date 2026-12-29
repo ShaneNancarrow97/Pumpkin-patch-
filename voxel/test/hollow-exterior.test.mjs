@@ -23,7 +23,7 @@ function inspect(group) {
   assert.ok(b.min.x>=-4-epsilon&&b.max.x<=4+epsilon);
   assert.ok(b.min.z>=-2.5-epsilon&&b.max.z<=2.5+epsilon);
   assert.ok(b.min.y>=-.041&&b.max.y<=8);
-  assert.ok(boxes>1500&&boxes<10000);assert.equal(lights,0);assert.ok(batches<=2);
+  assert.ok(boxes>1500&&boxes<10000);assert.equal(lights,0);assert.ok(batches<=3,"walls and timbers, trim too small to cast a shadow, and lit panes");
   assert.equal(boxes,group.userData.exteriorBudget.boxes);
   return{boxes,hash:hash.digest("hex"),height:b.max.y};
 }

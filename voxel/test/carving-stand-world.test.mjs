@@ -1,5 +1,5 @@
 // The carving stand's models and its place on the farm: lanterns cut and lit
-// by stage, a pavilion with a place per bench, and a site beside the Hollow
+// by stage, a pavilion with a place per bench, and a site past the Hollow
 // House that keeps clear of the house, the guests' paths and the fences.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,6 +10,7 @@ import { STAND_SITE } from "../src/carving-stand-world.js";
 import { buildHollowExterior } from "../src/hollow-house-world.js";
 import { HOLLOW_PROPERTY, HOLLOW_LINK, HOLLOW_RETURN, HOLLOW_FRONT_APPROACH } from "../src/content/hollow-house.js";
 import { CARVING_STAND } from "../src/rules/carving-stand.js";
+import { HEDGE_ARCH } from "../src/content/farm-layout.js";
 
 test("every design has a face that cuts into the lantern, and only a lit lantern glows", () => {
   assert.deepEqual(Object.keys(LANTERN_FACES).sort(), CARVING_STAND.designs.map((d) => d.id).sort());
@@ -39,11 +40,11 @@ test("the pavilion has a place at the bench for every bench bought, inside its f
   }
 });
 
-test("the stand stands beside the Hollow House, clear of it, its paths and the fences", () => {
+test("the stand stands on the row between the Hollow House and the lake walk, clear of both, its paths and the fences", () => {
   const x0 = STAND_SITE.x - STAND_SITE.w / 2, x1 = STAND_SITE.x + STAND_SITE.w / 2, z0 = STAND_SITE.z - STAND_SITE.d / 2, z1 = STAND_SITE.z + STAND_SITE.d / 2;
-  const house = new THREE.Box3().setFromObject(buildHollowExterior("ready", 5)), houseX0 = house.min.x + HOLLOW_PROPERTY.x;
-  assert.ok(x1 < houseX0 - 1, `a gap to the house: ${x1} vs ${houseX0}`);
-  assert.ok(z0 - .5 > 2.9 + .3 && x0 > -7.6 + .3, "inside the back and west fences");
+  const house = new THREE.Box3().setFromObject(buildHollowExterior("ready", 5)), houseX1 = house.max.x + HOLLOW_PROPERTY.x;
+  assert.ok(x0 > houseX1 + .3, `past the house's wall: ${x0} vs ${houseX1}`);
+  assert.ok(x1 < HEDGE_ARCH.x - 1.1, "off the walk to the lake"); assert.ok(z0 - .5 > 2.9 + .3, "inside the back fence");
   // Every guest path keeps at least a metre from the stand.
   const gap = (p) => Math.hypot(Math.max(x0 - p[0], 0, p[0] - x1), Math.max(z0 - p[1], 0, p[1] - z1));
   for (const path of [HOLLOW_LINK, HOLLOW_RETURN, HOLLOW_FRONT_APPROACH]) for (let i = 1; i < path.length; i++) for (let t = 0; t <= 1; t += .05) {

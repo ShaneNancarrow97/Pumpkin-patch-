@@ -6,6 +6,7 @@
 // texture read, no lights; repainted only when something comes or goes.
 import * as THREE from "three";
 import { TEXEL, paintGroundLight } from "./content/ground-light.js";
+import { isVoxelBatch } from "./voxel-finish.js";
 
 const pixel = (...c) => { const t = new THREE.DataTexture(new Uint8Array(c), 1, 1); t.needsUpdate = true; return t; };
 const blank = pixel(0, 0, 0, 255), level = pixel(128, 128, 255, 255);
@@ -14,7 +15,9 @@ const map = { value: blank }, aim = { value: level }, rect = { value: new THREE.
 const mover = { value: new THREE.Vector4(0, 0, 0, 0) };
 // Seconds, for what stirs in the light: rain standing in the walks.
 const clock = { value: 0 };
-export const groundLight = Object.freeze({ map, aim, rect, glow, mover, clock });
+// Whoever is being walked: where they stand (chest high) and whether a camera follows them, 0 or 1.
+const sight = { value: new THREE.Vector4(0, 0, 0, 0) };
+export const groundLight = Object.freeze({ map, aim, rect, glow, mover, clock, sight });
 export const FARM_LIGHT_GAIN = 1.9;
 
 // A material's own world position, for the farm's shaders (farm-terrain.js reads it too).
@@ -46,24 +49,47 @@ const LIT = `
   totalEmissiveRadiance += diffuseColor.rgb * (farmEase(farmBaked.rgb * farmBaked.rgb * ${FARM_LIGHT_GAIN.toFixed(2)} * farmLightGlow * farmFace, .75) + farmMoving(farmN));
   diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.62, .55, .74), vec3(1.), farmBaked.a), min(1., farmLightGlow) * (1. - smoothstep(.05, 1.3, farmY))); }`;
 
+// Between the walker's camera and the walker, things thin out in a round hole about them, and so does what touches the
+// lens. Screened, not blended: no sorting, and the shadows stay.
+const SIGHT_PARS = `
+uniform vec4 farmSight;
+float farmScreen(vec2 p) { ivec2 i = ivec2(p) & 3; int m = i.x ^ i.y; return (float(((m & 1) << 3) | ((i.y & 1) << 2) | (m & 2) | ((i.y & 2) >> 1)) + .5) / 16.; }`;
+const SIGHT = `
+  if (farmSight.w > 0.) {
+    vec3 farmTo = farmSight.xyz - cameraPosition, farmFrom = vFarmAt - cameraPosition; float farmT = dot(farmFrom, farmTo) / dot(farmTo, farmTo), farmWide = mix(.35, 1.75, farmT);
+    float farmHole = farmT < 1. ? (1. - smoothstep(farmWide * .6, farmWide, length(farmFrom - farmTo * farmT))) * (1. - smoothstep(.84, .93, farmT)) : 0.;
+    farmHole = max(farmHole, 1. - smoothstep(1.4, 3., length(farmFrom)));
+    if (farmHole * farmSight.w > farmScreen(gl_FragCoord.xy)) discard;
+  }`;
+function takeFarmSight(material) {
+  if (!material?.isMeshBasicMaterial || material.userData.farmSight) return;
+  const previous = material.onBeforeCompile.bind(material), key = material.customProgramCacheKey.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    previous(shader, renderer); shader.uniforms.farmSight = sight;
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${FARM_AT.vertexPars}`).replace("#include <project_vertex>", `#include <project_vertex>${FARM_AT.vertex}`);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\n${FARM_AT.vertexPars}${SIGHT_PARS}`).replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>${SIGHT}`);
+  };
+  material.customProgramCacheKey = () => key() + "|farm-sight-1"; material.userData.farmSight = true; material.needsUpdate = true;
+}
+
 // Lets a lit material take the farm's lamps. Whatever it already did to its shader stays.
 export function takeFarmLight(material) {
   if (!material?.isMeshStandardMaterial || material.userData.farmLight) return material;
   const previous = material.onBeforeCompile.bind(material), key = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     previous(shader, renderer);
-    Object.assign(shader.uniforms, farmLightUniforms);
+    Object.assign(shader.uniforms, farmLightUniforms); shader.uniforms.farmSight = sight;
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${FARM_AT.vertexPars}`).replace("#include <project_vertex>", `#include <project_vertex>${FARM_AT.vertex}`);
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>${FARM_LIGHT_PARS}`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>${LIT}`);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>${FARM_LIGHT_PARS}${SIGHT_PARS}`).replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>${SIGHT}`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>${LIT}`);
   };
-  material.customProgramCacheKey = () => key() + "|farm-light-3";
+  material.customProgramCacheKey = () => key() + "|farm-light-4";
   material.userData.farmLight = true; material.needsUpdate = true;
   return material;
 }
 // Every lit material under a group, once each. A group marked `ownLight` (the rooms) keeps its own light.
 export function dressFarm(root) {
   if (root.userData.ownLight) return;
-  if (root.material) for (const m of Array.isArray(root.material) ? root.material : [root.material]) takeFarmLight(m);
+  if (root.material) for (const m of Array.isArray(root.material) ? root.material : [root.material]) if (m.isMeshBasicMaterial) { if (isVoxelBatch(root, true)) takeFarmSight(m); } else takeFarmLight(m);
   for (const child of root.children) dressFarm(child);
 }
 

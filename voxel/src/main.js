@@ -165,6 +165,8 @@ const scene = createScene($("world"), state, {
   onVillagePick: what => villageGame?.pick(what),
   villageBlocked: () => !!villageGame?.blocked,
   villageEditing: () => !!villageGame?.decorating,
+  // The lamps on the road to Mothlight wait until the letter is put away, and ring softly as they light.
+  farmCovered: () => !!letterPage?.isOpen || !!openTab, onRoadLamp: (i, n) => audio.tone(i === n - 1 ? 1320 : 620 + i * 90),
   villageGesture: () => villageGame?.gesture,
   villageReducedMotion: () => prefersReducedMotion(prefs),
   villageAtmosphereBudget: () => tv.on ? "tv" : "full",
@@ -237,6 +239,7 @@ const scene = createScene($("world"), state, {
     }
     else if (what.type === "plot") tapPlot(what.index);
     else if (what.type === "pumpkin") boost();
+    else if (what.type === "barn") $("open-stock").click();
     else if (what.type === "seeds") { sheets.shop.setTab("seeds"); openSheet("shop"); }
     else if (what.type === "shop") { if (state.shop.unlocked) enterShop(); sheets.shop.setTab("shop"); openSheet("shop"); }
     else if (what.type === "food-truck") openCookingSheet("recipes", "truck");

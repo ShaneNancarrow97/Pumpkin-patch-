@@ -28,6 +28,9 @@ export function gemGeometry() {
   gem = new THREE.BufferGeometry(); gem.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); gem.setAttribute("color", new THREE.Float32BufferAttribute(colour, 3)); gem.computeVertexNormals(); return gem;
 }
 
+// How many things have been built so far: whoever lights them can tell when there is something new.
+export const built = { count: 0 };
+
 // Collects boxes, then builds them as two instanced meshes: lit voxels that
 // cast and take shadows, and glowing voxels that ignore light (and bloom).
 export class Voxels {
@@ -67,10 +70,14 @@ export class Voxels {
   // Something that grows (farm-foliage.js KINDS), planted with the boxes and built into the same group.
   plant(kind, x, z, options) { (this.planting ??= new Planting()).add(kind, x, z, options); return this; }
 
+  // A few plain boxes hidden inside a finely built thing, which cast its shadow in place of its thousands: written like
+  // box(). Only for what is built on its own, whose solid voxels then cast nothing themselves.
+  cast(x, y, z, w, h, d, color = 0) { (this.casts ??= []).push([x + w / 2, y + h / 2, z + d / 2, w, h, d, color]); return this; }
+
   // glow brightens the glowing voxels past white so the bloom catches them (1 leaves them as painted).
   // small: how big a box can be (its longest side) and still count as detail, kept out of the shadow pass.
   build({ shadows = true, detailShadows = true, glow = 1, small: smallSide = 0.16, ambientOcclusion = false, _voxelAOIndex = null } = {}) {
-    const group = new THREE.Group();
+    const group = new THREE.Group(); built.count++;
     const started = ambientOcclusion ? (globalThis.performance?.now?.() ?? Date.now()) : 0;
     // Opt-in: the large farm retains its existing startup cost. A village that
     // spreads instance matrices later installs AO on the completed static scope.
@@ -97,7 +104,8 @@ export class Voxels {
     // out of the shadow pass, in a mesh of their own: their shadows would be a
     // pixel or two, and big farm builds have thousands of them.
     const lit = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 }), small = (b) => Math.max(b[3], b[4], b[5]) < smallSide;
-    if (detailShadows) make(this.solid, lit, true);
+    if (this.casts) { make([...this.casts, ...this.solid], lit, true); group.children.at(-1).userData.casts = this.casts.length; }
+    else if (detailShadows) make(this.solid, lit, true);
     else { make(this.solid.filter((b) => !small(b)), lit, true); make(this.solid.filter(small), lit, false); }
     make(this.glow, new THREE.MeshBasicMaterial({ toneMapped: false, color: new THREE.Color(glow, glow, glow) }), false);
     for (const kind of ["slates", "boards", "panes", "gems"]) {
