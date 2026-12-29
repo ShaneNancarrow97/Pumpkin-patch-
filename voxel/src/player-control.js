@@ -78,6 +78,8 @@ export function playerOrbitStep(current, x, y, dt, inside = false) {
   const t = clamp(Number(dt) || 0, 0, .25), yaw = (Number(current.yaw) || 0) + clamp(Number(x) || 0, -1, 1) * t * 1.65;
   return { yaw: inside ? clamp(yaw, -.9, .9) : Math.atan2(Math.sin(yaw), Math.cos(yaw)), pitch: clamp((Number(current.pitch) || PITCH) + clamp(Number(y) || 0, -1, 1) * t * .85, Math.PI * 22 / 180, Math.PI * 66 / 180) };
 }
+// The rings at the owner's feet and round what they can use come up quickly when something is in reach and fade away again.
+export const ringGlow = (now, wanted, dt) => { const t = Math.max(0, Math.min(.25, Number(dt) || 0)), next = (wanted ? 1 : 0) + (now - (wanted ? 1 : 0)) * Math.exp(-t * (wanted ? 11 : 5)); return next < .01 ? 0 : next > .99 ? 1 : next; };
 export const playerTargetKey = t => t ? [t.type, t.id ?? t.instance ?? t.index ?? t.to ?? t.pet ?? ""].join(":") : null;
 // Aim matters, but a target underfoot still wins. A small latch prevents flicker between beds.
 export function choosePlayerTarget(list, position, heading, previous, reach = 2.05) {
@@ -102,6 +104,7 @@ export function createPlayerControl({ scene, state, actors, places, getPlace, ge
   const ring = new THREE.Mesh(new THREE.RingGeometry(.42, .465, 40), ringMat); ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
   const targetMat = ringMat.clone(); targetMat.color.setHex(0xf7bb64); targetMat.opacity = .6;
   const marker = new THREE.Mesh(new THREE.RingGeometry(.55, .60, 40), targetMat); marker.rotation.x = -Math.PI / 2; marker.visible = false; scene.add(marker);
+  const glow = { feet: 0, mark: 0, size: .8 };
   const tool = new THREE.Group(); tool.visible = false; scene.add(tool);
   // The painted handle stays in the hand; its nozzle is the particle socket.
   const canWidth=.82,canHeight=canWidth*184/256,grip={x:215/256,y:52/184};
@@ -176,7 +179,7 @@ export function createPlayerControl({ scene, state, actors, places, getPlace, ge
   }
   function sync() {
     places.setControlled(enabled && room() ? who : null);
-    if (!enabled || !available() || !model()) { ring.visible = marker.visible = tool.visible = drops.visible = false; target = null; return false; }
+    if (!enabled || !available() || !model()) { glow.feet = glow.mark = 0; ring.visible = marker.visible = tool.visible = drops.visible = false; target = null; return false; }
     // The ring, target marker and can live in whichever scene the owner is in.
     const host = inGarden() ? garden.scene : scene;
     if (ring.parent !== host) host.add(ring, marker, tool, drops);
@@ -255,9 +258,11 @@ export function createPlayerControl({ scene, state, actors, places, getPlace, ge
     else if (a.userData.playerAnimate) a.userData.playerAnimate({ who, outfit: state.wardrobe.equipped[who], facing: shown, angle: facingAngle, phase: gaitPhase(strideAge * 2.3, BASE_OWNER_STRIDE), walking: moving, time, age: motionAge, dx, action: action?.kind, actionElapsed: action?.elapsed ?? 0, actionProgress: action ? action.elapsed / action.duration : 0, controlled: true });
     const hit = !room() && !inGarden() && actors()[who]?.hit; if (hit) hit.position.set(a.position.x, 1.1, a.position.z);
     target = nearest();
-    ring.visible = !asleep; ring.position.set(a.position.x, .075, a.position.z); ringMat.opacity = .6 + Math.sin(time * 2) * .1;
-    marker.visible = !!target && !asleep;
-    if (target) { marker.position.set(o.x + target.x, .09, o.z + target.z); marker.scale.setScalar(target.type === "plot" ? 1.25 : .8); }
+    const near = !asleep && !pose && !!(target || action), aimed = !asleep && !pose && !!target;
+    glow.feet = ringGlow(glow.feet, near, dt); glow.mark = ringGlow(glow.mark, aimed, dt);
+    ring.visible = glow.feet > 0; ring.position.set(a.position.x, .075, a.position.z); ring.scale.setScalar(1 + (1 - glow.feet) * .22); ringMat.opacity = glow.feet * (.6 + Math.sin(time * 2) * .1);
+    if (aimed) { marker.position.set(o.x + target.x, .09, o.z + target.z); glow.size = target.type === "plot" ? 1.25 : .8; }
+    marker.visible = glow.mark > 0; marker.scale.setScalar(glow.size * (1 + (1 - glow.mark) * .16)); targetMat.opacity = glow.mark * .6;
     tool.visible = drops.visible = !!action && action.kind === "water" && !asleep;
     if (solid) { tool.visible = false; if (drops.visible && action.elapsed / action.duration < .16) drops.visible = false; }
     const lean = solid ? null : a.children[0];
