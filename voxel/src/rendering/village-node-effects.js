@@ -2,6 +2,7 @@ import * as GPU from 'three/webgpu';
 import * as T from 'three/tsl';
 import { createVillageSkyNodeMaterial } from './village-node-sky.js';
 import { createVillagePointsDescriptor } from './village-node-points.js';
+import { createVillageRangeNodeMaterial } from './village-node-range.js';
 
 const FLAGS = ['side', 'transparent', 'opacity', 'depthWrite', 'depthTest', 'depthFunc', 'colorWrite', 'blending', 'blendSrc', 'blendDst', 'blendEquation', 'blendSrcAlpha', 'blendDstAlpha', 'blendEquationAlpha', 'premultipliedAlpha', 'toneMapped', 'fog', 'visible', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits'];
 
@@ -9,6 +10,7 @@ function familyOf(material, mesh) {
   if (!material?.isShaderMaterial) return null;
   const u = material.uniforms, vertex = material.vertexShader, fragment = material.fragmentShader;
   if (u.villageDuskTime && u.villageDuskArt && fragment.includes('duskNoise')) return 'sky';
+  if (material.userData?.villageRange && u.rangePaint) return 'range';
   if (!mesh?.isInstancedMesh || !mesh.instanceMatrix) return null;
   if (vertex.includes('contactOpacity') && fragment.includes('vContactOpacity')) return 'contact';
   if (u.airTime && u.airHaze && vertex.includes('airSeed')) return u.airTreeVisibility ? 'shaft' : 'air-fly';
@@ -217,7 +219,7 @@ export function createVillageNodeEffects({ renderer, trackMaterial = () => {}, t
       return withOwner(sourceMesh ?? sourceMaterial, sourceMaterial, owner => {
         // A standalone sky conversion uses its material as the lease key.
         owner.mesh = sourceMesh;
-        const result = family === 'sky' ? createVillageSkyNodeMaterial(sourceMaterial, bindUniform) : instancedMaterial(sourceMaterial, sourceMesh, family);
+        const result = family === 'sky' ? createVillageSkyNodeMaterial(sourceMaterial, bindUniform) : family === 'range' ? createVillageRangeNodeMaterial(sourceMaterial, bindUniform) : instancedMaterial(sourceMaterial, sourceMesh, family);
         ownMaterial(result, family); sources.set(sourceMesh, result);
         return result;
       });

@@ -21,6 +21,7 @@ export const ORIGIN = { room: new THREE.Vector3(200, 0, 0), shop: new THREE.Vect
 // figures and standing pieces lean back less (and stretch to keep the art true).
 const LEAN = INTERIOR.lean, STRETCH = 1 / Math.cos(INTERIOR.pitch - LEAN);
 function indoors(figure) {
+  if (figure.userData.solid) return figure;                          // a modelled owner stands as they are
   const lean = figure.children[0];
   if (figure.userData.kind === "visitor" && !figure.userData.sprite) return figure;   // the hand-built neighbours stand upright
   if (lean) { lean.rotation.x = -LEAN; lean.scale.y = STRETCH; }
@@ -449,6 +450,21 @@ export function createPlaces({ scene, state, character, visitorModel, pumpkinTem
     root.add(gridLines);
   }
 
+  // How high a seat is where they will sit, felt for once from above. A back or an arm in the way does not count.
+  const seats = new Map(), feel = new THREE.Raycaster();
+  function seatHigh(target) {
+    const at = target?.pose, piece = pieces.get(target?.instance); if (!at || !piece) return null;
+    const key = `${target.instance}:${at.x}:${at.z}:${at.rotation}`; if (seats.has(key)) return seats.get(key);
+    const o = ORIGIN.room, a = (at.rotation ?? 0) * Math.PI / 180, highs = [];
+    piece.group.updateMatrixWorld(true);
+    for (const [side, out] of [[0, 0], [.12, .06], [-.12, .06], [0, .14], [.1, -.08], [-.1, -.08]]) {
+      feel.set(new THREE.Vector3(o.x + at.x + side * Math.cos(a) + out * Math.sin(a), 2, o.z + at.z - side * Math.sin(a) + out * Math.cos(a)), new THREE.Vector3(0, -1, 0));
+      const hit = feel.intersectObject(piece.group, true).find((h) => h.object.visible && h.point.y > .15); if (hit) highs.push(hit.point.y);
+    }
+    const high = highs.length ? Math.min(.95, highs.sort((p, q) => p - q)[Math.floor(highs.length / 3)]) : .5;
+    seats.set(key, high); return high;
+  }
+
   return {
     get petTextures() { return [...homePetTextures, ...ownerHomeTextures]; },
     get petsStatus() { return pets?.status() ?? []; },
@@ -479,13 +495,13 @@ export function createPlaces({ scene, state, character, visitorModel, pumpkinTem
       const actor=actors.find(a=>a.who===who)?.model;if(!actor||place?.kind!=="room")return false;
       const key=kind+":"+(target.instance??target.pet??target.book??"");
       if(resting.get(who)!==key){clearHomePose(actor);resting.set(who,key);if(kind==="pet")pets?.react(target.pet,{x:actor.position.x-ORIGIN.room.x,z:actor.position.z});}
-      return applyHomePose(actor,{who,outfit:state.wardrobe.equipped[who],look:activeLook(state,who),kind,target,time});
+      return applyHomePose(actor,{who,outfit:state.wardrobe.equipped[who],look:activeLook(state,who),kind,target:actor.userData.solid?{...target,seat:seatHigh(target),origin:ORIGIN.room}:target,time});
     },
     clearPlayerRest(who) {
       const actor=actors.find(a=>a.who===who)?.model;if(actor)clearHomePose(actor);resting.delete(who);
     },
     faceCamera(yaw=0) {
-      for(const a of actors)a.model.rotation.y=yaw;
+      for(const a of actors)if(!a.model.userData.solid)a.model.rotation.y=yaw;
       for(const a of customers.values())if(a.model.userData.sprite)a.model.rotation.y=yaw;
       if(skyla)skyla.rotation.y=yaw;
       pets?.faceCamera(yaw);

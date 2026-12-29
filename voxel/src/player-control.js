@@ -249,15 +249,18 @@ export function createPlayerControl({ scene, state, actors, places, getPlace, ge
     // Pushing against a fence is not standing still: they keep facing it.
     if (moving || action || pose || intent.x || intent.z) still = 0; else if (!asleep) still += Math.max(0, Number(dt) || 0);
     const shown = still > SETTLE_SECONDS ? "front" : facing;
-    animate(a, motionAge, moving, dx, who === "shane" ? 1.7 : 0);
-    if (a.userData.playerAnimate) a.userData.playerAnimate({ who, outfit: state.wardrobe.equipped[who], facing: shown, angle: facingAngle, phase: gaitPhase(strideAge * 2.3, BASE_OWNER_STRIDE), walking: moving, time, age: motionAge, dx, action: action?.kind, actionElapsed: action?.elapsed ?? 0, actionProgress: action ? action.elapsed / action.duration : 0, controlled: true });
+    const solid = !!a.userData.solid;
+    if (!solid) animate(a, motionAge, moving, dx, who === "shane" ? 1.7 : 0);
+    if (solid) { if (!pose) { const t = action?.target ?? (moving ? null : target); a.userData.live({ time, moving, heading, deed: action ? { kind: action.kind, share: Math.min(1, action.elapsed / action.duration) } : null, look: t && Number.isFinite(t.x) ? { x: o.x + t.x, y: t.type === "shop" || t.type === "home" ? null : .5, z: o.z + t.z } : null, calm: state.paused }); } }
+    else if (a.userData.playerAnimate) a.userData.playerAnimate({ who, outfit: state.wardrobe.equipped[who], facing: shown, angle: facingAngle, phase: gaitPhase(strideAge * 2.3, BASE_OWNER_STRIDE), walking: moving, time, age: motionAge, dx, action: action?.kind, actionElapsed: action?.elapsed ?? 0, actionProgress: action ? action.elapsed / action.duration : 0, controlled: true });
     const hit = !room() && !inGarden() && actors()[who]?.hit; if (hit) hit.position.set(a.position.x, 1.1, a.position.z);
     target = nearest();
     ring.visible = !asleep; ring.position.set(a.position.x, .075, a.position.z); ringMat.opacity = .6 + Math.sin(time * 2) * .1;
     marker.visible = !!target && !asleep;
     if (target) { marker.position.set(o.x + target.x, .09, o.z + target.z); marker.scale.setScalar(target.type === "plot" ? 1.25 : .8); }
     tool.visible = drops.visible = !!action && action.kind === "water" && !asleep;
-    const lean = a.children[0];
+    if (solid) { tool.visible = false; if (drops.visible && action.elapsed / action.duration < .16) drops.visible = false; }
+    const lean = solid ? null : a.children[0];
     if (lean) lean.position.y = 0;
     if (action && !asleep) {
       action.elapsed += dt;
@@ -269,7 +272,7 @@ export function createPlayerControl({ scene, state, actors, places, getPlace, ge
         tool.quaternion.copy(camera.quaternion);can.scale.x=-side;
         tool.position.set(a.position.x+right.x*.38*side-forward.x*.14,1.1-bend*.06,a.position.z+right.z*.38*side-forward.z*.14);
         can.rotation.z=side*.10*bend;
-        tool.updateMatrixWorld(true); spout.getWorldPosition(nozzle);
+        if (!solid || !a.userData.tip(nozzle)) { tool.updateMatrixWorld(true); spout.getWorldPosition(nozzle); }
         for (let i = 0; i < 12; i++) { const d = (time * 1.7 + i / 12) % 1; dropMatrix.makeTranslation(nozzle.x + Math.cos(angle) * d * .35, nozzle.y - Math.pow(d,1.35) * Math.max(.1,nozzle.y-.12), nozzle.z - Math.sin(angle) * d * .35 + Math.sin(i * 3) * .035); drops.setMatrixAt(i, dropMatrix); }
         drops.instanceMatrix.needsUpdate = true;
       }
@@ -286,7 +289,7 @@ export function createPlayerControl({ scene, state, actors, places, getPlace, ge
     garden?.release(person);
     for (const a of [actors()[person]?.model, places.playerActor(person)]) if (a) {
       if (a.children[0]) { a.children[0].rotation.z = 0; a.children[0].position.y = 0; }
-      a.userData.playerAnimate?.({ who: person, outfit: state.wardrobe.equipped[person], facing: "front", walking: false, time: 0, dx: 0, action: null, release: true });
+      if (!a.userData.solid) a.userData.playerAnimate?.({ who: person, outfit: state.wardrobe.equipped[person], facing: "front", walking: false, time: 0, dx: 0, action: null, release: true });
     }
   }
   const api = {

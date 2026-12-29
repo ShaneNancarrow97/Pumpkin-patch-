@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { SHORE, CLOUDS, paintFarShore, paintClouds } from "./content/far-shore.js";
+import { buildFarmRange, farmRange, paintRange } from "./farm-range.js";
 
 // The far shore in the scene (content/far-shore.js paints it): a canvas that leans back to face the farm's camera,
 // just over the back row of trees, and the same painting run all the way round for walking the farm. Its shader
@@ -54,17 +55,18 @@ bool shoreWet(float m) { return m > .4 && m < .7; }`)
 export function buildBackdrop(pitch) {
   // As the camera sees it the water starts just above the back row of trees (about 6 tall, a unit in front of it),
   // so the lake and the village show over them at any tilt. The sky runs on up for a zoomed-out tall phone.
-  const { U, X0, WIDE, HIGH, JETTY } = SHORE, shoreHigh = 6 * Math.cos(pitch) - 1.6 * Math.sin(pitch) + .4, art = paintFarShore(shoreHigh), cloud = paintClouds();
+  const { U, X0, WIDE, HIGH, JETTY } = SHORE, shoreHigh = 6 * Math.cos(pitch) - 1.6 * Math.sin(pitch) + .4, laid = farmRange(shoreHigh), art = paintFarShore(shoreHigh, (put, size) => paintRange(laid, put, size)), cloud = paintClouds();
   const texture = (a, colorSpace) => { const t = new THREE.DataTexture(a.data, a.width, a.height); Object.assign(t, { colorSpace, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, generateMipmaps: false, needsUpdate: true }); return t; };
   const uniforms = { shoreTime: { value: 0 }, shoreAlive: { value: 1 }, shoreClouds: { value: texture(cloud, THREE.NoColorSpace) }, shoreSize: { value: new THREE.Vector2(art.width, art.height) }, shoreLake: { value: new THREE.Vector2(...art.lake) }, shoreMoon: { value: new THREE.Vector2(art.moon[0], art.height - art.moon[1]) } };
   const map = texture(art, THREE.SRGBColorSpace), plane = new THREE.Mesh(new THREE.PlaneGeometry(WIDE, HIGH), shoreMaterial(map, uniforms));
   plane.name = "The far shore"; plane.geometry.translate(X0 + WIDE / 2, HIGH / 2, 0); plane.position.set(0, 0, -.6); plane.rotation.x = -pitch;
+  const range = buildFarmRange(laid, { ...uniforms, map: { value: map } }); plane.add(range.flat);
 
   // Round the walker: a drum painted inside, north where the canvas shows the jetty, its waterline at eye height.
   const drum = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 96, 1, true), shoreMaterial(map, uniforms, { ...art.open, map: texture({ data: art.open.data, width: art.open.w, height: art.open.h }, THREE.SRGBColorSpace) })), uv = drum.geometry.attributes.uv, north = (JETTY - X0) / WIDE;
   for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i) + north - .5);
-  drum.name = "The shore all round"; drum.visible = false; drum.frustumCulled = false; drum.raycast = () => {}; drum.renderOrder = -1;
-  const waterline = shoreHigh / HIGH;
-  plane.userData = { uniforms, drum, stand(at, far) { const unit = 2 * Math.PI * far / WIDE, tall = HIGH * unit; drum.scale.set(far, tall, far); drum.position.set(at.x, at.y + tall * (.5 - waterline), at.z); } };
+  drum.name = "The shore all round"; drum.frustumCulled = false; drum.raycast = () => {}; drum.renderOrder = -1;
+  const waterline = shoreHigh / HIGH, around = new THREE.Group(); around.name = "All round the walker"; around.visible = false; around.add(drum, range.round);
+  plane.userData = { uniforms, around, stand(at, far) { const unit = 2 * Math.PI * far / WIDE, tall = HIGH * unit; drum.scale.set(far, tall, far); drum.position.set(at.x, at.y + tall * (.5 - waterline), at.z); range.round.scale.setScalar(far); range.round.position.copy(at); } };
   return plane;
 }

@@ -839,14 +839,8 @@ export function buildWoods() {
 
 export function buildHorizon() {
   const group = new THREE.Group(), v = spreadVoxels(70), r = seeded(503), R = onSpread(v), REALM = GROUND_REALM;
-  // A ring of woods round the realm: dark pines, autumn crowns and bare trees.
-  for (let i = 0; i < 360; i++) {
-    const side = i % 4, x = side === 0 ? REALM.x0 - 46 + r() * 44 : side === 1 ? REALM.x1 + 2 + r() * 44 : REALM.x0 - 46 + r() * (REALM.x1 - REALM.x0 + 92);
-    const z = side === 2 ? REALM.z0 - 40 + r() * 38 : side === 3 ? REALM.z1 + 2 + r() * 40 : REALM.z0 - 40 + r() * (REALM.z1 - REALM.z0 + 80);
-    if (x > sx(-2, 0) && x < sx(122, 0) && z > -32 && z < 1) continue;
-    const k = r(); k < .55 ? pine(R, x, z, 1.1 + r() * 1.3, r) : k < .8 ? canopyTree(R, x, z, 1 + r() * .6, r, pick([C.crimson, C.golden, C.violet], r), { cell: .8, litter: false }) : spookyTree(R, x, z, 1.2 + r() * .8, r);
-  }
-  // The slopes nearest the valley: copses of pine and autumn trees with glades between them, stones breaking through the
+  // The slopes nearest the valley (firs of the range's own stand behind them): copses of pine and autumn trees with
+  // glades between them, stones breaking through the
   // turf, and ferns and gorse about their feet.
   for (let i = 0; i < 420; i++) {
     const side = i % 5, along = r(), out = 1.6 + r() * r() * 27, x = side < 3 ? REALM.x0 - 6 + along * (REALM.x1 - REALM.x0 + 12) : side === 3 ? REALM.x0 - out : REALM.x1 + out, z = side < 3 ? REALM.z1 + out : REALM.z0 + 14 + along * (REALM.z1 - REALM.z0 - 14), k = r(), wood = Math.sin(x * .11 + 1.3) * Math.cos(z * .13 - x * .04) + Math.sin(x * .27 - z * .19) * .4, size = r();

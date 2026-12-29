@@ -6,6 +6,7 @@
 // A pad: left stick walks, right stick looks, L1/R1 zoom, R2 jogs, ✕ goes in at a door.
 // Walking up to the Velvet Bat's door offers to go in (✕, Enter, F or a tap); inside, walk out through the doorway.
 import * as THREE from "three";
+import "./mountain-assets.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";

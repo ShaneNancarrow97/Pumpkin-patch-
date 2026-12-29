@@ -1,10 +1,10 @@
-// The far shore as pixels: a landscape of banks, hills and mountains drawn slice by slice from a height field, so
-// woods, hamlets and the castle on its crag stand in it and hide one another truly, then the lake holding it all
-// upside down. It joins up with itself left to right, so a camera that turns can go all the way round. Pure, and
+// The far shore as pixels: a landscape of banks and hills drawn slice by slice from a height field, so woods, hamlets
+// and the castle on its crag stand in it and hide one another truly, then the lake holding it all upside down. The
+// mountains behind are real geometry (farm-range.js), which also lays them in here for the lake to mirror. It joins up with itself left to right, so a camera that turns can go all the way round. Pure, and
 // painted once; ambience.js gives it its flicker, ripple and drifting cloud.
-export const SHORE = Object.freeze({ U: 12, X0: -70, WIDE: 170, HIGH: 42, MOON: 31.6, MOON_UP: 4.5, CASTLE: 40.6, JETTY: 20 });
-// What each texel does, kept in its alpha: open sky (clouds may cross it), rising smoke, a star, water, a light on the water, a flame.
-export const MARK = Object.freeze({ none: 0, sky: 16, smoke: 48, star: 80, water: 112, glint: 160, lamp: 255 });
+export const SHORE = Object.freeze({ U: 12, X0: -70, WIDE: 170, HIGH: 42, MOON: 35.4, MOON_UP: 5.9, CASTLE: 40.6, JETTY: 20 });
+// What each texel does, kept in its alpha: open sky (clouds may cross it), a mountain, rising smoke, a star, water, a light on the water, a flame.
+export const MARK = Object.freeze({ none: 0, sky: 16, peak: 32, smoke: 48, star: 80, water: 112, glint: 160, lamp: 255 });
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const speck = (x, y, k) => { let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(k | 0, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -17,11 +17,12 @@ const drift = (x, y, turns, k) => {
   const top = speck(p, j, k) + (speck(q, j, k) - speck(p, j, k)) * s, low = speck(p, j + 1, k) + (speck(q, j + 1, k) - speck(p, j + 1, k)) * s; return top + (low - top) * t;
 };
 
-const SKY = ramp([[0, 0x0a0720], [.4, 0x130b36], [.66, 0x211150], [.84, 0x33186a], [.95, 0x4a2480], [1, 0x5f308c]]);
+const SKY = ramp([[0, 0x120c30], [.4, 0x1e1450], [.66, 0x33206e], [.84, 0x513088], [.95, 0x7a4898], [1, 0xa066a4]]);
 const WARM = rgb(0xffb650), HOT = rgb(0xffe2a0);
-const SLICES = 150, DEPTH = .1;                                                              // the plain runs this many slices back, each this much higher on the canvas
+const SLICES = 150, back = (k) => Math.min(k, 88) * .1;                                       // the plain runs this many slices back, each a little higher on the canvas until it falls away
 
-export function paintFarShore(shoreHigh) {
+// `behind(put, size)` lays in the mountains, once the sky is there and before the hills are.
+export function paintFarShore(shoreHigh, behind = null) {
   const { U, X0, WIDE, HIGH } = SHORE, W = WIDE * U, H = HIGH * U, horizon = H - Math.round(shoreHigh * U), top = horizon - 24 * U, bank = H - U;
   const out = new Uint8Array(W * H * 4), r = dice(77), X = (wx) => Math.round((wx - X0) * U), wrap = (x) => ((x % W) + W) % W;
   // Rows run from the top of the canvas here and from the bottom in the texture.
@@ -47,22 +48,22 @@ export function paintFarShore(shoreHigh) {
     put(mx + x, my + y, blend(d <= MR ? blend(c, [120, 84, 160], .22) : c, [196, 128, 190], k * .46), d <= MR ? MARK.sky : out[at(mx + x, my + y) + 3]);
   }
 
-  // The lie of the land. x in units, z from the water's edge (0) back to the mountains (1): a long inlet winds away
-  // up the valley, a crag stands for the castle, hills roll up to peaks.
+  behind?.(put, { width: W, height: H });
+
+  // The lie of the land. x in units, z from the water's edge (0) back to the mountains' feet (1): a long inlet winds
+  // away up the valley, a crag stands for the castle, hills roll up and fall away again behind.
   const inlet = (z) => 25.5 + Math.sin(z * 5.2) * 3.4 + z * 2.5, inletWide = (z) => 4.4 * (1 - z) ** 1.5 + .35, round = (d) => { d = ((d + WIDE / 2) % WIDE + WIDE) % WIDE - WIDE / 2; return d; };
   const crag = (x, z) => { const a = round(x - SHORE.CASTLE) / 5.2, b = (z - .3) / .17, d = a * a + b * b; return d > 5 ? 0 : 19 * Math.exp(-d * 1.15) * (1 + (drift(x * 1.1, z * 22, 187, 33) - .5) * .34); };
   const land = (x, z) => {
     const away = Math.abs(round(x - inlet(z))) - inletWide(z), u = x + 70; if (z < .72 && away < 0) return -1;
-    const shore = ease(0, 2.6, away), hills = (drift(u / 8.5, z * 5, 20, 21) * 15 + drift(u / 3.4, z * 11, 50, 22) * 5) * ease(.03, .42, z) * (.25 + .75 * ease(0, 11, away));
-    const ridge = 1 - Math.abs(2 * drift(u / 10, z * 3.2, 17, 23) - 1), spur = 1 - Math.abs(2 * drift(u / 4.25, z * 6.4, 40, 24) - 1), crest = 1 - Math.abs(2 * drift(u / 1.7, z * 15, 100, 25) - 1);
-    const peaks = (ridge * ridge * 31 + spur * 13 + crest * 5) * ease(.6, .93, z) * (.45 + .55 * ease(2, 24, Math.abs(round(x - 27.5))));
-    return shore * (.6 + drift(u / 2.125, z * 26, 80, 26) * 1.5) + hills + peaks + crag(x, z);
+    const shore = ease(0, 2.6, away), hills = (drift(u / 8.5, z * 5, 20, 21) * 11 + drift(u / 3.4, z * 11, 50, 22) * 4) * ease(.03, .42, z) * (.25 + .75 * ease(0, 11, away));
+    return (shore * (.6 + drift(u / 2.125, z * 26, 80, 26) * 1.5) + hills) * (1 - .9 * ease(.42, .74, z)) + crag(x, z);
   };
   const field = new Float32Array(W * (SLICES + 1)); for (let k = 0; k <= SLICES; k++) {
     for (let x = 0; x < W; x += 2) field[k * W + x] = land(x / U + X0, k / SLICES);
     for (let x = 1; x < W; x += 2) { const a = field[k * W + x - 1], b = field[k * W + (x + 1) % W]; field[k * W + x] = a < 0 || b < 0 ? Math.min(a, b) : (a + b) / 2; }
   }
-  const rowOf = (x, k) => horizon - 1 - Math.round(k * DEPTH + Math.max(0, field[k * W + wrap(x)]));
+  const rowOf = (x, k) => horizon - 1 - Math.round(back(k) + Math.max(0, field[k * W + wrap(x)]));
   const GRASS = rgb(0x1a1738), WOOD = rgb(0x141231), ROCK = rgb(0x2b2152), LIT = rgb(0x6d54a8), DIM = rgb(0x120c2c), HAZE = rgb(0x4c2a80), WATER = rgb(0x3c2474), SNOW = rgb(0x9c86d8);
   const hazed = (c, z, low = 0) => blend(c, HAZE, clamp(z * z * .42 + z * .12 + low));
 
@@ -141,7 +142,7 @@ export function paintFarShore(shoreHigh) {
   for (let k = SLICES; k >= 0; k--) {
     const z = k / SLICES;
     for (let x = 0; x < W; x++) {
-      const f = field[k * W + x], y = horizon - 1 - Math.round(k * DEPTH + Math.max(0, f)), below = k ? horizon - 1 - Math.round((k - 1) * DEPTH + Math.max(0, field[(k - 1) * W + x])) : horizon - 1; if (below < y) continue;
+      const f = field[k * W + x], y = horizon - 1 - Math.round(back(k) + Math.max(0, f)), below = k ? horizon - 1 - Math.round(back(k - 1) + Math.max(0, field[(k - 1) * W + x])) : horizon - 1; if (below < y) continue;
       let c; if (f < 0) c = blend(WATER, HAZE, z * .5);
       else {
         const east = field[k * W + (x + 2) % W] - field[k * W + (x + W - 2) % W], front = k > 1 ? f - field[(k - 2) * W + x] : 0, light = clamp(.44 - east * (.12 + z * .1) - front * .03 + (speck(x >> 1, k, 51) - .5) * .1), high = ease(.55, .8, z);

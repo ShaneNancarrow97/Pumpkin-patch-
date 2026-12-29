@@ -24,7 +24,7 @@ export function createGardenPlay({ view, state, character }) {
     return figure;
   }
   function tick() {
-    if (!figure) return;
+    if (!figure || figure.userData.solid) return;                    // a modelled owner turns the way they go
     const camera = view.camera, dx = camera.position.x - figure.position.x, dz = camera.position.z - figure.position.z;
     figure.rotation.y = Math.atan2(dx, dz);
     const lean = figure.children[0];

@@ -31,6 +31,8 @@ import { createReadyGlow } from "./ready-glow.js";
 
 import { buildVisitor, animateWalk } from "./characters.js";
 import { loadSprites, spriteCharacter, animateSprite, animateSkyla } from "./sprite-voxels.js";
+import { ownerFigure, ownersLoading, ownerTextures } from "./owners/owner-actor.js";
+import { dressFarm } from "./ground-light.js";
 import { loadSpriteSheets, spriteActor, spriteVisitor, seatedVisitor, animateVisitor, portraitURL } from "./sprite-actors.js";
 import { VARIETIES, VISIT, visitorLeaveSeconds, openPlots, activeLook, counterSide, cleanLitter, storyObjectsHere } from "./model.js";
 import { createPlaces, ORIGIN } from "./places.js";
@@ -200,7 +202,8 @@ export function createScene(canvas, state, hooks) {
   const villageRoad=buildVillageGateway(signBoard,state);scene.add(villageRoad.root);pickables.push(villageRoad.hit);
 
 
-  // Shane, Natalie, Skyla and the visitors are drawn with the main game's
+  // Shane and Natalie are modelled (owners/owner-actor.js) in their own clothes; in a costume they, and always Skyla and
+  // the visitors, are drawn with the main game's
   // sprites (sprite-actors.js), or, with "Voxel characters" on in Settings,
   // built from voxels (sprite-voxels.js, and the hand-built neighbours in
   // characters.js). Both load in the background.
@@ -210,6 +213,7 @@ export function createScene(canvas, state, hooks) {
   const character = (who) => {
     if (!ready() || who === "natalie" && state.wardrobe.equipped.natalie === "natalie-wheelchair" && !sheets) return null;
     const look = who === "skyla" ? undefined : activeLook(state, who), outfit = who === "skyla" ? undefined : state.wardrobe.equipped[who];
+    const solid = who !== "skyla" && !voxelCharacters ? ownerFigure(who, { look, outfit }) : null; if (solid) return solid;
     const m = voxelCharacters && outfit !== "natalie-wheelchair" ? spriteCharacter(pixels, who, look, outfit, sheets) : spriteActor(sheets, who, look, outfit);
     m.userData.kind = who === "skyla" ? "skyla" : "person";
     return m;
@@ -231,6 +235,7 @@ export function createScene(canvas, state, hooks) {
     const u = m.userData;
     if (u.kind === "skyla") animateSkyla(m, t, isPaying);
     else if (u.kind === "visitor") (u.sprite ? animateVisitor(m, t, moving, dx) : animateWalk(m, t, moving));
+    else if (u.solid) u.live({ time: t, moving, yaw: moving ? null : travel?.rest ?? null, deed: travel?.deed ?? null, look: travel?.look ?? null, calm: !!hooks.villageReducedMotion?.() });
     else {
       animateSprite(m, t, moving, dx, offset);
       if (!travel || !u.playerAnimate) return;
@@ -258,8 +263,8 @@ export function createScene(canvas, state, hooks) {
   }
   loadSprites().then((data) => { pixels = data; if (voxelCharacters) placeCharacters(); }).catch(() => hooks.onSpriteError?.());
   // The voxel figures are built from these sheets too, in more detail, once they arrive.
-  loadSpriteSheets().then((data) => {
-    sheets = data; if (!voxelCharacters || pixels) placeCharacters();
+  Promise.all([loadSpriteSheets(), ownersLoading()]).then(([data]) => {
+    sheets = data; warm(...ownerTextures()); if (!voxelCharacters || pixels) placeCharacters();
     warm(...["visitors", "horrorVisitors", "court", "seated", "natalie-wheelchair", "skyla", "natalie", "shane"].map((name) => data[name]?.texture)); warmShaders();
   }).catch(() => hooks.onSpriteError?.());
   specialSpriteReady.then(() => warm(specialSpriteTexture()));
@@ -271,13 +276,14 @@ export function createScene(canvas, state, hooks) {
     if (!ready()) return;
     const model = character(who);
     model.position.set(old?.model.position.x ?? HOMES[who].x, 0.04, old?.model.position.z ?? HOMES[who].z);
+    if (model.userData.solid) { dressFarm(model); model.userData.face(old?.model.userData.motion?.yaw ?? 0); }
     if (model.userData.facing) model.scale.x = old?.model.scale.x ?? 1;
     if (old) { scene.remove(old.model); old.model.userData.dispose?.(); }
     const hit = old?.hit ?? new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.2, 1.1), new THREE.MeshBasicMaterial({ visible: false }));
     hit.userData = { type: "talk", who };
     if (!old) { scene.add(hit); pickables.push(hit); }
     scene.add(model);
-    actors[who] = { model, hit, queue: old?.queue ?? [], delivery: old?.delivery ?? null, moving: false, work: 0, dx: 0 };
+    actors[who] = { model, hit, queue: old?.queue ?? [], delivery: old?.delivery ?? null, moving: false, work: 0, dx: 0, deed: null };
   }
   const nearestActor = (x, z) => Object.entries(actors).filter(([who,a]) => (!player.state().enabled || who !== player.state().who) && (!a.delivery || !a.queue.length)).map(([,a])=>a).sort((a, b) => (Math.hypot(a.model.position.x - x, a.model.position.z - z) + a.queue.length * 4) - (Math.hypot(b.model.position.x - x, b.model.position.z - z) + b.queue.length * 4))[0];
 
@@ -418,7 +424,7 @@ export function createScene(canvas, state, hooks) {
   const playerOrbit = { yaw: 0, pitch: PITCH }, playerLook = { x: 0, z: 0 };
   const orbitTarget = new THREE.Vector3();
   const orbitGround = buildLake(backdrop, WILDS.haze); scene.add(orbitGround, buildJetty());     // the lake and its jetty, and past the wilds only night
-  const orbitBackdrop = backdrop.userData.drum; scene.add(orbitBackdrop);   // the same shore, all the way round the walker
+  const orbitBackdrop = backdrop.userData.around; scene.add(orbitBackdrop);   // the same shore, all the way round the walker
   const billboards = new Map(); let nextBillboardScan = -1, hadOrbit = false;
   function orbiting(){return player.state().enabled && (!view.place || view.place==='room');}
   // Register flat cast as they arrive, then rotate only that small set per frame.
@@ -956,8 +962,9 @@ export function createScene(canvas, state, hooks) {
       if (receiving) a.work = 0;
       else if (a.work > 0) a.work -= dt;
       else if (d > 0.12) { const step = Math.min(d, WALK * dt); pos.x += dx / d * step; pos.z += dz / d * step; }
-      else if (a.queue.length) { const stop = a.queue.shift(); a.work = stop.wait ?? (a.delivery ? 0 : 0.5); if (!a.queue.length) a.delivery = null; if (stop.tidy && cleanLitter(state, stop.tidy) && !view.place) actionFx.burst("clean", pos.x, pos.z); }
-      animateFigure(a.model, time, a.moving, who === "shane" ? 1.7 : 0, dx, false, { dx: pos.x - oldX, dz: pos.z - oldZ, camera: view.place ? camera : active() });
+      else if (a.queue.length) { const stop = a.queue.shift(); a.work = stop.wait ?? (a.delivery ? 0 : 0.5); a.deed = stop.tidy ? { kind: "clean", long: a.work } : null; if (!a.queue.length) a.delivery = null; if (stop.tidy && cleanLitter(state, stop.tidy) && !view.place) actionFx.burst("clean", pos.x, pos.z); }
+      const deed = a.work > 0 && a.deed ? { kind: a.deed.kind, share: 1 - a.work / a.deed.long } : null, friend = Object.entries(actors).find(([name]) => name !== who)?.[1].model.position;
+      if (!a.model.userData.solid || !view.place) animateFigure(a.model, time, a.moving, who === "shane" ? 1.7 : 0, dx, false, { dx: pos.x - oldX, dz: pos.z - oldZ, camera: view.place ? camera : active(), deed, rest: a.queue.length || a.work > 0 ? null : who === "shane" ? -.35 : .35, look: friend && Math.hypot(friend.x - pos.x, friend.z - pos.z) < 4 ? { x: friend.x, z: friend.z } : null });
       a.hit.position.set(pos.x, 1.1, pos.z);
     }
 
@@ -1174,7 +1181,7 @@ export function createScene(canvas, state, hooks) {
     },
     captureVillageMap() { return captureVillageMap(renderer, villageView, state); },
     villageVisitor(kind) { return sheets ? spriteVisitor(sheets,kind) : null; },
-    villageCharacter(who) { if(!sheets)return null;const actor=spriteActor(sheets,who,activeLook(state,who),state.wardrobe.equipped[who]);actor.userData.kind="person";return actor; },
+    villageCharacter(who) { if(!sheets)return null;const solid=ownerFigure(who,{look:activeLook(state,who),outfit:state.wardrobe.equipped[who]});if(solid)return solid;const actor=spriteActor(sheets,who,activeLook(state,who),state.wardrobe.equipped[who]);actor.userData.kind="person";return actor; },
     refreshRoom() { places.refresh(); },
     refreshEstate() { festivalWorld.sync(); farmExpansion.sync(); frame(); },
     refreshHouseEstate() { if (view.place === "estate") estateView.sync(); },
