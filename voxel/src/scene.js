@@ -87,7 +87,7 @@ function along(route, d) {
   const [x, z] = route[route.length - 1]; return { x, z, dx: 0, dz: 1 };
 }
 
-const FARM_EXPOSURE = 1.8;                                               // the farm's own; rooms, rides and the village set theirs
+const FARM_EXPOSURE = 1.16;                                               // the farm's own; rooms, rides and the village set theirs
 export function createScene(canvas, state, hooks) {
   const lookListeners = new Set();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -103,7 +103,7 @@ export function createScene(canvas, state, hooks) {
   const sizingHere = (close = view.place === "carving", tv = tvProfile) => renderSizing(canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio, renderQuality, close, tv, detailScale());
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = FARM_EXPOSURE;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x150f24);
@@ -112,10 +112,10 @@ export function createScene(canvas, state, hooks) {
   // Night over the farm: a low violet sky, moonlight from the north-east, and a breath of warmth from the viewer's
   // side so faces read. The lanterns own the rest (farm-atmosphere.js). Rooms borrow the three at their own strength
   // (`indoors`, places.js), so the farm's evening can deepen without dimming a single room.
-  const sky = new THREE.HemisphereLight(0x716ac4, 0x4c3224, .66);
+  const sky = new THREE.HemisphereLight(0xb8b2ea, 0x84606a, 1.42);
   sky.userData.indoors = { intensity: .494, color: 0x8a7ac8, groundColor: 0x3a2830 };
   scene.add(sky);
-  const moon = new THREE.DirectionalLight(0xd2c6ff, 1.4);
+  const moon = new THREE.DirectionalLight(0xffeedd, 1.75);
   moon.userData.indoors = { intensity: .26 };
   moon.position.set(34, 32, -14); moon.target.position.set(20, 0, 13);
   moon.castShadow = true;
@@ -124,7 +124,7 @@ export function createScene(canvas, state, hooks) {
   moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.03;
   moon.shadow.autoUpdate = false;                                       // redrawn every other frame (tick)
   scene.add(moon, moon.target);
-  const fill = new THREE.DirectionalLight(0xffcf9a, .32);
+  const fill = new THREE.DirectionalLight(0xffcf9a, .3);
   fill.userData.indoors = { intensity: .12 };
   fill.position.set(18, 20, 44); fill.target.position.set(20, 0, 13);
   scene.add(fill, fill.target);

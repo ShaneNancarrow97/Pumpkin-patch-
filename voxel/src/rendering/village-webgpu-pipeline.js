@@ -64,14 +64,14 @@ export async function createVillageWebGpuPipeline({ canvas, onFailure }) {
     }
   };
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = GPU.PCFSoftShadowMap;
-  renderer.toneMapping = GPU.ACESFilmicToneMapping; renderer.outputColorSpace = GPU.SRGBColorSpace;
+  renderer.toneMapping = GPU.NeutralToneMapping; renderer.outputColorSpace = GPU.SRGBColorSpace;
   materials = createVillageNodeMaterials({ renderer }); mirror = createVillageGpuMirror(materials);
   scenePass = GPU.pass(mirror.scene, mirror.camera); const color = scenePass.getTextureNode("output");
   glow = GPU.bloom(color, .36, .55, .9);
   const saturation = GPU.uniform(1.1), contrast = GPU.uniform(1.05), vignette = GPU.uniform(.24);
   const gradeState = { saturation: 1, contrast: 1, vignette: 0, shadows: [0, 0, 0], lights: [0, 0, 0] };
   const shadowTint = GPU.uniform(new GPU.Vector3(.004, .006, .03)), lightTint = GPU.uniform(new GPU.Vector3(.02, .008, -.014));
-  const display = GPU.renderOutput(color.add(glow), GPU.ACESFilmicToneMapping, GPU.SRGBColorSpace);
+  const display = GPU.renderOutput(color.add(glow), GPU.NeutralToneMapping, GPU.SRGBColorSpace);
   const gradeFor = display => GPU.Fn(() => {
     const rgb = display.rgb.toVar(), l = GPU.dot(rgb, GPU.vec3(.2126, .7152, .0722));
     rgb.assign(GPU.mix(GPU.vec3(l), rgb, saturation)); rgb.assign(rgb.sub(.5).mul(contrast).add(.5));

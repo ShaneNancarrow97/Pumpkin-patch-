@@ -16,7 +16,7 @@ function open() {
   try {
     const canvas = document.createElement("canvas");
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
-    renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.35;
+    renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.35;
     const scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight(0xc2b4ff, 0x2a1c22, 1.5));
     const key = new THREE.DirectionalLight(0xffe2c0, 2.2); key.position.set(-3, 5, 6); scene.add(key);

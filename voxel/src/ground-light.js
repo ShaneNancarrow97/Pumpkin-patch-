@@ -15,7 +15,7 @@ const mover = { value: new THREE.Vector4(0, 0, 0, 0) };
 // Seconds, for what stirs in the light: rain standing in the walks.
 const clock = { value: 0 };
 export const groundLight = Object.freeze({ map, aim, rect, glow, mover, clock });
-export const FARM_LIGHT_GAIN = 2.6;
+export const FARM_LIGHT_GAIN = 1.9;
 
 // A material's own world position, for the farm's shaders (farm-terrain.js reads it too).
 export const FARM_AT = {
@@ -44,7 +44,7 @@ const LIT = `
   float farmFall = exp(-max(0., farmY - 2.5) * .62), farmSide = (.95 + .4 * smoothstep(.2, 2., farmY)) * farmFall;
   float farmFace = farmN.y > 0. ? mix(farmSide, 1. - smoothstep(1.5, 2.6, farmY), farmN.y) : mix(farmSide, .6 * smoothstep(.5, 2.2, farmY) * farmFall, -farmN.y);
   totalEmissiveRadiance += diffuseColor.rgb * (farmEase(farmBaked.rgb * farmBaked.rgb * ${FARM_LIGHT_GAIN.toFixed(2)} * farmLightGlow * farmFace, .75) + farmMoving(farmN));
-  diffuseColor.rgb *= mix(1., farmBaked.a, min(1., farmLightGlow) * (1. - smoothstep(.05, 1.3, farmY))); }`;
+  diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.62, .55, .74), vec3(1.), farmBaked.a), min(1., farmLightGlow) * (1. - smoothstep(.05, 1.3, farmY))); }`;
 
 // Lets a lit material take the farm's lamps. Whatever it already did to its shader stays.
 export function takeFarmLight(material) {
@@ -56,7 +56,7 @@ export function takeFarmLight(material) {
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>\n${FARM_AT.vertexPars}`).replace("#include <project_vertex>", `#include <project_vertex>${FARM_AT.vertex}`);
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>${FARM_LIGHT_PARS}`).replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>${LIT}`);
   };
-  material.customProgramCacheKey = () => key() + "|farm-light-2";
+  material.customProgramCacheKey = () => key() + "|farm-light-3";
   material.userData.farmLight = true; material.needsUpdate = true;
   return material;
 }

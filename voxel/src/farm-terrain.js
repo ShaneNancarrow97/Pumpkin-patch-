@@ -4,7 +4,7 @@
 // gathers in the joints and stands in puddles that hold the lanterns' light. The land is level but for what is
 // dug, so it costs a few quads.
 import * as THREE from "three";
-import { TILE, TILE_UNITS, LAYERS, paintGroundTiles } from "./content/ground-tiles.js";
+import { TILE, TILE_UNITS, LAYERS, paintGroundTiles, tileMean } from "./content/ground-tiles.js";
 import { FARM_AT, FARM_LIGHT_PARS, FARM_LIGHT_GAIN, farmLightUniforms } from "./ground-light.js";
 import { meshHeights, noise, G } from "./ground.js";
 
@@ -20,22 +20,24 @@ export function groundTiles() {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8;
     if (colour) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
   };
-  return (tiles = { groundColour: { value: make(painted.colour, true) }, groundRelief: { value: make(painted.relief, false) } });
+  return (tiles = { groundColour: { value: make(painted.colour, true) }, groundRelief: { value: make(painted.relief, false) }, groundMean: { value: LAYERS.map((_, k) => new THREE.Vector3(...tileMean(painted.colour, k))) } });
 }
 
 const PARS = `${FARM_LIGHT_PARS}
 varying vec3 vFarmN;
 uniform highp sampler2DArray groundColour; uniform highp sampler2DArray groundRelief;
-uniform sampler2D groundZones; uniform sampler2D groundMask; uniform vec4 groundRect;
+uniform sampler2D groundZones; uniform sampler2D groundMask; uniform vec4 groundRect; uniform vec3 groundMean[5];
 vec4 groundRel; float groundWet, groundPool, groundSoil;
 #define GROUND(map, layer) textureGrad(map, vec3(gUv, layer), gDx, gDy)
+// Each layer is laid as one clean colour with a quiet pattern in it: how much of the pattern, and what the colour becomes.
+vec4 groundPaint(vec4 c, vec3 mean, float pattern, vec3 lift) { return vec4(mix(mean, c.rgb, pattern) * lift, c.a); }
 float poolDot(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float poolCloud(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3. - 2. * f); return mix(mix(poolDot(i), poolDot(i + vec2(1., 0.)), f.x), mix(poolDot(i + vec2(0., 1.)), poolDot(i + 1.), f.x), f.y); }
 // What standing rain holds: dusk overhead, the autumn crowns that lean over it, a star or two, all stirring a little.
 vec3 poolSky(vec3 eye) {
   vec2 at = floor(vFarmAt.xz * 20.) / 20.; at.x += sin(at.y * 9. + farmClock * .9) * .035 + sin(at.y * 23. - farmClock * 1.7) * .012;
   vec2 up = at - eye.xz / max(.25, eye.y) * 3.; float crown = poolCloud(up * 1.15) * .62 + poolCloud(up * 3.4) * .38, leaf = smoothstep(.53, .6, crown);
-  vec3 sky = mix(vec3(.052, .026, .118), vec3(.014, .01, .05), poolCloud(up * .5)); float star = step(.985, poolDot(floor(at * 9.))) * (.5 + .5 * sin(farmClock * 1.6 + at.x * 40.));
+  vec3 sky = mix(vec3(.2, .13, .34), vec3(.09, .08, .24), poolCloud(up * .5)); float star = step(.985, poolDot(floor(at * 9.))) * (.5 + .5 * sin(farmClock * 1.6 + at.x * 40.));
   vec3 crowns = mix(vec3(.1, .014, .012), vec3(.13, .045, .008), poolCloud(up * 2.1 + 7.)) * (.25 + .75 * poolCloud(up * 7.));
   return mix(sky + star * vec3(.34, .32, .46), crowns, leaf * .8); }`;
 // Which tile shows. Texels are drawn crisp, with one screen pixel of blend at each edge. A layer's share of the
@@ -49,10 +51,10 @@ const SURFACE = `
   gUv = (gI + clamp((gP - gI) / clamp(gStep * ${TILE.toFixed(1)}, .001, 1.), -.5, .5)) / ${TILE.toFixed(1)};
   vec2 gMap = (vFarmAt.xz - groundRect.xy) * groundRect.zw; vec4 gZone = texture2D(groundZones, gMap), gMask = texture2D(groundMask, gMap);
   float gYard = max(0., 1. - gZone.r - gZone.g - gZone.b), gW0 = -9., gW1 = -9., gW2 = -9., gW3 = -9.; vec4 gC0 = vec4(0.), gC1 = gC0, gC2 = gC0, gC3 = gC0;
-  if (gYard > .01) { gC0 = GROUND(groundColour, 0.); gW0 = gYard * 1.6 + gC0.a * .42; }
-  if (gZone.r > .01) { gC1 = GROUND(groundColour, 1.); gW1 = gZone.r * 1.6 + gC1.a * .42; }
-  if (gZone.g > .01) { gC2 = GROUND(groundColour, 2.); gW2 = gZone.g * 1.6 + gC2.a * .55; }
-  if (gZone.b > .01) { gC3 = GROUND(groundColour, 3.); gW3 = gZone.b * 1.6 + gC3.a * .3; }
+  if (gYard > .01) { gC0 = groundPaint(GROUND(groundColour, 0.), groundMean[0], .5, vec3(2.05, 1.98, 2.45)); gW0 = gYard * 1.6 + gC0.a * .42; }
+  if (gZone.r > .01) { gC1 = groundPaint(GROUND(groundColour, 1.), groundMean[1], .5, vec3(2.05, 1.98, 2.4)); gW1 = gZone.r * 1.6 + gC1.a * .42; }
+  if (gZone.g > .01) { gC2 = groundPaint(GROUND(groundColour, 2.), groundMean[2], .4, vec3(1.55, 1.62, 1.6)); gW2 = gZone.g * 1.6 + gC2.a * .55; }
+  if (gZone.b > .01) { gC3 = groundPaint(GROUND(groundColour, 3.), groundMean[3], .5, vec3(1.7, 1.62, 1.85)); gW3 = gZone.b * 1.6 + gC3.a * .3; }
   float gTop = max(max(gW0, gW1), max(gW2, gW3)) - .16; gW0 = max(0., gW0 - gTop); gW1 = max(0., gW1 - gTop); gW2 = max(0., gW2 - gTop); gW3 = max(0., gW3 - gTop);
   float gSum = gW0 + gW1 + gW2 + gW3; vec4 gC = (gC0 * gW0 + gC1 * gW1 + gC2 * gW2 + gC3 * gW3) / gSum; groundRel = vec4(0.);
   if (gW0 > 0.) groundRel += GROUND(groundRelief, 0.) * gW0;
@@ -61,13 +63,13 @@ const SURFACE = `
   if (gW3 > 0.) groundRel += GROUND(groundRelief, 3.) * gW3;
   groundRel /= gSum; groundSoil = gW3 / gSum; float gStone = (gW0 + gW1 + gW3) / gSum;
   // Damp lies low first: the joints, then the hollows, then whole stones, and stands where it is deepest.
-  groundWet = gStone * smoothstep(0., .4, gMask.g * 1.5 - gC.a * .8 - .02); groundPool = gStone * smoothstep(.02, .1, gMask.g - .47 - gC.a * .44);
-  gC.rgb *= (.62 + gMask.r * .76) * mix(vec3(1.), vec3(1.1, 1., .84), gMask.b);
-  if (gZone.a > .01) { vec4 gL = GROUND(groundColour, 4.); float gCut = .87 - min(gZone.a, .8) * .7 - max(0., gZone.a - .8) * 1.6, gLeaf = smoothstep(gCut - .02, gCut + .02, gL.a);
+  groundPool = gStone * smoothstep(.02, .06, gMask.g - .56 - gC.a * .3); groundWet = max(groundPool, gStone * .5 * smoothstep(-.06, .03, gMask.g - .56 - gC.a * .3));
+  gC.rgb *= (.86 + gMask.r * .28) * (.95 + .1 * smoothstep(.44, .56, poolCloud(vFarmAt.xz * .5) * .72 + poolCloud(vFarmAt.xz * 1.4 + 17.) * .28)) * mix(vec3(1.), vec3(1.1, 1., .84), gMask.b);
+  if (gZone.a > .01) { vec4 gL = groundPaint(GROUND(groundColour, 4.), groundMean[4], .8, vec3(1.7, 1.55, 1.5)); float gCut = .87 - min(gZone.a, .8) * .7 - max(0., gZone.a - .8) * 1.6, gLeaf = smoothstep(gCut - .02, gCut + .02, gL.a);
     if (gLeaf > 0.) { gC = mix(gC, gL, gLeaf); groundRel = mix(groundRel, GROUND(groundRelief, 4.), gLeaf); groundWet *= 1. - gLeaf * .7; groundPool *= 1. - gLeaf; } }
-  diffuseColor.rgb = gC.rgb * vColor * mix(1., .55, groundWet) * mix(1., .22, groundPool) * mix(groundRel.a, 1., groundPool); }`;
+  diffuseColor.rgb = gC.rgb * vColor * mix(1., .86, groundWet) * mix(1., .34, groundPool) * mix(mix(vec3(.72, .68, .84), vec3(1.), groundRel.a), vec3(1.), groundPool); }`;
 const NORMAL = `
-if (vFarmN.y > .5) { vec2 gSlope = (groundRel.xy - .50196) * 3. * mix(1., .55, groundWet) * (1. - groundPool); normal = normalize((viewMatrix * vec4(normalize(vec3(gSlope.x, 1., gSlope.y)), 0.)).xyz); }`;
+if (vFarmN.y > .5) { vec2 gSlope = (groundRel.xy - .50196) * .9 * mix(1., .55, groundWet) * (1. - groundPool); normal = normalize((viewMatrix * vec4(normalize(vec3(gSlope.x, 1., gSlope.y)), 0.)).xyz); }`;
 // The lamp's light falls on the side of a stone that faces it, and a wet one throws its glint towards the eye: on
 // level ground that lands a few paces before the lamp, where a real street's would.
 const LIGHT = `
@@ -81,7 +83,7 @@ const LIGHT = `
   float lGraze = pow(1. - max(0., dot(farmN, lEye)), 3.);
   totalEmissiveRadiance += vec3(.17, .1, .34) * groundWet * (1. - groundSoil) * lGraze * .22 * farmBaked.a;
   if (groundPool > .01) totalEmissiveRadiance += (poolSky(lEye) * (.62 + lGraze) + (vec3(.03, .022, .06) + lamp * .1) * groundPool * (1. - groundPool) * 2.4) * groundPool * (.4 + .6 * farmBaked.a);
-  diffuseColor.rgb *= farmBaked.a; }`;
+  diffuseColor.rgb *= mix(vec3(.62, .55, .74), vec3(1.), farmBaked.a); }`;
 
 function terrainMaterial(uniforms, haze) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0 });
@@ -97,7 +99,7 @@ function terrainMaterial(uniforms, haze) {
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>${LIGHT}`);
     if (haze) shader.fragmentShader = shader.fragmentShader.replace("#include <fog_fragment>", "#include <fog_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, uHazeColour, vHaze);");
   };
-  material.customProgramCacheKey = () => "farm-terrain-4" + (haze ? "-haze" : "");
+  material.customProgramCacheKey = () => "farm-terrain-5" + (haze ? "-haze" : "");
   material.userData.farmLight = true;                                                       // it takes the lamps itself
   material.addEventListener("dispose", () => { uniforms.groundZones.value.dispose(); uniforms.groundMask.value.dispose(); });
   return material;

@@ -30,8 +30,8 @@ export const VILLAGE_DUSK_CLOUDS = Object.freeze({ lowerElevation: .108, lowerWa
   upperElevation: .205, upperWarp: .14, upperCore: .025, upperEdge: .095, upperStrength: .82,
   densityFrom: .25, densityTo: .55, minimumDensity: .48 });
 export const VILLAGE_DUSK_COLOURS = Object.freeze({
-  zenith: Object.freeze([.018, .015, .045]), upper: Object.freeze([.045, .032, .105]), horizon: Object.freeze([.115, .052, .10]), below: Object.freeze([.032, .022, .055]),
-  cloudShadow: Object.freeze([.015, .016, .038]), cloudBody: Object.freeze([.045, .034, .075]), moonRim: Object.freeze([.10, .083, .15]), warmRim: Object.freeze([.14, .068, .092]),
+  zenith: Object.freeze([.058, .064, .185]), upper: Object.freeze([.135, .112, .31]), horizon: Object.freeze([.46, .235, .36]), below: Object.freeze([.13, .09, .22]),
+  cloudShadow: Object.freeze([.092, .078, .21]), cloudBody: Object.freeze([.21, .155, .34]), moonRim: Object.freeze([.42, .35, .58]), warmRim: Object.freeze([.62, .33, .36]),
 });
 const C = VILLAGE_DUSK_CLOUDS, colour = key => `vec3(${VILLAGE_DUSK_COLOURS[key].join(", ")})`;
 const smooth = (a, b, value) => { const t = Math.max(0, Math.min(1, (value - a) / (b - a))); return t * t * (3 - 2 * t); };

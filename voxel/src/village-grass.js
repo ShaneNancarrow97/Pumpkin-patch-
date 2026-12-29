@@ -44,10 +44,10 @@ const flowerGeometry = () => cardGeometry([{ x: 0, z: 0, turn: .4, rank: 2, pict
 const noise = (x, z) => Math.sin(x * .23 + Math.sin(z * .17) * 1.7) * .5 + Math.sin(z * .31 + x * .07) * .5;
 
 // grow(x, z) says whether grass grows there (and what kind), height(x, z) how high the ground is.
-export function createGrass({ x0, z0, x1, z1, density = 3.2, grow, height, scale = 1.5 }) {
+export function createGrass({ x0, z0, x1, z1, density = 2.1, grow, height, scale = 1.5 }) {
   const group = new THREE.Group(), r = seeded(1213), uniforms = { uTime: { value: 0 }, uGrassPlayer: { value: new THREE.Vector2(1e6,1e6) }, uGrassCamera: { value: new THREE.Vector2(1e6,1e6) } };
   const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaHash: true }); material.userData.villageLamp = "grass";
-  material.customProgramCacheKey=()=>"village-grass-distance-v6";
+  material.customProgramCacheKey=()=>"village-grass-distance-v7";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms,uniforms,lampLight,villageTufts(),{groundMap:villageGround.groundMap,groundRect:villageGround.groundRect});
     shader.vertexShader = shader.vertexShader
@@ -79,8 +79,8 @@ export function createGrass({ x0, z0, x1, z1, density = 3.2, grow, height, scale
         vec4 blade = textureGrad(tuftMap, vec3((bladeAt + clamp((bladeUv - bladeAt) / clamp(bladeWide, .001, 1.), -.5, .5)) / ${TUFT.w.toFixed(1)}, vGrassPicture), dFdx(vGrassCard), dFdy(vGrassCard));
         vec4 diffuseColor = vec4( diffuse, opacity * vGrassVisibility * vGrassDistanceFade * clamp(blade.a * 2.2 - .6, 0., 1.) );`)
       // Blades are the turf's colour, lightening upwards, with a little of their own; petals are the flower's.
-      .replace("#include <color_fragment>", `vec3 bladeOwn = vGrassPicture > 7.5 ? vGrassTurf : mix(vColor, vGrassTurf, .62);
-        diffuseColor.rgb = mix(mix(bladeOwn * mix(vec3(.62, .7, .72), vec3(1.55, 1.42, 1.02), vTip), vColor * 1.1, blade.g), vec3(.95, .66, .16), blade.b) * blade.r * 1.25;`)
+      .replace("#include <color_fragment>", `vec3 bladeOwn = vGrassPicture > 7.5 ? vGrassTurf : mix(vColor, vGrassTurf, .7);
+        diffuseColor.rgb = mix(mix(bladeOwn * mix(vec3(.94, .95, .99), vec3(1.46, 1.4, 1.04), smoothstep(.1, .95, vTip)), vColor * 1.1, blade.g), vec3(.95, .66, .16), blade.b) * mix(1., blade.r * 1.25, .4);`)
       // Both sides of a card take the light the ground takes.
       .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;")
       .replace("#include <lights_lambert_fragment>", "totalEmissiveRadiance += diffuseColor.rgb * vGrassLamp.rgb;\n#include <lights_lambert_fragment>")
@@ -100,7 +100,7 @@ export function createGrass({ x0, z0, x1, z1, density = 3.2, grow, height, scale
     const spots = [], blooms = [], n = Math.round(PATCH * PATCH * density);
     for (let i = 0; i < n; i++) {
       const x = px + r() * PATCH, z = pz + r() * PATCH, wild = noise(x, z), kind = grow(x, z);
-      if (!kind || r() > .72 + wild * .28) continue;
+      if (!kind || r() > .66 + wild * .5) continue;
       spots.push([x, z, kind, wild]);
       // Flowers gather in drifts, a colour to each.
       if (kind.flowers && r() < .04 + .4 * Math.max(0, noise(x * 1.9 + 60, z * 1.9) - .35)) blooms.push([x + .05, z, kind]);

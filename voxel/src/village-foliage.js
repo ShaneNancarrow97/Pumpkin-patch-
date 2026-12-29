@@ -7,12 +7,12 @@
 import * as THREE from "three";
 import { RAMPS, RAMP_ROWS, FIRST_GLOWING, rowOf } from "./content/foliage.js";
 import { VILLAGE_PLANTS } from "./content/village-plants.js";
-import { rampTexture } from "./farm-foliage.js";
+import { rampTexture, LEAF_FORM, leafShade } from "./farm-foliage.js";
 import { SOFT_LIGHTS, lampNear } from "./voxel-finish.js";
 import { LAMP_PARS, lampLight } from "./village-lamp-shader.js";
 
-const ROWS = RAMP_ROWS.length, BARK = rowOf("bark");
-export const LEAF_KEY = "village-leaf-7";
+const ROWS = RAMP_ROWS.length;
+export const LEAF_KEY = "village-leaf-8";
 // What every leaf shares: the wind, and where the walker stands (w: 1 while there is one to keep in sight).
 export const leafShared = Object.freeze({ time: { value: 0 }, wind: { value: 1 }, walker: { value: new THREE.Vector4(0, 0, 0, 0) } });
 // How near the lens a leaf thins out, and how wide a way is kept open to the walker (world units).
@@ -39,12 +39,12 @@ export function rampOf(colour) {
 
 // ---- The shader ---------------------------------------------------------------
 const VERTEX_PARS = `
-attribute vec4 leaf; varying vec4 vLeaf; varying vec3 vLeafP, vLeafN, vLeafLamp; uniform float leafTime, leafWind, leafSway;${LAMP_PARS}
+attribute vec4 leaf; attribute vec4 form; varying vec4 vLeaf; varying vec3 vLeafLamp; uniform float leafTime, leafWind, leafSway;${LAMP_PARS}
 #ifdef LEAF_FADES
   varying vec3 vLeafAt; varying float vLeafFar, vLeafAside;
 #endif`;
 const VERTEX = `#include <begin_vertex>
-  vLeaf = vec4(leaf.xyz, .5); vLeafP = position; vLeafN = normal;
+  vLeaf = vec4(leaf.xyz, .5);
   #ifdef USE_INSTANCING_COLOR
     vLeaf.x += (instanceColor.g - .5) * .2; float leafAside = floor(instanceColor.b * .5) / 32.; vLeaf.w = instanceColor.b - leafAside * 64.; if (leaf.z < .02) vLeaf.z = instanceColor.r; else
   #endif
@@ -55,7 +55,7 @@ const VERTEX = `#include <begin_vertex>
   #endif
     vec3 leafAt = (leafTo * vec4(transformed, 1.)).xyz; float leafGust = .55 + .45 * sin(leafTime * .31 + leafAt.x * .06 - leafAt.z * .04);
     vec3 leafPush = vec3(sin(leafTime * 1.1 + leafAt.x * .55 + leafAt.z * .35) + .4 * sin(leafTime * 2.7 + leafAt.x * 1.9 + leafAt.y), .25 * sin(leafTime * 1.7 + leafAt.x * .8 + leafAt.z), .5 * sin(leafTime * .9 + leafAt.z * .7 + 2.)) * leafSway * leaf.w * leafGust * leafWind;
-    vec3 leafN = normalize(mat3(leafTo) * normal); vLeafLamp = villageLamp(leafAt, leafN); vLeafLamp = vLeafLamp * (.3 + .7 * max(0., dot(leafN, normalize(lampTo)) + .55) / 1.55) + lampRise(leafN) * 1.6;
+    vec3 leafN = normalize(mat3(leafTo) * form.xyz); vLeafLamp = villageLamp(leafAt, leafN); vLeafLamp = vLeafLamp * (.3 + .7 * max(0., dot(leafN, normalize(lampTo)) + .55) / 1.55) + lampRise(leafN) * 1.6;
     transformed += (transpose(mat3(leafTo)) * leafPush) / dot(leafTo[0].xyz, leafTo[0].xyz);
   #ifdef LEAF_FADES
     vLeafAt = leafAt + leafPush; vLeafFar = distance(cameraPosition, leafTo[3].xyz); vLeafAside = 0.;
@@ -68,24 +68,10 @@ const VERTEX = `#include <begin_vertex>
   #endif
   }`;
 const FRAGMENT_PARS = `
-varying vec4 vLeaf; varying vec3 vLeafP, vLeafN, vLeafLamp; uniform sampler2D leafRamps; uniform vec4 leafGrid;
+varying vec4 vLeaf; varying vec3 vLeafLamp; uniform sampler2D leafRamps;
 #ifdef LEAF_FADES
   varying vec3 vLeafAt; varying float vLeafFar, vLeafAside; uniform vec4 leafWalker, leafBand;
-#endif
-float leafHash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-float leafLevel(vec3 c) { float h = leafHash(c); return h > .74 ? 1. : h < .24 ? -1. : 0.; }
-// Up close every cell is a sprig of smaller leaves: some stand proud with a lit lip, some sit back in the dark.
-// Bark splits into long plates instead. Returns what to add to the tone, and how much light is left.
-vec2 leafSprig(bool bark) {
-  vec3 q = vLeafP * leafGrid.x + vec3(leafGrid.y, 0., leafGrid.z), n = abs(vLeafN); float k = leafGrid.w;
-  vec2 f = n.y > .5 ? q.xz * k : (n.x > .5 ? q.zy : q.xy) * vec2(k, bark ? k * .45 : k); float deep = floor((n.y > .5 ? q.y : n.x > .5 ? q.x : q.z) + .5);
-  float px = max(fwidth(f.x), fwidth(f.y)), fine = 1. - smoothstep(.2, .55, px); if (fine <= 0.) return vec2(0., 1.);
-  if (bark && n.y <= .5) f.y += leafHash(vec3(floor(f.x), deep, 5.)) * 7.;
-  vec3 c = vec3(floor(f), deep * 5. + n.y * 2. + n.x); vec2 d = fract(f); float here = leafLevel(c), h = leafHash(c + 9.7), band = .2 + px;
-  float over = leafLevel(c + vec3(0., 1., 0.)), under = leafLevel(c - vec3(0., 1., 0.)), left = leafLevel(c - vec3(1., 0., 0.)), right = leafLevel(c + vec3(1., 0., 0.));
-  float top = smoothstep(1. - band, 1., d.y), low = 1. - smoothstep(0., band, d.y), l = 1. - smoothstep(0., band, d.x), r = smoothstep(1. - band, 1., d.x);
-  float lip = top * (here > over ? 1. : here < over ? -1.2 : 0.) - low * (here > under ? .8 : 0.) + l * (here > left ? .5 : here < left ? -.6 : 0.) - r * (here > right ? .5 : 0.);
-  return vec2((here * .085 + (h - .5) * .13 + lip * .1) * fine, 1. - (here < 0. ? .2 : 0.) * fine); }`;
+#endif`;
 const FADES = `
   #ifdef LEAF_FADES
   { float leafDots = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
@@ -95,23 +81,21 @@ const FADES = `
     float leafIn = leafBand.y > 0. ? smoothstep(leafBand.x, leafBand.y, vLeafFar) : 1., leafOut = smoothstep(leafBand.z, leafBand.w, vLeafFar);
     if (leafDots >= leafSeen || leafDots >= leafIn || leafDots < leafOut) discard; }
   #endif`;
-const TONE = `vec2 leafFine = leafGrid.w > 0. ? leafSprig(abs(vLeaf.z * ${ROWS.toFixed(1)} - ${BARK.toFixed(1)}) < .5) : vec2(0., 1.); float leafTone = clamp(vLeaf.x + leafFine.x, 0., 1.);
-  diffuseColor.rgb = texture2D(leafRamps, vec2((leafTone * 5. + .5) / 6., vLeaf.z + ${(.5 / ROWS).toFixed(5)})).rgb * mix(vec3(1.), vec3(1.14, .96, .82), vLeaf.w) * leafFine.y; vec3 leafWhole = diffuseColor.rgb; diffuseColor.rgb *= mix(.12, 1., vLeaf.y);`;
+const TONE = `float leafTone = clamp(vLeaf.x, 0., 1.);
+  diffuseColor.rgb = texture2D(leafRamps, vec2((leafTone * 5. + .5) / 6., vLeaf.z + ${(.5 / ROWS).toFixed(5)})).rgb * mix(vec3(1.), vec3(1.14, .96, .82), vLeaf.w); vec3 leafWhole = diffuseColor.rgb; diffuseColor.rgb *= ${leafShade("vLeaf.y")};`;
 // Leaves are thin, so the moon behind them shows through; the glowing ramps burn on their own.
 const SHINE = `#include <emissivemap_fragment>
-  totalEmissiveRadiance += leafWhole * vLeafLamp * mix(.4, 1., vLeaf.y) + diffuseColor.rgb * (.075 + .26 * smoothstep(.35, 1., leafTone) * vLeaf.y) + diffuseColor.rgb * step(${((FIRST_GLOWING - .5) / ROWS).toFixed(5)}, vLeaf.z) * (.34 + .66 * leafTone);`;
+  totalEmissiveRadiance += leafWhole * vLeafLamp * mix(.4, 1., vLeaf.y) + diffuseColor.rgb * (.06 + .2 * smoothstep(.35, 1., leafTone) * vLeaf.y) + diffuseColor.rgb * step(${((FIRST_GLOWING - .5) / ROWS).toFixed(5)}, vLeaf.z) * (.34 + .66 * leafTone);`;
 export const SPAN = Object.freeze({ low: .8, high: 1.35 });
 
-// grid: how many cells to a unit, half a cell across or along where a plant is an odd number of them wide, and how
-// many smaller leaves a cell shows to a side up close (0: none).
-export function leafMaterial(sway, band = null, grid = new THREE.Vector4(1, 0, 0, 0)) {
+export function leafMaterial(sway, band = null) {
   const material = new THREE.MeshStandardMaterial({ roughness: .86, metalness: 0 }); material.name = band ? "village leaves, fading" : "village leaves";
-  material.userData.leaves = { sway: { value: sway }, grid: { value: grid }, band: { value: band ?? new THREE.Vector4(0, 0, 1e6, 1e6) }, fades: !!band, ramps: { value: rampTexture() } };
+  material.userData.leaves = { sway: { value: sway }, band: { value: band ?? new THREE.Vector4(0, 0, 1e6, 1e6) }, fades: !!band, ramps: { value: rampTexture() } };
   if (band) material.defines = { ...material.defines, LEAF_FADES: "" };
   material.onBeforeCompile = (shader) => {
     const own = material.userData.leaves;
-    Object.assign(shader.uniforms, { leafRamps: own.ramps, leafTime: leafShared.time, leafWind: leafShared.wind, leafSway: own.sway, leafGrid: own.grid, leafWalker: leafShared.walker, leafBand: own.band, finNear: lampNear }, lampLight);
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>${VERTEX_PARS}`).replace("#include <color_vertex>", "").replace("#include <begin_vertex>", VERTEX.replace("SPAN_LOW", SPAN.low.toFixed(2)).replace("SPAN_HIGH", SPAN.high.toFixed(2)));
+    Object.assign(shader.uniforms, { leafRamps: own.ramps, leafTime: leafShared.time, leafWind: leafShared.wind, leafSway: own.sway, leafWalker: leafShared.walker, leafBand: own.band, finNear: lampNear }, lampLight);
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>${VERTEX_PARS}`).replace("#include <color_vertex>", "").replace("#include <beginnormal_vertex>", LEAF_FORM).replace("#include <begin_vertex>", VERTEX.replace("SPAN_LOW", SPAN.low.toFixed(2)).replace("SPAN_HIGH", SPAN.high.toFixed(2)));
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>${FRAGMENT_PARS}`).replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>${FADES}`)
       .replace("#include <color_fragment>", TONE).replace("#include <emissivemap_fragment>", SHINE).replace("#include <lights_pars_begin>", SOFT_LIGHTS);
   };
@@ -126,7 +110,7 @@ export function villagePlantGeometry(kind, shape, level) {
 }
 export function leafGeometry(m) {
   const geo = new THREE.BufferGeometry(), wide = m.position.length / 3 > 65535;
-  geo.setAttribute("position", new THREE.BufferAttribute(m.position, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(m.normal, 3)); geo.setAttribute("leaf", new THREE.BufferAttribute(m.leaf, 4, true));
+  geo.setAttribute("position", new THREE.BufferAttribute(m.position, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(m.normal, 3)); geo.setAttribute("form", new THREE.BufferAttribute(m.form, 4, true)); geo.setAttribute("leaf", new THREE.BufferAttribute(m.leaf, 4, true));
   geo.setIndex(new THREE.BufferAttribute(wide ? m.index : new Uint16Array(m.index), 1)); geo.computeBoundingSphere(); geo.computeBoundingBox(); geo.userData = { shared: true, quads: m.quads, cell: m.cell, odd: m.odd }; return geo;
 }
 // How near the lens a tree is watched, in case it has to stand aside (world units).
@@ -154,8 +138,7 @@ export function createVillageFoliage({ scale = 1.5 } = {}) {
   const reach = (spec, level) => spec.to[level] * (level < spec.to.length - 1 || spec.to[level] < 200 ? detail : 1);
   function materialFor(slot, level, fading) {
     const { spec } = slot, key = `${spec.veiled ? "veiled" : ""}${slot.kind}:${level}:${fading}`; if (materials.has(key)) return materials.get(key);
-    const { cell, odd } = villagePlantGeometry(slot.kind, slot.shape, level).userData, fine = level < 2 && cell > .07 ? spec.fine ?? 2 : 0;
-    const material = leafMaterial(spec.sway * scale, fading ? new THREE.Vector4() : null, new THREE.Vector4(1 / cell, odd[0] / 2, odd[1] / 2, fine)); materials.set(key, material); if (fading) material.userData.bandFor = { spec, level }; if (spec.veiled) material.opacity = veils.get(spec) ?? 1; setBand(material); return material;
+    const material = leafMaterial(spec.sway * scale, fading ? new THREE.Vector4() : null); materials.set(key, material); if (fading) material.userData.bandFor = { spec, level }; if (spec.veiled) material.opacity = veils.get(spec) ?? 1; setBand(material); return material;
   }
   function setBand(material) {
     const own = material.userData.bandFor; if (!own) return; const { spec, level } = own, out = reach(spec, level), into = level ? reach(spec, level - 1) : 0;

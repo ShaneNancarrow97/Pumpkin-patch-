@@ -39,6 +39,7 @@ vec4 groundRel; float groundWet, groundPool;
 vec2 crispTexel(vec2 uv, vec2 size, vec2 wide) { vec2 p = uv * size, i = floor(p + .5); return (i + clamp((p - i) / clamp(wide * size, .001, 1.), -.5, .5)) / size; }
 float groundDot(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float groundCloud(vec2 p) { vec2 i = floor(p), f = p - i; f *= f * (3. - 2. * f); return mix(mix(groundDot(i), groundDot(i + vec2(1., 0.)), f.x), mix(groundDot(i + vec2(0., 1.)), groundDot(i + 1.), f.x), f.y); }
+float groundBrush(vec2 p) { return smoothstep(.44, .56, groundCloud(p * .34) * .72 + groundCloud(p * 1.05 + 17.) * .28); }
 // What standing rain holds: the dusk overhead, the crowns that lean over it and a star or two, all stirring a little.
 vec3 groundSky(vec3 eye) {
   vec2 at = floor(vGroundAt.xz * 20.) / 20.; at.x += sin(at.y * 9. + groundClock * .9) * .035 + sin(at.y * 23. - groundClock * 1.7) * .012;
@@ -57,30 +58,31 @@ const TURF = `
   vec2 gUv = mix(vGroundAt.xz, gSide, gSteep) / ${f(TILE_UNITS)}, gDx = dFdx(gUv), gDy = dFdy(gUv); gUv = crispTexel(gUv, vec2(${f(TILE)}), abs(gDx) + abs(gDy));
   vec4 gBase = texture2D(groundMap, (vGroundAt.xz - groundRect.xy) * groundRect.zw), gC0 = vec4(0.), gC1 = gC0, gC2 = gC0;
   float gGrown = clamp(gBase.a * 2. - 1., 0., 1.), gStone = clamp(1. - gBase.a * 2., 0., 1.), gBare = 1. - gGrown - gStone, gW0 = -9., gW1 = -9., gW2 = -9.;
-  if (gGrown > .01) { gC0 = textureGrad(villageTiles, vec3(gUv, 0.), gDx, gDy); gC0.rgb = mix(villageMean[0], gC0.rgb, .72); gW0 = gGrown * 1.6 + gC0.a * .55; }
-  if (gBare > .01) { gC1 = textureGrad(villageTiles, vec3(gUv, 1.), gDx, gDy); gW1 = gBare * 1.6 + gC1.a * .42; }
-  if (gStone > .01) { gC2 = textureGrad(villageTiles, vec3(gUv, 2.), gDx, gDy); gW2 = gStone * 1.6 + gC2.a * .42; }
+  if (gGrown > .01) { gC0 = textureGrad(villageTiles, vec3(gUv, 0.), gDx, gDy); gC0.rgb = mix(villageMean[0], gC0.rgb, .3); gW0 = gGrown * 1.6 + gC0.a * .55; }
+  if (gBare > .01) { gC1 = textureGrad(villageTiles, vec3(gUv, 1.), gDx, gDy); gC1.rgb = mix(villageMean[1], gC1.rgb, .42); gW1 = gBare * 1.6 + gC1.a * .42; }
+  if (gStone > .01) { gC2 = textureGrad(villageTiles, vec3(gUv, 2.), gDx, gDy); gC2.rgb = mix(villageMean[2], gC2.rgb, .6); gW2 = gStone * 1.6 + gC2.a * .42; }
   float gTop = max(gW0, max(gW1, gW2)) - .16; gW0 = max(0., gW0 - gTop); gW1 = max(0., gW1 - gTop); gW2 = max(0., gW2 - gTop); float gSum = gW0 + gW1 + gW2; groundRel = vec4(0.);
   if (gW0 > 0.) groundRel += textureGrad(villageRelief, vec3(gUv, 0.), gDx, gDy) * gW0;
   if (gW1 > 0.) groundRel += textureGrad(villageRelief, vec3(gUv, 1.), gDx, gDy) * gW1;
   if (gW2 > 0.) groundRel += textureGrad(villageRelief, vec3(gUv, 2.), gDx, gDy) * gW2;
   groundRel /= gSum; groundWet = groundPool = 0.;
   vec3 gPaint = gBase.rgb * min(vec3(2.6), (gC0.rgb / villageMean[0] * gW0 + gC1.rgb / villageMean[1] * gW1 + gC2.rgb / villageMean[2] * gW2) / gSum);
+  gPaint *= 1. + .09 * (groundBrush(vGroundAt.xz) - .5); // laid in broad flat strokes
   if (gSteep > .5) { // a bank too steep for earth to lie on
     vec2 gBlock = gSide / vec2(.74, .46); gBlock.x += .5 * mod(floor(gBlock.y), 2.) + .18 * groundDot(vec2(floor(gBlock.y), 3.)); vec2 gCell = floor(gBlock), gEdge = (.5 - abs(gBlock - gCell - .5)) * vec2(.74, .46);
-    float gGrit = dot(gPaint, vec3(.4)) / max(.02, dot(gBase.rgb, vec3(.4))); gPaint = mix(gBase.rgb * .5, vec3(.118, .1, .142), .8) * (.62 + .62 * groundDot(gCell)) * (.6 + .4 * gGrit) * mix(.34, 1., smoothstep(.0, .045, min(gEdge.x, gEdge.y))) * (1. + .5 * smoothstep(.1, .0, (.5 - (gBlock.y - gCell.y - .5)) * .46)); }
+    float gGrit = dot(gPaint, vec3(.4)) / max(.02, dot(gBase.rgb, vec3(.4))); gPaint = mix(gBase.rgb * .6, vec3(.2, .165, .245), .8) * (.86 + .26 * groundDot(gCell)) * (.85 + .15 * gGrit) * mix(.66, 1., smoothstep(.0, .045, min(gEdge.x, gEdge.y))) * (1. + .34 * smoothstep(.1, .0, (.5 - (gBlock.y - gCell.y - .5)) * .46)); }
   else fallenLeaves(gPaint);
-  float gDamp = (1. - smoothstep(-1.62, -.86, vGroundAt.y + (groundCloud(vGroundAt.xz * 1.7) - .5) * .5)) * (1. - gSteep); groundWet = max(groundWet, gDamp); gPaint *= mix(vec3(1.), vec3(.4, .43, .47), gDamp);
-  diffuseColor.rgb = gPaint * groundRel.a; }`;
+  float gDamp = (1. - smoothstep(-1.62, -.86, vGroundAt.y + (groundCloud(vGroundAt.xz * 1.7) - .5) * .5)) * (1. - gSteep); groundWet = max(groundWet, gDamp); gPaint *= mix(vec3(1.), vec3(.62, .64, .72), gDamp);
+  diffuseColor.rgb = gPaint * mix(vec3(.74, .7, .84), vec3(1.), groundRel.a); }`;
 const TURF_NORMAL = `
-{ vec2 gSlope = (groundRel.xy - .50196) * 3.; normal = normalize((viewMatrix * vec4(normalize(normalize(vGroundUp) + vec3(gSlope.x, 0., gSlope.y)), 0.)).xyz); }`;
+{ vec2 gSlope = (groundRel.xy - .50196) * .7; normal = normalize((viewMatrix * vec4(normalize(normalize(vGroundUp) + vec3(gSlope.x, 0., gSlope.y)), 0.)).xyz); }`;
 const SETTS = `
 { vec2 pDx = dFdx(vPaveUv), pDy = dFdy(vPaveUv), pUv = crispTexel(vPaveUv, paveSize, abs(pDx) + abs(pDy)); vec4 pC = textureGrad(paveColour, pUv, pDx, pDy); groundRel = textureGrad(paveRelief, pUv, pDx, pDy);
   // Damp lies low first: the joints, then the hollows, then whole stones, and stands where it is deepest.
   float pDamp = groundCloud(vGroundAt.xz * .17 + 3.) * .6 + groundCloud(vGroundAt.xz * .52 + 11.) * .3 + groundCloud(vGroundAt.xz * 1.9) * .1, pWorn = groundCloud(vGroundAt.xz * .23 + 40.) * .6 + groundCloud(vGroundAt.xz * .8 + 7.) * .4;
-  groundWet = smoothstep(0., .4, pDamp * 1.5 - pC.a * .8 - .06); groundPool = smoothstep(.02, .09, pDamp - .53 - pC.a * .3);
-  vec3 pPaint = pC.rgb * (.74 + pWorn * .5) * mix(1., .55, groundWet) * mix(1., .22, groundPool); fallenLeaves(pPaint);
-  diffuseColor.rgb = pPaint * mix(groundRel.a, 1., groundPool); }`;
+  groundPool = smoothstep(.02, .05, pDamp - .6 - pC.a * .24); groundWet = max(groundPool, smoothstep(-.05, .02, pDamp - .6 - pC.a * .24) * .6);
+  vec3 pPaint = pC.rgb * (.95 + .1 * groundBrush(vGroundAt.xz * 1.3 + 31.)) * (.93 + pWorn * .14) * mix(1., .86, groundWet) * mix(1., .34, groundPool); fallenLeaves(pPaint);
+  diffuseColor.rgb = pPaint * mix(mix(vec3(.74, .7, .84), vec3(1.), groundRel.a), vec3(1.), groundPool); }`;
 // Which way the picture runs over the ground is read from the ground itself, so a course laid any way round has its slopes right.
 const SETTS_NORMAL = `
 { vec3 pA = dFdx(vGroundAt), pB = dFdy(vGroundAt); vec2 pS = dFdx(vPaveUv), pT = dFdy(vPaveUv); float pWay = sign(pS.x * pT.y - pS.y * pT.x);
@@ -96,7 +98,7 @@ export function villageGroundMaterial() {
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform sampler2D groundMap; uniform vec4 groundRect;`)
       .replace("#include <map_fragment>", TURF).replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(groundRel.b, .46, groundWet);").replace("#include <normal_fragment_maps>", TURF_NORMAL);
   };
-  material.customProgramCacheKey = () => "village-ground-4"; material.userData.villageGround = "land";
+  material.customProgramCacheKey = () => "village-ground-5"; material.userData.villageGround = "land";
   return takeVillageLamp(material, "ground", GROUND_PARS);
 }
 // Paving over the land. `picture`: { colour, relief, w, h } from content/village-paving.js, laid by the mesh's own uv.
@@ -110,7 +112,7 @@ export function villagePavingMaterial({ colour, relief, w, h }, { repeat = false
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vPaveUv; uniform sampler2D paveColour; uniform sampler2D paveRelief; uniform vec2 paveSize;`)
       .replace("#include <map_fragment>", SETTS).replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(mix(groundRel.b, .42, groundWet), .24, groundPool);").replace("#include <normal_fragment_maps>", SETTS_NORMAL);
   };
-  material.customProgramCacheKey = () => "village-paving-1"; material.userData.villageGround = "paving"; material.userData.paving = own;
+  material.customProgramCacheKey = () => "village-paving-2"; material.userData.villageGround = "paving"; material.userData.paving = own;
   material.addEventListener("dispose", () => { own.paveColour.value.dispose(); own.paveRelief.value.dispose(); });
   return takeVillageLamp(material, "paving", GROUND_PARS);
 }

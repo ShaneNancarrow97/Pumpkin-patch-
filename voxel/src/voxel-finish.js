@@ -1,25 +1,24 @@
-// A finish for the village's voxels. Its models are built from boxes far bigger than the painted cast's detail,
-// so a wall or a roof read as one flat slab. This shades every face as if it were laid from small blocks, a
-// little under a hand's width each: each block its own tone, a hairline between them, some standing a little proud
-// with lit lips and some sunk in shade, and weathering in broad patches. Side faces darken towards the foot of their own box, as if it stood in shade.
-// Glowing faces (windows, lamp glass) become leaded panes, hot in the middle and amber at the frame.
+// A finish for the game's voxels, as a storybook's painter would give it. Every piece keeps one clean colour, a touch
+// lighter towards its top and cooler at its foot, with a light line brushed along its upper edges and a dark one under
+// it, so a wall, a step or a post reads at a glance. Stone shows a brick or two here and there and leaves the rest to
+// the eye; everything else stays plain. Glowing faces (windows, lamp glass) become leaded panes, hot in the middle
+// and amber at the frame.
 //
 // It is all in the fragment shader, in the mesh's own space, so it costs no boxes, follows a turning model
-// (the wheel, the carousel) and lines up with the design grid. It fades out where a block would be smaller
-// than a couple of pixels, and leaves alone any face too small to hold two blocks.
+// (the wheel, the carousel) and lines up with the design grid. Lines fade out before they are too fine to draw.
 import * as THREE from "three";
+import "./cel.js";
 import { dressVoxelAOMaterial } from "./rendering/voxel-ao-material.js";
 import { lampFragment, lampLight } from "./village-lamp-shader.js";
 import { dressCloth } from "./cloth.js";
 
 export const VOXEL_FINISH = Object.freeze({
   pitch: .1875,   // one block, in world units: an eighth of the design grid, twelve to an owner's height
-  tone: .085,     // how far one block's tone strays from the next
-  patch: .105,    // weathering in broad patches
-  joint: .05,     // how dark the hairline between blocks is
-  relief: .105,   // the lit and shaded lips of blocks that sit proud of their neighbours, or sunk among them
-  grain: .055,    // fine neutral-stone flecks, filtered away before they alias
-  foot: .16,      // how much a wall darkens at the foot of its box
+  line: .27,      // how wide a painted edge is, in blocks
+  light: .2, dark: .15, rim: .09,   // the line along a side's top, the one along its foot, and those round a top
+  high: 1.05, low: .85, rise: 13,   // how a side runs from its foot to its top, and over how many blocks
+  brush: .045,    // broad flat patches, as a wide brush leaves
+  brick: .1,      // how plainly the odd brick shows in stone
   pane: .5,       // the lead between panes of a glowing face
   frame: .42,     // how much a glowing face dims towards its frame
 });
@@ -48,11 +47,7 @@ const VERTEX = `
   #endif
     vFinO = finP; vFinN = normalize(finN); vFinL = position; vFinS = finS; }`;
 const SHARED = `
-  float finHash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-  float finLevel(vec3 c) { float h = finHash(c + 3.7); return h > .8 ? 1. : h < .16 ? -1. : 0.; }
-  float finNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-    return mix(mix(mix(finHash(i), finHash(i + vec3(1, 0, 0)), f.x), mix(finHash(i + vec3(0, 1, 0)), finHash(i + vec3(1, 1, 0)), f.x), f.y),
-               mix(mix(finHash(i + vec3(0, 0, 1)), finHash(i + vec3(1, 0, 1)), f.x), mix(finHash(i + vec3(0, 1, 1)), finHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
+  float finHash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }`;
 // The block a fragment falls in, where it is on that block's face, and how much of the detail to show.
 const MEASURE = `
     vec3 finN = vFinN, finA = abs(finN), finQ = vFinO / vFinK, finSize = vFinS / vFinK;
@@ -65,31 +60,28 @@ const MEASURE = `
     float finRoom = smoothstep(1.2, 2.4, min(finFace.x, finFace.y)), finFine = (1. - smoothstep(.2, .55, finPx)) * finRoom;
     float finH = finHash(finCell);
     vec2 finD = min(finF, 1. - finF); float finJoint = 1. - smoothstep(0., .045 + finPx, min(finD.x, finD.y));`;
-// A block in three stands proud of the face or sits sunk in it; the light from above and the left picks out the
-// lips of the proud ones and shades the sunk ones under their neighbours.
+const V = VOXEL_FINISH, n3 = (v) => v.toFixed(3);
 const LIT = `
-  {${MEASURE}
-    vec3 finU = finA.y > .5 || finA.z > .5 ? vec3(1., 0., 0.) : vec3(0., 0., 1.), finV = finA.y > .5 ? vec3(0., 0., 1.) : vec3(0., 1., 0.);
-    float finHere = finLevel(finCell), finAbove = finLevel(finCell + finV), finBelow = finLevel(finCell - finV), finLeft = finLevel(finCell - finU), finRight = finLevel(finCell + finU);
-    float finBand = .16 + finPx;
-    float finTop = smoothstep(1. - finBand, 1., finF.y), finBottom = 1. - smoothstep(0., finBand, finF.y), finL = 1. - smoothstep(0., finBand, finF.x), finR = smoothstep(1. - finBand, 1., finF.x);
-    float finShape = finTop * (finHere > finAbove ? 1. : finHere < finAbove ? -1.5 : 0.) - finBottom * (finHere > finBelow ? .7 : 0.)
-      + finL * (finHere > finLeft ? .6 : finHere < finLeft ? -.5 : 0.) - finR * (finHere > finRight ? .5 : finHere < finRight ? .6 : 0.);
-    float finWear = finNoise(finQ * .19) - .5 + sin(finQ.x * .21 + 1.3) * sin(finQ.y * .17 + .7) * sin(finQ.z * .19 + 2.1) * .4;
-    float finTone = 1. + ((finH - .5) * ${VOXEL_FINISH.tone.toFixed(3)} - finJoint * ${VOXEL_FINISH.joint.toFixed(3)} * (.82 + finH * .36) + finShape * ${VOXEL_FINISH.relief.toFixed(3)} + finHere * .035) * finFine
-      + finWear * ${VOXEL_FINISH.patch.toFixed(3)} * (1. - smoothstep(1., 3., finPx)) * finRoom;
-    finTone *= 1. - (1. - finUp) * ${VOXEL_FINISH.foot.toFixed(3)} * (1. - smoothstep(0., 3.2, (vFinL.y + .5) * finSize.y)) * finRoom;
-    float finHue = (finHash(finCell + 17.3) - .5) * .06 * finFine;
-    float finBright = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
-    float finNeutral = 1. - smoothstep(.12, .5, (finBright - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))) / max(.08, finBright));
-    float finGrainShow = (1. - smoothstep(.14, .5, finPx * 4.)) * finRoom * finNeutral;
-    if (finGrainShow > .001) finTone *= 1. + (finHash(floor(finQ * 4.) + 11.7) - .5) * ${VOXEL_FINISH.grain.toFixed(3)} * finGrainShow;
+  { vec3 finA = abs(vFinN), finSize = vFinS / vFinK, finIn = (.5 - abs(vFinL)) * finSize, finQ = vFinO / vFinK; float finPx = max(fwidth(finQ.x), max(fwidth(finQ.y), fwidth(finQ.z)));
+    // On this face: how big it is, how far in from its sides, and where it is, all in blocks.
+    bool finFlat = finA.y > .5; vec2 finFace = finFlat ? finSize.xz : finA.x > .5 ? finSize.zy : finSize.xy, finRim = finFlat ? finIn.xz : finA.x > .5 ? finIn.zy : finIn.xy, finAt = finFlat ? finQ.xz : finA.x > .5 ? finQ.zy : finQ.xy;
+    float finThin = min(finFace.x, finFace.y), finWide = min(${n3(V.line)}, finThin * .2), finSoft = .5 * finPx + .02, finShow = 1. - smoothstep(.35, 1.1, finPx), finTone = 1.;
+    #define FIN_LINE(v) (1. - smoothstep(finWide - finSoft, finWide + finSoft, v))
+    if (finFlat) finTone += ${n3(V.rim)} * finShow * FIN_LINE(min(finRim.x, finRim.y));
+    else { float finUp = (vFinL.y + .5) * finSize.y;
+      finTone = mix(${n3(V.low)}, ${n3(V.high)}, smoothstep(0., min(finSize.y, ${n3(V.rise)}), finUp) * smoothstep(.6, 2.4, finSize.y) + 1. - smoothstep(.6, 2.4, finSize.y));
+      finTone += finShow * (${n3(V.light)} * FIN_LINE(finSize.y - finUp) - ${n3(V.dark)} * FIN_LINE(finUp) + ${n3(V.rim)} * .6 * FIN_LINE(finRim.x)); }
+    float finBrush = sin(finAt.x * .29 + 1.7 * sin(finAt.y * .21 + finQ.z * .05)) * sin(finAt.y * .33 + finQ.x * .07 + 2.1); finTone += ${n3(V.brush)} * smoothstep(-.12, .12, finBrush) * smoothstep(3., 7., finThin) - ${n3(V.brush * .5)};
+    float finBright = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), finNeutral = 1. - smoothstep(.16, .5, (finBright - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))) / max(.08, finBright));
+    if (!finFlat && finNeutral * finShow > .01 && finThin > 4.) { vec2 finB = finAt / vec2(3.7, 1.9); float finRow = floor(finB.y); finB.x += .5 * mod(finRow, 2.); vec2 finC = floor(finB), finD = (.5 - abs(finB - finC - .5)) * vec2(3.7, 1.9);
+      if (finHash(vec3(finC, dot(vFinN, vec3(3., 5., 7.)))) > .87) { float finEdge = min(finD.x, finD.y); finTone += ${n3(V.brick)} * finNeutral * finShow * (smoothstep(.1, .1 + finSoft * 2., finEdge) - 1.6 * smoothstep(.1 + finSoft, 0., abs(finEdge - .1))); } }
     #ifdef FIN_SLATE
-      // The head of a slate lies in the shade of the course above; its foot is worn pale, and its edges are dark.
-      if (finUp > .5) finTone *= mix(.5, 1.05, smoothstep(-.42, .16, vFinL.z)) * (1. + .2 * smoothstep(.36, .47, vFinL.z)) * (1. - .34 * smoothstep(.5 - .05 / vFinS.x, .5, abs(vFinL.x)));
-      else finTone *= finA.z > .5 ? .82 : .5;
+      // The head of a slate lies in the shade of the course above; its foot is worn pale.
+      if (finA.y > .5) finTone *= mix(.72, 1.03, smoothstep(-.42, .06, vFinL.z)) * (1. + .16 * smoothstep(.36, .47, vFinL.z)) * (1. - .12 * smoothstep(.5 - .05 / vFinS.x, .5, abs(vFinL.x)));
+      else finTone *= finA.z > .5 ? .9 : .66;
     #endif
-    diffuseColor.rgb *= finTone * vec3(1. + finHue, 1., 1. - finHue); }`;
+    // What is darkened leans to violet and what is lightened to the lamps, a very little; iron and pitch are plum, never black.
+    diffuseColor.rgb *= finTone * mix(vec3(.985, .97, 1.05), vec3(1.02, 1.005, .97), smoothstep(.82, 1.12, finTone)); diffuseColor.rgb += vec3(.03, .021, .05) * (1. - min(vec3(1.), diffuseColor.rgb * 5.)); }`;
 // A band of glass too narrow for two panes still takes its leads if it is long (a striped window's courses).
 const GLOWING = `
   {${MEASURE}
@@ -132,7 +124,7 @@ export function finishVoxels(root) {
     if (mesh.userData.cloth && !mesh.material.userData.clothDressed) { dressCloth(mesh.material, { lights: SOFT_LIGHTS, near }); count++; return; }
     if (!isVoxelBatch(mesh, true)) return;
     const material = mesh.material; if (!material || material.userData.voxelFinish || seen.has(material)) return; seen.add(material);
-    if (material.isMeshStandardMaterial) patch(material, LIT, "voxel-finish-lit-lamps-3");
+    if (material.isMeshStandardMaterial) patch(material, LIT, "voxel-finish-cel-2");
     else if (material.isMeshBasicMaterial && !material.transparent) patch(material, GLOWING, "voxel-finish-glow-2");
     else return;
     count++;

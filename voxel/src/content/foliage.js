@@ -8,9 +8,28 @@ export function dice(seed) {
 }
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
-// Colours run in ramps of six, from the dark inside a clump to the light on its crown. A plant is grown in tones
-// and takes its ramp where it is planted; bark and blooms name theirs.
-export const RAMPS = Object.freeze({
+// Colours run in ramps of six, from the shade inside a clump to the light on its crown. A plant is grown in tones
+// and takes its ramp where it is planted; bark and blooms name theirs. They are mixed here as they were first painted,
+// then gathered in for the storybook light (cel.js): shade keeps its colour and leans to violet instead of sinking to
+// black, light leans to the sun, and the six lie closer together.
+const toLab = (hex) => {
+  const [r, g, b] = [hex >> 16 & 255, hex >> 8 & 255, hex & 255].map((v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+  return [.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s];
+};
+const toHex = ([L, a, b]) => {
+  const l = (L + .3963377774 * a + .2158037573 * b) ** 3, m = (L - .1055613458 * a - .0638541728 * b) ** 3, s = (L - .0894841775 * a - 1.291485548 * b) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s].reduce((hex, v) => { v = Math.max(0, Math.min(1, v)); return hex << 8 | Math.round((v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055) * 255); }, 0);
+};
+export function storybook(ramp) {
+  const own = ramp.map(toLab), mid = own[2].map((v, i) => (v + own[3][i]) / 2), rich = Math.hypot(mid[1], mid[2]);
+  return own.map(([L, a, b], i) => {
+    const t = (i - 2.5) / 2.5, C = Math.hypot(a, b), keep = C > .004 ? (t < 0 ? C + (rich - C) * .66 : C) / C : 1, dark = Math.max(0, -t);
+    // The strongest colours give a little up, so a red tree glows without shouting.
+    const full = C * keep, soft = full > .12 ? (.12 + (full - .12) * .55) / full : 1;
+    return toHex([mid[0] + (L - mid[0]) * (t < 0 ? .54 : .84) + .045, a * keep * soft + dark * .012, b * keep * soft - dark * .026 + Math.max(0, t) * .008]);
+  });
+}
+const PAINTED = {
   crimson: [0x2c0716, 0x580c20, 0x8a1826, 0xbc2c2a, 0xe04c30, 0xf67e46], amber: [0x3a110e, 0x742410, 0xac4614, 0xda6e1a, 0xf4962e, 0xffc45c],
   plum: [0x1e0a2c, 0x3c1448, 0x5e225e, 0x87387a, 0xb2568e, 0xd886a6], rust: [0x2c0e0c, 0x5c1d12, 0x8e3418, 0xbc521e, 0xdc7c30, 0xf2ac58],
   gold: [0x382008, 0x6b400e, 0xa06a18, 0xcc9226, 0xe9b842, 0xfce480], violet: [0x181034, 0x32205c, 0x543890, 0x7a56be, 0xa684e2, 0xd6c2fa],
@@ -24,7 +43,8 @@ export const RAMPS = Object.freeze({
   pumpkin: [0x3c1206, 0x7a2a08, 0xb34a0c, 0xd96a14, 0xee8a28, 0xffb458],
   moonleaf: [0x0a3a40, 0x127470, 0x209c8e, 0x40c6ac, 0x6ee2c6, 0x9ef2da], wisp: [0x34186a, 0x582ea4, 0x7844c8, 0x9764e2, 0xb688f4, 0xd0b0ff],
   candle: [0x7a2606, 0xbe4c0c, 0xee7c1a, 0xffac36, 0xffd470, 0xfff0bc],
-});
+};
+export const RAMPS = Object.freeze(Object.fromEntries(Object.entries(PAINTED).map(([name, ramp]) => [name, Object.freeze(storybook(ramp))])));
 export const RAMP_ROWS = Object.freeze(Object.keys(RAMPS));
 export const rowOf = (name) => RAMP_ROWS.indexOf(name);
 // The ramps from here on shine by themselves (the Copse's moonleaf, its toadstools, a carved pumpkin's light).
@@ -45,7 +65,7 @@ export function limb(p, r, a, b, r0, r1, what = named("bark"), base = .42) {
     const t = s / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t, q = r0 + (r1 - r0) * t;
     for (let i = Math.floor(x - q); i <= x + q; i++) for (let j = Math.floor(y - q); j <= y + q; j++) for (let k = Math.floor(z - q); k <= z + q; k++) {
       const dx = i + .5 - x, dy = j + .5 - y, dz = k + .5 - z; if (dx * dx + dy * dy * .6 + dz * dz > q * q || p.full(i, j, k)) continue;
-      p.set(i, j, k, what, clamp(base + dx / (q + 1) * .16 + dz / (q + 1) * .14 + (r() - .5) * .3));
+      p.set(i, j, k, what, clamp(base + dx / (q + 1) * .16 + dz / (q + 1) * .14 + (r() - .5) * .12));
     }
   }
 }
@@ -58,7 +78,7 @@ export function clump(p, r, [cx, cy, cz], q, { flat = .82, tint = 0, high = .5, 
     const dx = (i + .5 - cx) / q, dy = (j + .5 - cy) / (j + .5 < cy ? qy * .78 : qy), dz = (k + .5 - cz) / q, d = Math.sqrt(dx * dx + dy * dy + dz * dz) + (r() - .35) * ragged;
     if (d >= 1 || d >= p.near[n]) continue;
     p.near[n] = d; if (p.kind[n] > LEAF && d > .55) continue;
-    p.kind[n] = what; p.tone[n] = clamp(.4 + own + dy * .31 + dz * .07 - dx * .02 + (high - .5) * .34 + (r() - .5) * .3 + (r() < .06 ? .2 : 0));
+    p.kind[n] = what; p.tone[n] = clamp(.4 + own + dy * .4 + dz * .06 - dx * .03 + (high - .5) * .3 + (r() - .5) * .12);
   }
 }
 
@@ -68,41 +88,56 @@ const SEEN = [[0, 1, 0], [0, 0, 1], [1, 0, 0], [-1, 0, 0]];
 // And those a camera that walks round it can: everything but its underside.
 export const ROUND = [...SEEN, [0, 0, -1]];
 // Keeps the faces with air beside them. `leaf` at each corner: tone, how open it is, the ramp it names (0 for the
-// plant's own) and how far it sways. The four corners' shade decides which way a face is split, so no seam shows.
+// plant's own) and how far it sways. `form`: which way the leaf mass as a whole faces there, so a crown is lit as the
+// round thing it is and not cell by cell. The four corners' shade decides which way a face is split, so no seam shows.
 // Written flat out on padded typed arrays: a tree near the village's camera has a quarter of a million cells.
+// `calm`: how far each cell gives up its own fleck of tone for its neighbours', before the tones are laid in washes.
 const CORNERS = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+export const WASHES = 6;
+// Sums a padded block over a window `reach` cells either way, along each way in turn, by a window that slides.
+function windowed(from, make, { nx, ny, nz, Y, Z }, reach) {
+  let now = from; for (const [step, len, rows, down, beside, over] of [[1, nx, ny, Y, nz, Z], [Y, ny, nx, 1, nz, Z], [Z, nz, nx, 1, ny, Y]]) {
+    const next = make(from.length);
+    for (let b = 1; b <= beside; b++) for (let a = 1; a <= rows; a++) { const at = b * over + a * down; let sum = 0; for (let e = 1; e <= Math.min(reach, len); e++) sum += now[at + e * step]; for (let e = 1; e <= len; e++) { if (e + reach <= len) sum += now[at + (e + reach) * step]; if (e - reach - 1 >= 1) sum -= now[at + (e - reach - 1) * step]; next[at + e * step] = sum; } }
+    now = next;
+  }
+  return now;
+}
 export function meshPlant(p, cell, look = {}) {
-  const { origin = [p.nx / 2, 0, p.nz / 2], sway = null, crowd = 2, faces = AROUND } = look;
+  const { origin = [p.nx / 2, 0, p.nz / 2], sway = null, crowd = 2, faces = AROUND, calm = crowd > 1 ? .82 : 0 } = look;
   const { nx, ny, nz, kind, tone } = p, Y = nx + 2, Z = Y * (ny + 2), solid = new Uint8Array(Z * (nz + 2));
   for (let k = 0, n = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0, q = (k + 1) * Z + (j + 1) * Y + 1; i < nx; i++, n++, q++) if (kind[n]) solid[q] = 1;
-  // How crowded each cell's neighbourhood is, for the dark between clumps: how many of the cells about it are full,
-  // summed along each way in turn by a window that slides.
-  let dense = solid; const across = (crowd * 2 + 1) ** 3;
-  for (const [step, len, rows, down, beside, over] of [[1, nx, ny, Y, nz, Z], [Y, ny, nx, 1, nz, Z], [Z, nz, nx, 1, ny, Y]]) {
-    const next = new Uint8Array(solid.length);
-    for (let b = 1; b <= beside; b++) for (let a = 1; a <= rows; a++) { const from = b * over + a * down; let sum = 0; for (let e = 1; e <= Math.min(crowd, len); e++) sum += dense[from + e * step]; for (let e = 1; e <= len; e++) { if (e + crowd <= len) sum += dense[from + (e + crowd) * step]; if (e - crowd - 1 >= 1) sum -= dense[from + (e - crowd - 1) * step]; next[from + e * step] = sum; } }
-    dense = next;
+  // How crowded each cell's neighbourhood is, for the shade between clumps; the same over a wider one says which way
+  // the whole mass faces; and the tones about each cell, so one stray fleck doesn't speckle a crown.
+  const box = { nx, ny, nz, Y, Z }, across = (crowd * 2 + 1) ** 3, dense = windowed(solid, (n) => new Uint8Array(n), box, crowd);
+  const round = crowd > 1 ? windowed(solid, (n) => new Uint16Array(n), box, clamp(Math.round(.5 / cell), 2, 5)) : null;
+  let shades = tone;
+  if (calm) {
+    const lit = new Float32Array(solid.length), leaves = new Uint8Array(solid.length); for (let k = 0, n = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0, q = (k + 1) * Z + (j + 1) * Y + 1; i < nx; i++, n++, q++) if (kind[n] === LEAF) { lit[q] = tone[n]; leaves[q] = 1; }
+    const sum = windowed(lit, (n) => new Float32Array(n), box, 1), many = windowed(leaves, (n) => new Uint8Array(n), box, 1); shades = Float32Array.from(tone);
+    for (let k = 0, n = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0, q = (k + 1) * Z + (j + 1) * Y + 1; i < nx; i++, n++, q++) if (kind[n] === LEAF && many[q] > 1) shades[n] += (sum[q] / many[q] - tone[n]) * calm;
   }
   const ways = faces.map(([a, b, c]) => { const u = a ? [0, 1, 0] : [1, 0, 0], v = a ? [0, 0, a] : b ? [0, 0, -b] : [0, c, 0], to = (w) => w[0] + w[1] * Y + w[2] * Z; return { a, b, c, u, v, du: to(u), dv: to(v), out: to([a, b, c]) }; });
   let quads = 0; for (let k = 0, n = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0, q = (k + 1) * Z + (j + 1) * Y + 1; i < nx; i++, n++, q++) if (kind[n]) for (const w of ways) if (!solid[q + w.out] && (w.b !== -1 || j)) quads++;
-  const position = new Float32Array(quads * 12), normal = new Int8Array(quads * 12), leaf = new Uint8Array(quads * 16), index = new Uint32Array(quads * 6), ao = [0, 0, 0, 0], byte = (v) => Math.round((v < 0 ? 0 : v > 1 ? 1 : v) * 255);
+  const position = new Float32Array(quads * 12), normal = new Int8Array(quads * 12), form = new Int8Array(quads * 16), leaf = new Uint8Array(quads * 16), index = new Uint32Array(quads * 6), ao = [0, 0, 0, 0], byte = (v) => Math.round((v < 0 ? 0 : v > 1 ? 1 : v) * 255);
   let vert = 0, at = 0;
   for (let k = 0, n = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0, q = (k + 1) * Z + (j + 1) * Y + 1; i < nx; i++, n++, q++) {
-    const what = kind[n]; if (!what) continue; const own = byte(tone[n]), row = byte(what > LEAF ? (what - 1) / 32 : 0);
+    const what = kind[n]; if (!what) continue; const own = byte(calm && what === LEAF ? Math.round(shades[n] * (WASHES - 1)) / (WASHES - 1) : tone[n]), row = byte(what > LEAF ? (what - 1) / 32 : 0);
+    let fx = 0, fy = 0, fz = 0; if (round) { fx = round[q - 1] - round[q + 1]; fy = round[q - Y] - round[q + Y]; fz = round[q - Z] - round[q + Z]; const d = Math.sqrt(fx * fx + fy * fy + fz * fz) || 1; fx /= d; fy /= d; fz /= d; }
     for (const w of ways) {
-      const m = q + w.out; if (solid[m] || w.b === -1 && !j) continue;
+      const m = q + w.out; if (solid[m] || w.b === -1 && !j) continue; let ax = w.a * .35 + fx, ay = w.b * .35 + fy, az = w.c * .35 + fz; const af = 127 / (Math.sqrt(ax * ax + ay * ay + az * az) || 1); ax = Math.round(ax * af); ay = Math.round(ay * af); az = Math.round(az * af);
       const open = clamp(1.32 - dense[m] / across * 1.55, .3), first = vert;
       for (let e = 0; e < 4; e++) {
         const s = CORNERS[e][0], t = CORNERS[e][1], f = solid[m + w.du * s], g = solid[m + w.dv * t], shade = f && g ? 0 : 3 - f - g - solid[m + w.du * s + w.dv * t], light = open * (.46 + shade * .18);
         const x = i + .5 + (w.a + w.u[0] * s + w.v[0] * t) / 2 - origin[0], y = j + .5 + (w.b + w.u[1] * s + w.v[1] * t) / 2, z = k + .5 + (w.c + w.u[2] * s + w.v[2] * t) / 2 - origin[2], o = vert * 3, l = vert * 4;
-        position[o] = x * cell; position[o + 1] = (y - origin[1]) * cell; position[o + 2] = z * cell; normal[o] = w.a; normal[o + 1] = w.b; normal[o + 2] = w.c;
+        position[o] = x * cell; position[o + 1] = (y - origin[1]) * cell; position[o + 2] = z * cell; normal[o] = w.a; normal[o + 1] = w.b; normal[o + 2] = w.c; form[l] = ax; form[l + 1] = ay; form[l + 2] = az;
         leaf[l] = own; leaf[l + 1] = byte(light); leaf[l + 2] = row; if (sway) leaf[l + 3] = byte(sway(x, y, z)); ao[e] = light; vert++;
       }
       const turned = ao[0] + ao[2] < ao[1] + ao[3] - 1e-6 ? 1 : 0; index[at] = first + turned; index[at + 1] = first + 1 + turned; index[at + 2] = first + 2 + turned; index[at + 3] = first + turned; index[at + 4] = first + 2 + turned; index[at + 5] = first + (3 + turned) % 4; at += 6;
     }
   }
-  return { position, normal, leaf, index, quads, cell, odd: [nx % 2, nz % 2],
-    get coarse() { return meshPlant(halve(p), cell * 2, { origin: origin.map((v) => v / 2), sway: sway && ((x, y, z) => sway(x * 2, y * 2, z * 2)), crowd: 1, faces }); } };
+  return { position, normal, form, leaf, index, quads, cell, odd: [nx % 2, nz % 2],
+    get coarse() { return meshPlant(halve(p), cell * 2, { origin: origin.map((v) => v / 2), sway: sway && ((x, y, z) => sway(x * 2, y * 2, z * 2)), crowd: 1, calm, faces }); } };
 }
 
 // The same plant in cells twice the size, for its shadow: a cell stays if enough of its eight do, wood sooner than leaf.

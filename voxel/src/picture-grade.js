@@ -3,10 +3,10 @@
 // middle. It works on the picture as displayed, after tone mapping, and costs one pass.
 import * as THREE from "three";
 
-export const VILLAGE_GRADE = Object.freeze({ saturation: 1.1, contrast: 1.05, vignette: .24, shadows: [.004, .006, .03], lights: [.02, .008, -.014] });
+export const VILLAGE_GRADE = Object.freeze({ saturation: .98, contrast: 1, vignette: .1, shadows: [.003, .002, .012], lights: [.012, .006, -.006] });
 
 // The farm's: the same corners and warmth, a lighter hand on the colour, which the autumn trees already carry.
-export const FARM_GRADE = Object.freeze({ saturation: 1, contrast: 1.05, vignette: .3, shadows: [.008, .001, .014], lights: [.02, .008, -.014] });
+export const FARM_GRADE = Object.freeze({ saturation: .97, contrast: 1, vignette: .1, shadows: [.004, .001, .010], lights: [.012, .006, -.006] });
 
 export const GradeShader = {
   name: "GradeShader",

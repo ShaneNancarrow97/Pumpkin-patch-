@@ -3,6 +3,7 @@
 // ground by its instances (a new gate, a bought field) clears plants too. Leaves let some light through, sway on
 // one slow wind, and take the farm's lanterns like everything else.
 import * as THREE from "three";
+import "./cel.js";
 import { RAMPS, RAMP_ROWS, rowOf, growTree, growFarTree, growDimTree, growDeadTree, growPine, growBush, growTuft, growFlowers, growToadstools, growFallenLeaf, growArch, growHedge, growGarland, growIvy, growVine } from "./content/foliage.js";
 import { FACING, PLANT_ORDER, PlantBatch } from "./seen-faces.js";
 
@@ -47,18 +48,22 @@ function facing(geo, fine, coarse) {
     const ways = FACING.map(() => []); for (let i = 0; i < m.index.length; i += 6) { const v = m.index[i] * 3; ways[FACING.findIndex(([a, b, c]) => m.normal[v] === a && m.normal[v + 1] === b && m.normal[v + 2] === c)].push(i); }
     PLANT_ORDER.forEach((way, n) => { for (const i of ways[way]) for (let k = 0; k < 6; k++) index.push(m.index[i + k] + from); if (m === fine && n === 2) seen = index.length; }); if (m === fine) all = index.length;
   }
-  if (coarse) for (const [name, size] of [["position", 3], ["normal", 3], ["leaf", 4]]) { const a = fine[name], b = coarse[name], both = new a.constructor(a.length + b.length); both.set(a); both.set(b, a.length); geo.setAttribute(name, new THREE.BufferAttribute(both, size, name === "leaf")); }
+  if (coarse) for (const [name, size] of [["position", 3], ["normal", 3], ["form", 4], ["leaf", 4]]) { const a = fine[name], b = coarse[name], both = new a.constructor(a.length + b.length); both.set(a); both.set(b, a.length); geo.setAttribute(name, new THREE.BufferAttribute(both, size, size === 4)); }
   geo.setIndex(new THREE.BufferAttribute(new (geo.getAttribute("position").count > 65535 ? Uint32Array : Uint16Array)(index), 1)); geo.setDrawRange(0, all);
   return { seen, all, coarse: index.length - all };
 }
 export function plantGeometry(kind, shape) {
   const key = kind + shape; if (grown.has(key)) return grown.get(key);
   const m = KINDS[kind].grow(shape), geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(m.position, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(m.normal, 3)); geo.setAttribute("leaf", new THREE.BufferAttribute(m.leaf, 4, true));
+  geo.setAttribute("position", new THREE.BufferAttribute(m.position, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(m.normal, 3)); geo.setAttribute("form", new THREE.BufferAttribute(m.form, 4, true)); geo.setAttribute("leaf", new THREE.BufferAttribute(m.leaf, 4, true));
   geo.computeBoundingSphere(); geo.computeBoundingBox(); geo.userData = { shared: true, quads: m.quads, runs: facing(geo, m, KINDS[kind].shadow && KINDS[kind].coarse !== false ? m.coarse : null) };
   grown.set(key, geo); return geo;
 }
 
+// A leaf is lit as part of the round thing it belongs to (its `form`), and where leaves crowd they fall into a violet
+// shade that keeps their colour. Shared with the village's (village-foliage.js).
+export const LEAF_FORM = "vec3 objectNormal = normalize(form.xyz);";
+export const leafShade = (open) => `mix(vec3(.5, .41, .66), vec3(1.), smoothstep(.12, .7, ${open}))`;
 // One material a sway: the ramp by tone and row, darker where leaves crowd, and light let through from behind. A
 // place with its own light or weather asks for its own set by name; `haze` fades it into the night (wilds.js).
 const materials = new Map();
@@ -68,8 +73,8 @@ export function foliageMaterial(sway = .05, { place = "farm", haze = null } = {}
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { leafRamps: { value: rampTexture() }, windTime: wind.time, windStrength: wind.strength, leafSway: { value: sway } }, haze ?? {});
     shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
-attribute vec4 leaf; varying vec4 vLeaf; uniform float windTime, windStrength, leafSway;${haze ? " uniform vec4 uHazeRect; uniform vec2 uHazeFade; varying float vHaze;" : ""}`)
-      .replace("#include <color_vertex>", "")
+attribute vec4 leaf; attribute vec4 form; varying vec4 vLeaf; uniform float windTime, windStrength, leafSway;${haze ? " uniform vec4 uHazeRect; uniform vec2 uHazeFade; varying float vHaze;" : ""}`)
+      .replace("#include <color_vertex>", "").replace("#include <beginnormal_vertex>", LEAF_FORM)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
   vLeaf = vec4(leaf.xyz, 0.);
   #ifdef USE_INSTANCING_COLOR
@@ -83,12 +88,12 @@ attribute vec4 leaf; varying vec4 vLeaf; uniform float windTime, windStrength, l
     transformed += (transpose(mat3(instanceMatrix)) * wPush) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz); } }
   #endif`);
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vLeaf; uniform sampler2D leafRamps;${haze ? " uniform vec3 uHazeColour; varying float vHaze;" : ""}`)
-      .replace("#include <color_fragment>", `{ vec3 lTone = texture2D(leafRamps, vec2((clamp(vLeaf.x, 0., 1.) * 5. + .5) / 6., vLeaf.z + ${(.5 / ROWS).toFixed(5)})).rgb; diffuseColor.rgb = lTone * mix(vec3(1.), vec3(1.14, .96, .82), vLeaf.w) * vLeaf.y; }`)
+      .replace("#include <color_fragment>", `{ vec3 lTone = texture2D(leafRamps, vec2((clamp(vLeaf.x, 0., 1.) * 5. + .5) / 6., vLeaf.z + ${(.5 / ROWS).toFixed(5)})).rgb; diffuseColor.rgb = lTone * mix(vec3(1.), vec3(1.14, .96, .82), vLeaf.w) * ${leafShade("vLeaf.y")}; }`)
       // Leaves are thin: the moon behind them shows through, and the crown keeps a little of the evening's warmth.
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * (.05 + .3 * smoothstep(.35, 1., vLeaf.x) * vLeaf.y);");
     if (haze) shader.fragmentShader = shader.fragmentShader.replace("#include <fog_fragment>", "#include <fog_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, uHazeColour, vHaze);");
   };
-  material.customProgramCacheKey = () => "foliage-2" + (haze ? "-haze" : ""); material.userData.shared = true;
+  material.customProgramCacheKey = () => "foliage-3" + (haze ? "-haze" : ""); material.userData.shared = true;
   materials.set(key, material); return material;
 }
 

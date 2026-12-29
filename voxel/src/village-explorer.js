@@ -32,7 +32,7 @@ function storedPrefs() { try { const value = JSON.parse(localStorage.getItem(PRE
 const prefs = storedPrefs(), narration = createNarration({ prefs, clips: VOICE_CLIPS });
 function savePrefs() { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...storedPrefs(), voiceEnabled: narration.enabled, voiceVolume: prefs.voiceVolume })); } catch {} }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NeutralToneMapping;
 const state = M.freshState(); state.earned = M.LEVELS[2].at; M.recordHomeActivity(state, "visit"); M.inviteToVillage(state);
 let everyone = false;
 let shell = null, dialogue = null, talking = null;
