@@ -7,7 +7,7 @@ import * as THREE from "three";
 // simulated in the world, so they drag, swing and lag behind.
 //
 // Models stand at the middle of their own space, facing +z, their left at +x.
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), UP = V(0, 1, 0), X = V(1, 0, 0), Z = V(0, 0, 1);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, UP = V(0, 1, 0), X = V(1, 0, 0), Z = V(0, 0, 1);
 const PARTS = [["hips", 6], ["spine", 3], ["head", 3], ["jaw", 1], ["armL", 10], ["armR", 10], ["legL", 6], ["legR", 6], ["lids", 1]], AT = {}, SIZE = PARTS.reduce((n, [k, m]) => { AT[k] = n; return n + m; }, 0);
 // hips: right-left, up, forward (metres), then pitch, yaw, roll. spine and head: pitch, yaw, roll. jaw: 0 shut, 1 as far as it goes.
 // arm: the hand's place from the shoulder in arm's lengths (outward, up, forward), the elbow's swing, the wrist's bend, tilt and twist, curl, spread, thumb.
@@ -124,6 +124,16 @@ export function gait(phase, { stride = 1.1, lift = .10, hunch = .12, sway = .03,
   const foot = (p) => { const t = ((p % 1) + 1) % 1, on = .62; return t < on ? [0, 0, stride * .5 * (.5 - t / on) * 1.24, 0] : (() => { const u = (t - on) / (1 - on), s = u * u * (3 - 2 * u); return [0, lift * Math.sin(u * Math.PI), stride * .62 * (s - .5), .55 * Math.sin(u * Math.PI) * (1 - u) * 1.6 - .25 * u * u * (1 - u) * 4]; })(); };
   const a = foot(phase), b = foot(phase + .5 + limp * .12), w = Math.sin(phase * 6.2832); b[1] *= 1 - drag; b[3] += drag * .5;
   return { hips: [sway * w, -.030 - .018 * Math.cos(phase * 12.566) - limp * .03 * Math.max(0, w), 0, hunch * .4, .07 * w, .04 * w + limp * .06 * w], spine: [hunch, -.12 * w, -.05 * w], legL: [0, a[1], a[2], a[3], 0, 0], legR: [0, b[1], b[2], b[3], 0, 0], armL: [.16, -.95, .05 - swing * w, 0, 0, 0, 0, .4, .1, .3], armR: [.16, -.95, .05 + swing * w, 0, 0, 0, 0, .4, .1, .3] };
+}
+
+// Running on hands and feet, by whole bounds: down on the hands one after the other, the back rounded; then off the feet, all of it stretched out.
+// `tall` is how high the hips are carried at rest, `low` how far they come down, `long` an arm's length, `reach` how far the feet swing, all in metres.
+export function gallop(phase, { low = .46, reach = .62, lift = .34, long = .78 } = {}) {
+  const TAU = Math.PI * 2, at = (p) => ((p % 1) + 1) % 1, wave = Math.cos(phase * TAU), up = Math.sin(phase * TAU);
+  // in the chest's own frame, and the chest lies level: `up` is ahead, `forward` is down
+  const hand = (p, side) => { const t = at(p), on = .40; if (t < on) { const a = lerp(.60, -.52, t / on); return [.20, a, Math.sqrt(1 - a * a) * .97, .3, lerp(.9, -.1, t / on), 0, 0, .12, .55, .1]; } const u = (t - on) / (1 - on), s = u * u * (3 - 2 * u); return [.20 + .14 * Math.sin(u * Math.PI), lerp(-.52, .64, s), .80 - .34 * Math.sin(u * Math.PI), .5, lerp(-.5, 1.0, s), 0, .1 * side, .45 - .3 * s, .55, .1]; };
+  const foot = (p) => { const t = at(p), on = .34; if (t < on) return [.05, 0, lerp(reach, -reach * 1.1, t / on), .5 * (t / on), 0, .1]; const u = (t - on) / (1 - on), s = u * u * (3 - 2 * u); return [.05 + .08 * Math.sin(u * Math.PI), lift * Math.sin(u * Math.PI), lerp(-reach * 1.1, reach, s), 1.1 * (1 - s), 0, .25]; };
+  return { hips: [.03 * up, -low + .09 * Math.sin(phase * TAU * 1 + .9), 0, 1.02 + .17 * wave, .05 * up, .06 * up], spine: [.34 - .34 * wave, 0, .05 * up], head: [-1.0, 0, .1 * up], armL: hand(phase, 1), armR: hand(phase - .13, -1), legL: foot(phase - .52), legR: foot(phase - .62) };
 }
 
 // A spider: eight legs that each keep a footing until it is too far behind, then take a step.

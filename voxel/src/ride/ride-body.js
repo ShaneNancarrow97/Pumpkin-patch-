@@ -29,7 +29,7 @@ export function createBody({ models, materialOf, skin, torchMaterial, who = "nat
     // `focus` how far off the thing is that you are looking at: the hand turns the beam in on what is near.
     tick(dt, time, { look, nerves, jolt = null, still = false, offset = null, focus = 8 }) {
       const fear = nerves.fear, k = (r) => 1 - Math.exp(-dt * r); for (const [n, a] of acts) { a.t += dt; if (a.t > ACTS[n] * (a.long ?? 1)) acts.delete(n); }
-      now.yaw = look.yaw; now.pitch = look.pitch; now.torso += (clamp(look.yaw * .62, -1.75, 1.75) - now.torso) * k(2.6);
+      now.yaw = look.yaw; now.pitch = look.pitch; const back = Math.sign(look.yaw) * .55 * smooth(1.5, 2.6, Math.abs(look.yaw)); now.torso += (clamp(look.yaw * .62 + back, -2.5, 2.5) - now.torso) * k(2.6); // to look right behind you, you turn round on the bale
       const S = acts.get("startle"), jump = S ? envelope(S.t - .05, .07, .3 + .5 * S.power, .75) * S.power : 0, away = S?.at ? V(EYE.x - S.at.x, 0, EYE.z - S.at.z).normalize() : V(0, 0, 1);
       // the head: pulled in and back from a fright, sinking into the shoulders with dread, rising with each breath
       const lean = away.multiplyScalar(.13 * jump).add(V(0, -.05 * jump - .035 * fear + .006 * nerves.breathing + (still ? 0 : .004 * wave(time * 2.2, 1)), .03 * fear)); if (!still) lean.add(V(.006 * wave(time * 1.3, 4), 0, .005 * wave(time * 1.1, 2)));

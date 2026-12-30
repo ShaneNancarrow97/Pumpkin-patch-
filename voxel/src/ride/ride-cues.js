@@ -35,7 +35,7 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
       head: { set mute(v) { stage.power.head = 1 - v; } }, candle: { set mute(v) { stage.power.wagon = 1 - v; } },
       out(list, seconds) { fails.push({ list: list.filter(Boolean), from: stage.time, to: stage.time + seconds }); }, torch(level, seconds) { torchOut = { level, from: stage.time, to: stage.time + seconds }; },
       // --- sound
-      say: (name, options = {}) => stage.say(name, options), partner: (line, wait = 0) => company.speak(line, wait), mine: (what, gain = 1) => stage.say(`${what}-${stage.voice}`, { gain, own: true }), bed(name, gain, { at = null } = {}) { if (gain > .004) beds.set(name, { gain, at }); }, hush(v) { quiet = Math.max(quiet, v); },
+      say: (name, options = {}) => stage.say(name, options), partner: (line, wait = 0) => company.speak(line, wait), mine: (what, gain = 1) => stage.say(`${what}-${stage.voice}`, { gain, own: true }), cease: (name, soon = .03) => stage.say(name, { stop: soon }), bed(name, gain, { at = null } = {}) { if (gain > .004) beds.set(name, { gain, at }); }, hush(v) { quiet = Math.max(quiet, v); },
       // --- you
       dread(v) { dread = Math.max(dread, v); }, look: stage.look, zoom(v) { stage.lens = Math.min(stage.lens, -v); }, act: (name, o) => body.act(name, o), hold: (seconds) => nerves.hold(seconds), jerk: (v) => stage.jerk(v), fright: (power, o) => stage.fright(power * (gentle ? .5 : 1), o),
       // --- the company, and things

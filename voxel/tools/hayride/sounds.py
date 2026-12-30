@@ -42,8 +42,11 @@ SHOTS = {
     "wail": "01", "snarl": "1", "fists": "30", "glass": "013", "crowd-gasp": "21", "giggle": "13",
     "soil": "023", "slab": "1", "boom": "120", "bowed": "0", "suck": "21", "whoosh": "210",
     "lunge": "312", "rope": "0", "blade": "012", "barefoot": "03", "teeth": "012", "drag": "01",
-    "stab": "1", "riser": "13",
+    "stab": "1", "riser": "13", "saw-start": "10", "saw-rev": "10", "match": "01", "shutter": "01", "arc": "0",
+    "cannon": "01", "attic": "10", "title": "0",
 }
+# These are heard for their blow, not for what leads up to it: they begin there.
+SHARP = {"saw-rev": 9, "shutter": 16, "cannon": 14, "match": 20}
 # Longest each may ring, in seconds; the rest are let ring for up to LONGEST.
 LONGEST = 4.2
 RING = {
@@ -52,14 +55,19 @@ RING = {
     "murmur": 5, "hum": 6, "giggle": 4, "gust": 5, "tree": 5, "crows": 5, "bowed": 5, "suck": 3.4, "scream-f": 4.6,
     "scream-m": 4.6, "fists": 5, "rope": 5, "drag": 5, "gallop": 5, "barefoot": 4.5, "buzz": 2.5, "step": 3,
     "twig": 1.6, "click": .7, "slap": 1.2, "heart": 1.4, "gulp": 1.2, "grab": 1.2, "hit": 3, "stab": 3,
-    "whimper-f": 3.4, "whimper-m": 3.4, "gasp-f": 1.8, "gasp-m": 1.8, "yelp-f": 1.6, "yelp-m": 1.6, "neck": 5,
+    "whimper-f": 3.4, "whimper-m": 3.4, "saw-start": 4.6, "saw-rev": 4.4, "shutter": 1.8, "match": 2, "cannon": 1.5, "attic": 6.5, "title": 6, "arc": 4, "gasp-f": 1.8, "gasp-m": 1.8, "yelp-f": 1.6, "yelp-m": 1.6, "neck": 5,
 }
 LOOPS = {
     "breath-calm-f": "0", "breath-calm-m": "0", "breath-tense-f": "0", "breath-tense-m": "0",
     "breath-panic-f": "0", "breath-panic-m": "0", "night": "0", "drip": "0", "swing": "0",
     "engine-run": "0", "engine-idle": "0", "wagon": "0", "whispers": "0", "weeping": "0", "swarm": "0",
     "moans": "0", "drone": "0", "strings": "0", "pulse": "0", "radio": "0", "flies": "0", "choir": "0",
+    "saw-idle": "0", "fire": "0", "boat": "1",
 }
+# Only so much of a long one is kept; one with a burst in it is evened out; breathing is parted from the hiss between the breaths.
+PART = {"boat": 11.0}
+EVEN = {"fire", "saw-idle"}
+BREATH = 2.1
 MUSIC = {"music-box": ("01", [12.0, 9.7])}
 # The lines of each spoken file, and how many phrases (with a pause between) each has.
 SAID = {
@@ -138,13 +146,24 @@ def onset(x):
 
 def shot(x, name):
     a, b = onset(x)
+    if name in SHARP:
+        db = level(x); a = max(0, int(np.flatnonzero(db > db.max() - SHARP[name])[0]) * int(.005 * RATE) - int(.02 * RATE))
     b = min(b, a + int(RING.get(name, LONGEST) * RATE))
     return shape(fades(x[a:b], .003, min(.35, (b - a) / RATE * .25)), -15)
 
 
-def loop(x, fold=.45):
+def ride(x, span, by):
+    """Its own loudness, over `span` seconds, raised to `by`: under 1 evens it out, over 1 sets the loud apart from the quiet."""
+    env = np.sqrt(power(ndimage.gaussian_filter1d(x, 1), span)) + 1e-5; top = np.percentile(env, 85)
+    return x * np.clip(env / top, 1e-3, 4) ** (by - 1)
+
+
+def loop(x, name, fold=.45):
     """Fold the tail over the head, then keep a little of the loop on either side."""
     a = int(.03 * RATE); x = x[a:len(x) - a]                      # the encoder's own silence
+    if name in PART: x = x[:int(PART[name] * RATE)]
+    if name in EVEN: x = ride(x, .5, .25)
+    if name.startswith("breath"): x = ride(x, .16, BREATH)
     n = int(fold * RATE); body = x[:-n].copy(); t = np.linspace(0, np.pi / 2, n)
     body[:n] = x[:n] * np.sin(t) + x[-n:] * np.cos(t)
     body = shape(body, -20)
@@ -198,7 +217,7 @@ def work(job):
 
     if kind == "shot": keep(source, shot(x, source))
     elif kind == "loop":
-        y, at, long = loop(x); keep(source, y, extra={"from": at, "loop": round(long, 5)})
+        y, at, long = loop(x, source); keep(source, y, extra={"from": at, "loop": round(long, 5)})
     elif kind == "music":
         a, _ = onset(x); keep(source, shape(fades(x[a:int(more * RATE)], .003, 1.2), -18))
     else:
