@@ -87,8 +87,11 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
       let base = G[top]; c.ids.forEach((b, i) => { P[b].copy(local[i]); e1.copy(c.pts[i + 1]).sub(c.pts[i]).applyQuaternion(base).normalize(); e2.copy(local[i + 1]).sub(local[i]).normalize(); G[b].copy(q1.setFromUnitVectors(e1, e2)).multiply(base); base = G[b]; });
     }
   }
+  // What is wrong with them: the neck goes, all at once, two or three times running, and then nothing for a while.
+  const TWITCH = { convict: 1, bride: .75, hollow: .9, scarecrow: .7, granny: .5, hood: .45 }, tic = V(), ticTo = V(); let ticIn = 1.2, ticks = 0, ticSeed = name.length * 7919;
+  const chance = () => { ticSeed = (ticSeed * 16807 + 11) % 2147483647; return ticSeed / 2147483647; };
   const api = {
-    name, mesh, root, bones, at, now, goal, look, wind, info, bare: 0,
+    name, mesh, root, bones, at, now, goal, look, wind, info, bare: 0, twitch: TWITCH[name] ?? 0,
     // Make for a pose: `turns` a second, `bounce` under 1 to go too far. `only` names the parts it is for.
     to(pose, turns = 3, bounce = .9, only = null) { const f = flat(pose); for (const [k, m] of PARTS) if ((only ?? Object.keys(pose)).includes(k)) for (let i = AT[k]; i < AT[k] + m; i++) { goal[i] = f[i]; stiff[i] = turns; ring[i] = bounce; } return api; },
     // Hair and cloth hang where they would have come to rest: for a player who is suddenly somewhere else.
@@ -100,12 +103,13 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
     carry(object, bone, offset = new THREE.Matrix4()) { object.matrixAutoUpdate = false; held.push({ object, bone: at[bone], offset: offset.clone(), from: new THREE.Matrix4().makeTranslation(-rest[at[bone]].x, -rest[at[bone]].y, -rest[at[bone]].z) }); return object; },
     spot(bone, out = V()) { return out.copy(P[at[bone]]).applyMatrix4(root.matrixWorld); }, facing(bone, out = V()) { return out.copy(Z).applyQuaternion(G[at[bone]]).transformDirection(root.matrixWorld); },
     tick(dt, { still = false } = {}) {
+      if (dt > 0 && !still && api.twitch) { if ((ticIn -= dt) <= 0) { if (!ticks) ticks = 1 + Math.floor(chance() * 3); ticTo.set((chance() - .4) * .22, (chance() - .5) * .5, (chance() - .5) * .62).multiplyScalar(api.twitch); speed[AT.spine + 2] += (chance() - .5) * 3 * api.twitch; ticIn = --ticks > 0 ? .06 + chance() * .08 : .5 + chance() * 2.4; } tic.lerp(ticTo, 1 - Math.exp(-dt * 45)); if (!ticks) ticTo.multiplyScalar(Math.exp(-dt * 5)); }
       if (dt > 0) for (let i = 0; i < SIZE; i++) { const w = stiff[i] * 6.2832, n = Math.max(1, Math.ceil(dt * w / .6)), h = dt / n; for (let k = 0; k < n; k++) { speed[i] += ((goal[i] - now[i]) * w * w - 2 * ring[i] * w * speed[i]) * h; now[i] += speed[i] * h; } }
       root.updateWorldMatrix(true, false); world.copy(root.matrixWorld); inverse.copy(world).invert(); const o = AT.hips; P[0].copy(rest[0]); P[0].x += now[o]; P[0].y += now[o + 1]; P[0].z += now[o + 2]; eul.set(now[o + 3], now[o + 4], now[o + 5], "YXZ"); G[0].setFromEuler(eul);
       for (const n of spine) { const i = at[n], k = 1 / spine.length; twist(i, now[AT.spine] * k, now[AT.spine + 1] * k, now[AT.spine + 2] * k); place(i); }
       const neck = at.neck_01, skull = at.head; let hp = now[AT.head], hy = now[AT.head + 1], hr = now[AT.head + 2];
       if (look.at && look.head > 0 && skull !== undefined) { place(neck); e1.copy(look.at).applyMatrix4(inverse).sub(P[neck]); e1.y -= .1; q1.copy(G[parent[neck]]).invert(); e1.applyQuaternion(q1); const y = Math.atan2(e1.x, e1.z), p = -Math.atan2(e1.y, Math.hypot(e1.x, e1.z)); hy += (clamp(y, -(look.reach ?? 1.3), look.reach ?? 1.3) - hy) * look.head; hp += (clamp(p, -.8, .8) - hp) * look.head; }
-      if (neck !== undefined) { twist(neck, hp * .4, hy * .45, hr * .35); place(neck); if (look.square > 0 && look.at) G[neck].slerp(facingYou(P[neck]), look.square * .45); twist(skull, hp * .6, hy * .55, hr * .65); place(skull); if (look.square > 0 && look.at) G[skull].slerp(facingYou(P[skull]), look.square); }
+      hp += tic.x; hy += tic.y; hr += tic.z; if (neck !== undefined) { twist(neck, hp * .4, hy * .45, hr * .35); place(neck); if (look.square > 0 && look.at) G[neck].slerp(facingYou(P[neck]), look.square * .45); twist(skull, hp * .6, hy * .55, hr * .65); place(skull); if (look.square > 0 && look.at) { G[skull].slerp(facingYou(P[skull]), look.square); if (api.twitch) G[skull].multiply(q1.setFromEuler(eul.set(tic.x * .8, tic.y * .7, tic.z * .9, "YXZ"))); } }
       if (has("jaw")) {
         // past 1 it comes off its hinge: straight down, and to one side
         place(at.jaw); const j = now[AT.jaw], off = Math.max(0, j - 1); G[at.jaw].copy(G[skull]).multiply(q1.setFromAxisAngle(X, Math.min(1, j) * .62)); if (off) { P[at.jaw].add(e1.set(.010 * off, -.046 * off, -.004 * off).applyQuaternion(G[skull])); G[at.jaw].multiply(q1.setFromAxisAngle(Z, .13 * off)); }

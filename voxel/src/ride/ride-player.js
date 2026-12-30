@@ -14,7 +14,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, 
 // Where you can climb on. `from` is how far short of the set you are, in metres along the lane.
 export const CHAPTERS = Object.freeze([
   { id: "gate", title: "The gate", from: -14.8 }, { id: "scarecrows", title: "The scarecrows", from: -15 }, { id: "granny", title: "Granny's lantern", from: -11 }, { id: "spiders", title: "The spiders", from: -13 }, { id: "bride", title: "The bride", from: -13 },
-  { id: "pursuit", title: "The picture show", from: -14.8 }, { id: "bus", title: "Prison transport", from: -14 }, { id: "graveyard", title: "The graveyard", from: -15 }, { id: "thicket", title: "The thicket", from: -14 }, { id: "clearing", title: "The breakdown", from: -7.5 },
+  { id: "pursuit", title: "The picture show", from: -14.8 }, { id: "bus", title: "Prison transport", from: -14 }, { id: "taken", title: "Dragged off", from: -12 }, { id: "graveyard", title: "The graveyard", from: -15 }, { id: "thicket", title: "The thicket", from: -14 }, { id: "clearing", title: "The breakdown", from: -7.5 },
 ]);
 // The full circuit; and the engine dies on the way home, when it all seems to be over.
 export const LEVEL = 2, BREAKDOWN = 277;
@@ -26,8 +26,9 @@ export function driver(places, length) {
   return {
     get along() { return along; }, get stall() { return T; }, get arrived() { return there; }, home, stop,
     put(at) { along = at; T = null; there = null; if (stop !== null && at > stop) T = STOPPED.hold + 60; },
-    tick(dt) {
-      let v = 1; for (const at of slow) { const x = along - at; if (Math.abs(x) < 30) v -= .58 * Math.exp(-((x < 0 ? x / 8 : x / 3.2) ** 2)); } let speed = 1.55 * Math.max(.3, v);
+    // `crawl`: no faster than this, while a scene asks for it.
+    tick(dt, crawl = null) {
+      let v = 1; for (const at of slow) { const x = along - at; if (Math.abs(x) < 30) v -= .58 * Math.exp(-((x < 0 ? x / 8 : x / 3.2) ** 2)); } let speed = 1.55 * Math.max(.3, v); if (crawl !== null) speed = Math.min(speed, crawl);
       if (stop !== null && T === null) { const left = stop - along; if (left < .02) T = 0; else if (left < 8) speed = Math.min(speed, Math.max(.35, 1.55 * Math.min(1, left / 5))); }
       if (T !== null) { if (T < STOPPED.hold) speed = 0; else { const u = T - STOPPED.hold; speed = Math.max(1.4 * (1 - smooth(15, 18, u)) + .95 * smooth(15, 18, u), 0) + 1.6 * Math.exp(-u / 5) * Math.min(1, u * 1.4); if (u < .02) speed = .1; } T += dt; }
       const left = home - along; if (left < 3) speed = Math.min(speed, Math.max(.06, Math.sqrt(Math.max(0, left) * .36))); if (left < .03) { speed = 0; there = (there ?? 0) + dt; } along += speed * dt; return speed;
@@ -35,8 +36,8 @@ export function driver(places, length) {
   };
 }
 
-// Gently, the tractor never breaks down.
-const CALM = CHAPTERS.filter((c) => c.id !== "clearing");
+// Gently, the tractor never breaks down, and nobody is taken off it.
+const CALM = CHAPTERS.filter((c) => c.id !== "clearing" && c.id !== "taken");
 export function createRidePlayer({ canvas, packs, touch = false, onEnd = () => {}, onFright = () => {}, onBeat = () => {}, onLost = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", stencil: false }); renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false;
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); running = false; onLost(); });
@@ -84,7 +85,7 @@ export function createRidePlayer({ canvas, packs, touch = false, onEnd = () => {
     for (let i = 20; i > 0; i--) stage.tick(1 / 30, { along: at - .8 * i / 30, stall: drive.stall }); stage.heard();
   }
   function advance(dt) {
-    drive.tick(dt); idle += dt; const back = idle > 2.4 ? 1 - Math.exp(-dt * 1.3) : 0; goal.yaw = clamp(goal.yaw + held.x * dt * 2.1, -3.05, 3.05); goal.pitch = clamp(goal.pitch + held.y * dt * 1.5, -1.05, 1.3); if (held.x || held.y) idle = 0; goal.yaw -= goal.yaw * back; goal.pitch -= goal.pitch * back; const k = 1 - Math.exp(-dt * 15); own.yaw += (goal.yaw - own.yaw) * k; own.pitch += (goal.pitch - own.pitch) * k;
+    drive.tick(dt, stage.crawl); idle += dt; const back = idle > 2.4 ? 1 - Math.exp(-dt * 1.3) : 0; goal.yaw = clamp(goal.yaw + held.x * dt * 2.1, -3.05, 3.05); goal.pitch = clamp(goal.pitch + held.y * dt * 1.5, -1.05, 1.3); if (held.x || held.y) idle = 0; goal.yaw -= goal.yaw * back; goal.pitch -= goal.pitch * back; const k = 1 - Math.exp(-dt * 15); own.yaw += (goal.yaw - own.yaw) * k; own.pitch += (goal.pitch - own.pitch) * k;
     stage.tick(dt, { along: drive.along, look: { yaw: own.yaw, pitch: own.pitch }, stall: drive.stall }); const T = drive.stall; if (sound && context.state === "running") sound.tick(context.currentTime + .012, dt, stage, { engine: !(T !== null && T >= 0 && T < STOPPED.hold) && !stage.dark }); else stage.heard();
     if (!ended && drive.arrived !== null && drive.arrived > HOME.over) { ended = true; onEnd(); }
   }

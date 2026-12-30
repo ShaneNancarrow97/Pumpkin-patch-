@@ -30,6 +30,7 @@ export const GROUNDS = Object.freeze({
   pursuit: { flats: [[-7.6, 0, 4.6, .1]], clear: [[-8, 0, 6.6], [-4.4, 3, 3], [-4.4, -3, 3]] },
   bus: { flats: [[-6.4, 0, 4.4, .05]], clear: [[-7, 0, 6.4], [-6, 5, 4.6], [-4.6, 9.4, 3.8], [-4.4, 13, 3.2], [4.6, 0, 2.6]] },
   graveyard: { flats: [[-7, 0, 5, .1], [6, 0, 3.6, .1]], clear: [[-8, 0, 7], [6, 0, 5], [-5, 6, 3.6], [5, 5, 3.4], [-5, -6, 3.4], [5, -5, 3.4]] },
+  taken: { winding: true, flats: [], clear: [[0, 16, 2.8], [0, 14, 2.8], [0, 12, 3.4], [0, 10, 3.4], [0, 8, 3], [0, 6, 2.8], [0, 4, 2.8], [-1.5, 4.6, 2.6], [0, 1, 2.8], [0, -2, 2.8], [0, -5, 2.8]] },
   thicket: { flats: [], clear: [[-5.8, 0, 3.8], [-4.8, 4.4, 3.2], [-4.4, 8, 2.8], [5, 0, 2.6]] },
 });
 
@@ -329,6 +330,20 @@ export function bus(shop) {
 }
 
 // ---- 7. The forgotten graveyard ----------------------------------------------------------------
+// The bit of lane before the graveyard, where they put the ones nobody would pay for: no stones, only stakes, and right up to the wheels.
+export function taken(shop) {
+  const k = start(shop, 101), { group, desk } = shop, sign = { x: -2.85, z: 4.6 };
+  k.board("beam", sign.x, 1.05, sign.z, .11, 2.3, .09, { roll: .06, tone: .6 }); k.at({ x: sign.x + .06, y: 2.0, z: sign.z + .02, turn: .62, roll: -.05 }, () => { for (const y of [-.12, .16]) k.board("beam", .05 * y, y, .05, 1.36, .265, .035, { roll: y * .06, tone: .85, worn: .03 }); words(shop, k, "keep inside", ["KEEP YOUR HANDS", "INSIDE THE WAGON"], 0, .02, 1.24, .56, .088, { w: 768, h: 348, spacing: 5, colour: "#150807", worn: .3, seed: 41, weight: 700 }); });
+  for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1, x = s * span(k, 2.0, 3.5), z = -7.5 + (i >> 1) * 1.5 + span(k, -.4, .4), turn = span(k, -.35, .35); if (s < 0 && Math.abs(z - sign.z) < 1) continue; const h = span(k, .5, .85); k.at({ x, z, turn: turn + (s > 0 ? RIGHT : LEFT) * .6, roll: span(k, -.22, .22), lean: span(k, -.2, .2) }, () => { k.board("beam", 0, h / 2 - .08, 0, .055, h, .04, { tone: span(k, .55, .9) }); if (i % 5) k.board("beam", span(k, -.02, .02), h * .68, .035, span(k, .3, .42), .05, .026, { roll: span(k, -.3, .3), tone: span(k, .55, .9) }); });
+    turf(k, 12, 8, (u, v) => { const a = u * 2 - 1, b = v * 2 - 1, q = Math.min(1, Math.hypot(a, b)); return [x + s * .1 + a * .36, .15 * (1 - q * q) * (1 + .3 * Math.sin(u * 17 + i) * Math.sin(v * 13)) - .02, z + .75 + b * .72]; }, [.35, .35, .9], { flip: true }); }
+  group.add(k.build(shop.of, { name: "taken" }));
+  // the ground, where something has come up through it
+  const heaps = Array.from({ length: 11 }, (_, i) => { const c = createKit({ seed: 300 + i % 3 }); c.sheet("earth", 26, 9, (u, v) => { const a = u * PI * 2, r = .05 + v * .24, h = Math.sin(clamp(v * 1.15) * PI) * (.075 + .03 * Math.sin(a * 3 + i) + .022 * Math.sin(a * 7 + v * 8)); return [Math.cos(a) * r * (1 + .12 * Math.sin(a * 5 + i)), h - .012 - .05 * (1 - smooth(0, .3, v)), Math.sin(a) * r * (1 + .1 * Math.cos(a * 4))]; }, { tone: .5, flip: true }); const m = c.build(shop.of, { name: "heap" }); m.visible = false; return m; });
+  const light = { moon: desk.beam({ group, at: [5, 8, -8], look: [0, 0, 1], colour: gel("ice", 170), wide: 50, soft: .9, leaves: .8 }), low: desk.beam({ group, at: [-6.5, 2.6, 7], look: [0, .3, 3], colour: gel("teal", 70), wide: 48, soft: .9, leaves: .6 }), sign: desk.lamp({ group, at: [sign.x + 1.1, .5, sign.z + 1.3], colour: gel("candle", .9), flick: "breath", reach: 9 }) };
+  const pours = [[-2.6, .05, 6], [2.6, .05, 2.5], [-2.4, .05, -2.5]].map((at) => shop.smoke.pour(at, { way: [.12, .01, .05], thick: .9, size: .8, grow: .7, every: 1.2, life: 6 }));
+  return { sign, heaps, light, pours, triangles: k.triangles };
+}
+
 export function graveyard(shop) {
   const k = start(shop, 91), { group, desk, models } = shop, GZ = 8.2;
   // the way in: two piers, an arch of iron with a name on it, and leaves that open by themselves

@@ -2890,6 +2890,214 @@
     10.69,
     12.58
    ]
+  },
+  {
+   "sound": "get-up-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic, voice breaking] Get up! Get up! Run!",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.04,
+    2.39
+   ]
+  },
+  {
+   "sound": "get-up-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic, voice breaking] Get up! Get up! Run!",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.01,
+    2.38
+   ]
+  },
+  {
+   "sound": "get-up-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic, voice breaking] Get up! Get up! Run!",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.04,
+    2.4
+   ]
+  },
+  {
+   "sound": "get-up-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic, voice breaking] Get up! Get up! Run!",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.09,
+    2.43
+   ]
+  },
+  {
+   "sound": "take-my-hand-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming, desperate, out of breath] Take my hand! Come on, come on, come on!",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.1,
+    2.98
+   ]
+  },
+  {
+   "sound": "take-my-hand-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming, desperate, out of breath] Take my hand! Come on, come on, come on!",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.1,
+    2.89
+   ]
+  },
+  {
+   "sound": "take-my-hand-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming, desperate, out of breath] Take my hand! Come on, come on, come on!",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.04,
+    2.81
+   ]
+  },
+  {
+   "sound": "take-my-hand-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming, desperate, out of breath] Take my hand! Come on, come on, come on!",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.04,
+    2.84
+   ]
+  },
+  {
+   "sound": "just-run-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in terror] Behind you! Don't look back! Just run!",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.13,
+    3.12
+   ]
+  },
+  {
+   "sound": "just-run-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in terror] Behind you! Don't look back! Just run!",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.12,
+    3.1
+   ]
+  },
+  {
+   "sound": "just-run-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in terror] Behind you! Don't look back! Just run!",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.12,
+    3.08
+   ]
+  },
+  {
+   "sound": "just-run-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in terror] Behind you! Don't look back! Just run!",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.14,
+    3.06
+   ]
+  },
+  {
+   "sound": "got-you-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[panting, shaking, close to tears] I've got you. I've got you. Oh God. I've got you.",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.06,
+    5.55
+   ]
+  },
+  {
+   "sound": "got-you-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[panting, shaking, close to tears] I've got you. I've got you. Oh God. I've got you.",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.06,
+    5.69
+   ]
+  },
+  {
+   "sound": "got-you-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[panting, shaking, close to tears] I've got you. I've got you. Oh God. I've got you.",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.07,
+    5.62
+   ]
+  },
+  {
+   "sound": "got-you-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[panting, shaking, close to tears] I've got you. I've got you. Oh God. I've got you.",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.07,
+    5.55
+   ]
   }
  ]
 }

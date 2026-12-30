@@ -3,6 +3,7 @@ import { gait, gallop, posed } from "./ride-puppet.js";
 import { GRIPS } from "./ride-hands.js";
 import { SEAT } from "./ride-wagon.js";
 import { createMate } from "./ride-company.js";
+import { taken } from "./ride-taken.js";
 
 // What happens at each of the sets, and when. A scene knows how far you are
 // from the middle of its set (`d`, in metres, less than nothing before it) and
@@ -141,7 +142,7 @@ function spiders(s) {
       big.root.position.set(.12 + .03 * Math.sin(b * 3.1), y, near); big.curl = .85 * (1 - smooth(.12, .3, b)) + .7 * smooth(2.75, 3.1, b); big.rear = down * (.8 + .2 * Math.sin(b * 6)) * (up ? 1 - smooth(2.75, 3.1, b) : 1); big.root.rotation.set(lerp(-1.18, .86 * big.rear, down) - (up ? 1.1 * smooth(2.8, 3.2, b) : 0) + .06 * Math.sin(b * 4.4), .1 * Math.sin(b * 2.3), .05 * Math.sin(b * 3.7)); big.twitch = b < .5 ? 1 : .25; big.hurry = 1.6;
       thread.position.set(big.root.position.x, y + .3, big.root.position.z - .22); thread.scale.set(1, 5, 1); if (b < 2.7) s.look(s.beside(.12, 2.3, near), 1, 3.4, .75); else if (b < 3.5) s.look(s.beside(.12, 3.6, near), .8, 1.4, .3); if (b > 5) { big.show(false); thread.visible = false; }
     }
-    if (s.on("drop", .13)) { s.strike(() => s.beside(.42, 2.02, 1.02), [.92, 1, .7], 2.2, 3.4); s.fright(1, { at: s.beside(.1, 2.3, .3), burn: .3 }); s.mine("scream"); s.partner("scream", .3); } if (s.on("drop", 1.2)) { s.act("cover"); s.say("legs", { at: s.beside(.1, 2.4, .8) }); s.mine("whimper"); } if (s.on("drop", 2.85)) s.say("legs", { at: s.beside(.1, 3.6, .4) }); if (s.on("drop", 3.9)) { s.act("brush"); s.say("web", {}); }
+    if (s.on("drop", .13)) { s.strike(() => s.beside(.42, 2.02, 1.02), [.92, 1, .7], 2.2, 3.4); s.fright(1, { at: s.beside(.1, 2.3, .3), burn: .3 }); s.mine("scream"); s.partner("scream", .3); } if (s.on("drop", 1.2)) { s.act("ward", { at: V(-.02, 1.92, .55) }); s.say("legs", { at: s.beside(.1, 2.4, .8) }); s.mine("whimper"); } if (s.on("drop", 2.85)) s.say("legs", { at: s.beside(.1, 3.6, .4) }); if (s.on("drop", 3.9)) { s.act("brush"); s.say("web", {}); }
     // and more of them, along the bar
     if (s.first("few", d > -2)) few.forEach((f) => f.show(true)); few.forEach((f, i) => { if (!s.has("few")) return; const u = (t * (.33 + .07 * i) + i * .37) % 1, side = i % 2 ? 1 : -1; f.root.position.set(side * 1.2, 1.79, lerp(-1.8, 1.4, i === 1 ? 1 - u : u)); f.root.rotation.y = i === 1 ? PI : 0; f.hurry = 1.6; }); if (s.first("fewer", d > 7)) few.forEach((f) => f.show(false));
   };
@@ -330,7 +331,7 @@ function bus(s) {
     const a = t * 2.5, r = 9; L.beacon.look.set(-6.35 + Math.cos(a) * r, 1.2, -2.5 + Math.sin(a) * r); L.beacon2.look.set(-6.35 - Math.cos(a) * r, 1.2, -2.5 - Math.sin(a) * r); L.cold.level = 1.7;
     const H = s.since("tube"); s.dread(.4 + .2 * smooth(-10, -7, d) + .25 * smooth(C.dark, C.three, H) * (H < C.look ? 1 : 0)); if (H < C.dark) s.bed("moans", .28 * smooth(-14, -9, d), { at: s.at(-6, 2, 0) });
     // They are not shouting. They stand at the bars, and their heads turn as you go by.
-    if (d > -13.6 && H < C.empty) { s.look(s.at(-5.3, 2.05, H > C.back ? 2.7 : .9), .95 * smooth(-13.6, -11.5, d), .7); s.zoom(44 * smooth(-12.8, -9.8, d)); } if (H < C.dark) L.tube.level = 3.4; wash.at.copy(s.at(-3.5, 2.0, H > C.back ? 2.7 : .6)); wash.level = H < 0 ? 1.1 * smooth(-12, -10, d) : H > C.back && H < C.second ? 1.6 : 0; if (s.first("see", d > -11.4)) s.partner("dont-look");
+    if (d > -13.6 && H < C.empty) { s.look(s.at(-5.3, 2.05, H > C.back ? 2.7 : .9), .95 * smooth(-13.6, -11.5, d), .7); s.zoom(44 * smooth(-12.8, -9.8, d)); } if (H < C.dark) L.tube.level = 3.4; wash.at.copy(s.at(-3.5, 2.0, H > C.back ? 2.7 : .6)); wash.level = H < 0 ? 1.1 * smooth(-12, -10, d) : H > C.back && H < C.second ? 1.6 : 0; if (s.first("see", d > -11.4)) s.partner("keep-light");
     if (s.first("tube", d > -8.8)) { s.out(all, C.back); s.torch(.05, C.back); s.say("buzz", { at: s.at(-5, 2.5, 1) }); s.hold(1); } if (H < 0) return;
     if (s.on("tube", .4)) men.forEach((m, i) => { seat(m, NEAR[i]); m.set(press); }); if (s.on("tube", C.back)) { s.say("palms", { at: s.at(-5.1, 1.9, 3), gain: 1.3 }); s.say("fists", { at: s.at(-5.1, 1.9, 2.4), gain: .8 }); s.fright(.35, { at: s.at(-5.1, 1.9, 3), left: false }); s.mine("gasp", .7); }
     if (H > C.back && H < C.second) men.forEach((m, i) => m.to({ head: [-.05, 0, .28 + .5 * smooth(1, 3, H) * (i % 2 ? -1 : 1)], jaw: [.9 + .3 * Math.sin(t * 2 + i)] }, 2, 1, ["head", "jaw"]));
@@ -403,7 +404,7 @@ function graveyard(s) {
     }
     // ---- and up again. There is soil on your hands
     if (s.on("stops", B.up)) { stage.dream = null; set.pit.visible = false; pour(0); moon.level = 0; it.show(false); }
-    if (s.on("stops", B.light)) { s.say("click", {}); s.mine("scream", .5); s.act("wipe"); }
+    if (s.on("stops", B.light)) { s.say("click", {}); s.mine("scream", .5); s.act("see"); stage.nerves.panic = 1; }
     const him = (x, z, k) => { s.aboard(it); it.root.position.set(x, .985, z); it.root.rotation.y = Math.atan2(.13 - x, 1.32 - z); it.set(posed(POSE.stoop, { hips: [0, -.12, 0, .1 + .2 * k, 0, 0], spine: [.3 + .2 * k, 0, 0], head: [-.05, 0, .15 + .3 * k], jaw: [.2 + .6 * k] })); it.look.head = 1; it.look.square = .7; it.look.tilt = .1 + .3 * k; tone.copy(own).multiplyScalar(.45); it.settle(); it.show(true); };
     if (H > B.light && H < B.sat + .9) s.look(s.beside(.1, 1.7, .6), 1, 2.4, .4);
     if (s.on("stops", B.light - .1)) him(-.1, -1.35, 0); if (H > B.sat + .9 && H < B.face - .1) { s.look(s.eyes(it), 1, 1.6, .6); s.zoom(14); } if (s.on("stops", B.sat + 1.0)) { s.say("strings", { gain: .6 }); s.mine("whimper"); s.hold(2); }
@@ -411,7 +412,7 @@ function graveyard(s) {
     if (s.on("stops", B.face - .3)) { him(.13, .3, 1); tone.copy(own).multiplyScalar(1.15); s.first("bare"); it.set(posed(POSE.over, { jaw: [.6] })); it.settle(); it.look.square = .95; it.look.tilt = .3; }
     if (H > B.face - .3 && H < B.gone) { const near = (1 - Math.exp(-Math.max(0, H - B.face) * 12)) * .75 + .25 * smooth(B.face + .7, B.face + .85, H), e = stage.body.eye; face.set(e.x - .03, e.y + .03, lerp(.45, e.z - .36, near)); it.root.rotation.y = 0; s.face(it, wagon.localToWorld(q.copy(face))); s.look(wagon.localToWorld(q.copy(face)), 1, 4, 1); if (H > B.face) s.zoom(24); }
     if (s.on("stops", B.face)) { it.to({ jaw: [1.6] }, 8, .6, ["jaw"]); s.say("wraith", { at: s.eyes(it), gain: 1.3 }); s.say("shriek", { at: s.eyes(it), gain: 1.1 }); s.say("boom", {}); s.say("stab", {}); s.strike(() => s.beside(.3, 2.16, 1.36), [.8, .95, .85], 1.5, .3, B.gone - B.face); s.fright(1, { at: s.eyes(it), left: false, burn: .5 }); s.mine("scream"); s.partner("scream", .15); }
-    if (s.on("stops", B.gone)) { s.torch(0, .5); s.out([...L, s.head, s.candle], .5); s.say("whoosh", {}); s.say("click", {}); it.show(false); } if (s.on("stops", B.end)) { s.act("wipe"); s.mine("whimper"); s.partner("dont-let-go", 1.2); }
+    if (s.on("stops", B.gone)) { s.torch(0, .5); s.out([...L, s.head, s.candle], .5); s.say("whoosh", {}); s.say("click", {}); it.show(false); } if (s.on("stops", B.end)) { s.act("shake"); s.mine("whimper"); s.partner("dont-let-go", 1.2); }
   };
 }
 
@@ -480,4 +481,4 @@ function home(s) {
   };
 }
 
-export const SCENES = Object.freeze({ home: { play: home, from: 0, to: 0 }, gate: { play: gate, from: -40, to: 12 }, scarecrows: { play: scarecrows, from: -15, to: 13 }, granny: { play: granny, from: -11, to: 11 }, spiders: { play: spiders, from: -13, to: 13 }, bride: { play: bride, from: -16, to: 12 }, clearing: { play: clearing, from: -8, to: 40 }, pursuit: { play: pursuit, from: -15, to: 14 }, bus: { play: bus, from: -16, to: 20 }, graveyard: { play: graveyard, from: -17, to: 26 }, thicket: { play: thicket, from: -14, to: 26 } });
+export const SCENES = Object.freeze({ home: { play: home, from: 0, to: 0 }, gate: { play: gate, from: -40, to: 12 }, scarecrows: { play: scarecrows, from: -15, to: 13 }, granny: { play: granny, from: -11, to: 11 }, spiders: { play: spiders, from: -13, to: 13 }, bride: { play: bride, from: -16, to: 12 }, clearing: { play: clearing, from: -8, to: 40 }, pursuit: { play: pursuit, from: -15, to: 14 }, bus: { play: bus, from: -16, to: 20 }, taken: { play: taken, from: -12.5, to: 19 }, graveyard: { play: graveyard, from: -17, to: 26 }, thicket: { play: thicket, from: -14, to: 26 } });

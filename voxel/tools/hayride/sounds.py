@@ -80,6 +80,7 @@ SAID = {
     "say2": [("post", 2), ("wasnt-me", 1), ("dont-let-go", 1), ("roof-line", 1), ("dont-look", 1)],
     "say3": [("go", 1), ("behind-you", 1), ("help-me", 2), ("what-is-that", 1)],
     "say4": [("stopped", 1), ("on-your-hand", 2), ("is-it-over", 2), ("never-again", 1)],
+    "cry1": [("get-up", 1)], "cry2": [("take-my-hand", 1)], "cry3": [("just-run", 1)], "cry4": [("got-you", 1)],
 }
 VOICES = {
     "f": ("Alice", "Xb7hH8MSUJpSbSDYk0k2"), "m": ("Daniel", "onwK4e9ZLuTAKqWW03F9"),
