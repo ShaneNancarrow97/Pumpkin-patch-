@@ -1578,6 +1578,104 @@
    "asked": "Heavy rusty metal bus doors slamming shut, one violent clang with a long hollow rattle, close"
   },
   {
+   "sound": "tap",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One hard insect claw tapping once on wet brick, small sharp click, very close, dry"
+  },
+  {
+   "sound": "tap",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One hard insect claw tapping once on wet brick, small sharp click, very close, dry"
+  },
+  {
+   "sound": "tap",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One hard insect claw tapping once on wet brick, small sharp click, very close, dry"
+  },
+  {
+   "sound": "twang",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One long taut steel wire snapping, deep twang that shivers away down a brick tunnel, close"
+  },
+  {
+   "sound": "twang",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One long taut steel wire snapping, deep twang that shivers away down a brick tunnel, close"
+  },
+  {
+   "sound": "strain",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old tractor engine straining hard against a heavy load, revving, wheels spinning in mud, not moving, close"
+  },
+  {
+   "sound": "tear",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Huge thick sheet of sticky cobweb and cloth ripping apart, one long violent tear, close, dry"
+  },
+  {
+   "sound": "tear",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Huge thick sheet of sticky cobweb and cloth ripping apart, one long violent tear, close, dry"
+  },
+  {
+   "sound": "knock-wood",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One huge heavy pointed leg coming down on a thick wooden beam, single hard blow, the wood creaks under it, very close, dry"
+  },
+  {
+   "sound": "knock-wood",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One huge heavy pointed leg coming down on a thick wooden beam, single hard blow, the wood creaks under it, very close, dry"
+  },
+  {
+   "sound": "knock-wood",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One huge heavy pointed leg coming down on a thick wooden beam, single hard blow, the wood creaks under it, very close, dry"
+  },
+  {
+   "sound": "chitter",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Giant spider clicking its jaws, slow wet rattling chitter, deep, very close, menacing"
+  },
+  {
+   "sound": "chitter",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Giant spider clicking its jaws, slow wet rattling chitter, deep, very close, menacing"
+  },
+  {
+   "sound": "chitter",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Giant spider clicking its jaws, slow wet rattling chitter, deep, very close, menacing"
+  },
+  {
    "sound": "breath-calm-f",
    "take": 0,
    "generation": null,
@@ -1758,6 +1856,97 @@
    "generation": null,
    "model": "eleven_text_to_sound_v3",
    "asked": "Old film projector running, steady mechanical clatter of film through the gate, close, dry"
+  },
+  {
+   "sound": "drumming",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Thousands of hard claws drumming on stone walls, fast, relentless rolling roar of taps in a brick tunnel, steady"
+  },
+  {
+   "sound": "wave",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Hundreds of hard insect legs unfolding one after another, dry clicking rustle that sweeps towards you and past you in a brick tunnel"
+  },
+  {
+   "sound": "wave",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Hundreds of hard insect legs unfolding one after another, dry clicking rustle that sweeps towards you and past you in a brick tunnel"
+  },
+  {
+   "sound": "wave",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Hundreds of hard insect legs unfolding one after another, dry clicking rustle that sweeps towards you and past you in a brick tunnel"
+  },
+  {
+   "sound": "knock",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Hundreds of hard claws striking stone at the same instant, one single enormous knock, short echo in a brick tunnel, then silence"
+  },
+  {
+   "sound": "knock",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Hundreds of hard claws striking stone at the same instant, one single enormous knock, short echo in a brick tunnel, then silence"
+  },
+  {
+   "sound": "knock",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Hundreds of hard claws striking stone at the same instant, one single enormous knock, short echo in a brick tunnel, then silence"
+  },
+  {
+   "sound": "knock",
+   "take": 3,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Hundreds of hard claws striking stone at the same instant, one single enormous knock, short echo in a brick tunnel, then silence"
+  },
+  {
+   "sound": "skitter",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Many hard spindly legs scuttling away very fast over brick, sudden burst then gone, close, dry"
+  },
+  {
+   "sound": "skitter",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Many hard spindly legs scuttling away very fast over brick, sudden burst then gone, close, dry"
+  },
+  {
+   "sound": "skitter",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Many hard spindly legs scuttling away very fast over brick, sudden burst then gone, close, dry"
+  },
+  {
+   "sound": "cut-off",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Desperate muffled scream through thick cloth, dragged away and suddenly cut short, then silence, close"
+  },
+  {
+   "sound": "cut-off",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Desperate muffled scream through thick cloth, dragged away and suddenly cut short, then silence, close"
   },
   {
    "sound": "music-box",
@@ -2889,6 +3078,344 @@
    "cut": [
     10.69,
     12.58
+   ]
+  },
+  {
+   "sound": "driver-threads",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[low voice] [slowly] Mind the threads. [short pause] They'll feel you coming.",
+   "voice": "Declan Graves",
+   "voice_id": "1BfrkuYXmEwp8AWqSLWk",
+   "cut": [
+    0.24,
+    3.81
+   ]
+  },
+  {
+   "sound": "driver-threads",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[low voice] [slowly] Mind the threads. [short pause] They'll feel you coming.",
+   "voice": "Declan Graves",
+   "voice_id": "1BfrkuYXmEwp8AWqSLWk",
+   "cut": [
+    0.21,
+    3.69
+   ]
+  },
+  {
+   "sound": "are-those-legs-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] Are those... legs? [long pause] [whispers] They don't like the light. [long pause] [whispers] [scared] They felt that.",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.12,
+    1.85
+   ]
+  },
+  {
+   "sound": "dont-like-light-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] Are those... legs? [long pause] [whispers] They don't like the light. [long pause] [whispers] [scared] They felt that.",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.98,
+    4.38
+   ]
+  },
+  {
+   "sound": "they-felt-that-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] Are those... legs? [long pause] [whispers] They don't like the light. [long pause] [whispers] [scared] They felt that.",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    5.49,
+    6.6
+   ]
+  },
+  {
+   "sound": "are-those-legs-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] Are those... legs? [long pause] [whispers] They don't like the light. [long pause] [whispers] [scared] They felt that.",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.12,
+    1.93
+   ]
+  },
+  {
+   "sound": "dont-like-light-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] Are those... legs? [long pause] [whispers] They don't like the light. [long pause] [whispers] [scared] They felt that.",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.65,
+    4.07
+   ]
+  },
+  {
+   "sound": "they-felt-that-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] Are those... legs? [long pause] [whispers] They don't like the light. [long pause] [whispers] [scared] They felt that.",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    4.8,
+    5.88
+   ]
+  },
+  {
+   "sound": "are-those-legs-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] Are those... legs? [long pause] [whispers] They don't like the light. [long pause] [whispers] [scared] They felt that.",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.11,
+    2.02
+   ]
+  },
+  {
+   "sound": "dont-like-light-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] Are those... legs? [long pause] [whispers] They don't like the light. [long pause] [whispers] [scared] They felt that.",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    3.06,
+    4.5
+   ]
+  },
+  {
+   "sound": "they-felt-that-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] Are those... legs? [long pause] [whispers] They don't like the light. [long pause] [whispers] [scared] They felt that.",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    5.59,
+    6.59
+   ]
+  },
+  {
+   "sound": "are-those-legs-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] Are those... legs? [long pause] [whispers] They don't like the light. [long pause] [whispers] [scared] They felt that.",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.24,
+    2.17
+   ]
+  },
+  {
+   "sound": "dont-like-light-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] Are those... legs? [long pause] [whispers] They don't like the light. [long pause] [whispers] [scared] They felt that.",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    3.29,
+    4.77
+   ]
+  },
+  {
+   "sound": "they-felt-that-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] Are those... legs? [long pause] [whispers] They don't like the light. [long pause] [whispers] [scared] They felt that.",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    5.99,
+    7.0
+   ]
+  },
+  {
+   "sound": "not-afraid-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [trembling voice] It's not afraid of the light any more. [long pause] [panicked] [voice breaking] They're in the walls! They're all in the walls! [long pause] [whispers] [terrified] What ar",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.09,
+    2.29
+   ]
+  },
+  {
+   "sound": "in-the-walls-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [trembling voice] It's not afraid of the light any more. [long pause] [panicked] [voice breaking] They're in the walls! They're all in the walls! [long pause] [whispers] [terrified] What ar",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    3.25,
+    5.9
+   ]
+  },
+  {
+   "sound": "hiding-from-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [trembling voice] It's not afraid of the light any more. [long pause] [panicked] [voice breaking] They're in the walls! They're all in the walls! [long pause] [whispers] [terrified] What ar",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    6.71,
+    8.11
+   ]
+  },
+  {
+   "sound": "not-afraid-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [trembling voice] It's not afraid of the light any more. [long pause] [panicked] [voice breaking] They're in the walls! They're all in the walls! [long pause] [whispers] [terrified] What ar",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.11,
+    2.33
+   ]
+  },
+  {
+   "sound": "in-the-walls-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [trembling voice] It's not afraid of the light any more. [long pause] [panicked] [voice breaking] They're in the walls! They're all in the walls! [long pause] [whispers] [terrified] What ar",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    3.06,
+    5.66
+   ]
+  },
+  {
+   "sound": "hiding-from-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [trembling voice] It's not afraid of the light any more. [long pause] [panicked] [voice breaking] They're in the walls! They're all in the walls! [long pause] [whispers] [terrified] What ar",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    6.45,
+    7.79
+   ]
+  },
+  {
+   "sound": "not-afraid-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [trembling voice] It's not afraid of the light any more. [long pause] [panicked] [voice breaking] They're in the walls! They're all in the walls! [long pause] [whispers] [terrified] What ar",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.14,
+    2.27
+   ]
+  },
+  {
+   "sound": "in-the-walls-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [trembling voice] It's not afraid of the light any more. [long pause] [panicked] [voice breaking] They're in the walls! They're all in the walls! [long pause] [whispers] [terrified] What ar",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    3.16,
+    6.0
+   ]
+  },
+  {
+   "sound": "hiding-from-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [trembling voice] It's not afraid of the light any more. [long pause] [panicked] [voice breaking] They're in the walls! They're all in the walls! [long pause] [whispers] [terrified] What ar",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    6.96,
+    8.15
+   ]
+  },
+  {
+   "sound": "not-afraid-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [trembling voice] It's not afraid of the light any more. [long pause] [panicked] [voice breaking] They're in the walls! They're all in the walls! [long pause] [whispers] [terrified] What ar",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.14,
+    2.26
+   ]
+  },
+  {
+   "sound": "in-the-walls-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [trembling voice] It's not afraid of the light any more. [long pause] [panicked] [voice breaking] They're in the walls! They're all in the walls! [long pause] [whispers] [terrified] What ar",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    3.49,
+    6.38
+   ]
+  },
+  {
+   "sound": "hiding-from-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [trembling voice] It's not afraid of the light any more. [long pause] [panicked] [voice breaking] They're in the walls! They're all in the walls! [long pause] [whispers] [terrified] What ar",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    7.44,
+    8.61
    ]
   },
   {

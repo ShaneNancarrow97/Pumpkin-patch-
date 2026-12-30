@@ -45,11 +45,14 @@ SHOTS = {
     "stab": "1", "riser": "13", "saw-start": "10", "saw-rev": "10", "match": "01", "shutter": "01", "arc": "0",
     "cannon": "01", "attic": "10", "title": "0", "film-burn": "01", "earth-fall": "0123", "spade": "23", "saw-fail": "03",
     "saw-die": "10", "thud": "10", "palms": "01", "bus-door": "10",
+    "tap": "021", "twang": "10", "strain": "1", "tear": "01", "knock-wood": "201", "chitter": "102",
 }
+# A thousand claws is the one claw, a thousand times over: these are woven here (see `weave`), out of so many single takes each.
+WOVEN = {"wave": 3, "knock": 4, "skitter": 3, "cut-off": 2}
 # Of a long take only the end is wanted: it begins here.
-BEGIN = {"film-burn.0": 6.04, "film-burn.1": 6.54, "saw-die.0": 6.1, "saw-die.1": 3.4}
+BEGIN = {"film-burn.0": 6.04, "film-burn.1": 6.54, "saw-die.0": 6.1, "saw-die.1": 3.4, "strain.1": 2.75}
 # These are heard for their blow, not for what leads up to it: they begin there.
-SHARP = {"saw-rev": 9, "shutter": 16, "cannon": 14, "match": 20, "bus-door": 18, "thud": 24}
+SHARP = {"saw-rev": 9, "shutter": 16, "cannon": 14, "match": 20, "bus-door": 18, "thud": 24, "knock-wood": 13, "tear": 11}
 # Longest each may ring, in seconds; the rest are let ring for up to LONGEST.
 LONGEST = 4.2
 RING = {
@@ -58,19 +61,21 @@ RING = {
     "murmur": 5, "hum": 6, "giggle": 4, "gust": 5, "tree": 5, "crows": 5, "bowed": 5, "suck": 3.4, "scream-f": 4.6,
     "scream-m": 4.6, "fists": 5, "rope": 5, "drag": 5, "gallop": 5, "barefoot": 4.5, "buzz": 2.5, "step": 3,
     "twig": 1.6, "click": .7, "slap": 1.2, "heart": 1.4, "gulp": 1.2, "grab": 1.2, "hit": 3, "stab": 3,
-    "whimper-f": 3.4, "whimper-m": 3.4, "saw-start": 4.6, "saw-rev": 4.4, "shutter": 1.8, "match": 2, "cannon": 1.5, "attic": 6.5, "title": 6, "arc": 4, "gasp-f": 1.8, "gasp-m": 1.8, "yelp-f": 1.6, "yelp-m": 1.6, "neck": 5, "earth-fall": 2.4, "spade": 3.4, "saw-fail": 2, "thud": 2,
+    "whimper-f": 3.4, "whimper-m": 3.4, "saw-start": 4.6, "saw-rev": 4.4, "shutter": 1.8, "match": 2, "cannon": 1.5, "attic": 6.5, "title": 6, "arc": 4, "gasp-f": 1.8, "gasp-m": 1.8, "yelp-f": 1.6, "yelp-m": 1.6, "neck": 5, "earth-fall": 2.4, "spade": 3.4, "saw-fail": 2, "thud": 2, "tap": .4, "twang": 3.6, "strain": 6.8, "knock-wood": .8, "tear": 2.8,
 }
 LOOPS = {
     "breath-calm-f": "0", "breath-calm-m": "0", "breath-tense-f": "0", "breath-tense-m": "0",
     "breath-panic-f": "0", "breath-panic-m": "0", "night": "0", "drip": "0", "swing": "0",
     "engine-run": "0", "engine-idle": "0", "wagon": "0", "whispers": "0", "weeping": "0", "swarm": "0",
     "moans": "0", "drone": "0", "strings": "0", "pulse": "0", "radio": "0", "flies": "0", "choir": "0",
-    "saw-idle": "0", "fire": "0", "boat": "1", "projector": "0",
+    "saw-idle": "0", "fire": "0", "boat": "1", "projector": "0", "drumming": "0",
 }
 # Only so much of a long one is kept; one with a burst in it is evened out; breathing is parted from the hiss between the breaths.
 PART = {"boat": 11.0}
 EVEN = {"fire", "saw-idle"}
 BREATH = 2.1
+# A loop that finds its feet late begins here.
+LATE = {"drumming": 2.35}
 MUSIC = {"music-box": ("01", [12.0, 9.7])}
 # The lines of each spoken file, and how many phrases (with a pause between) each has.
 SAID = {
@@ -80,11 +85,14 @@ SAID = {
     "say2": [("post", 2), ("wasnt-me", 1), ("dont-let-go", 1), ("roof-line", 1), ("dont-look", 1)],
     "say3": [("go", 1), ("behind-you", 1), ("help-me", 2), ("what-is-that", 1)],
     "say4": [("stopped", 1), ("on-your-hand", 2), ("is-it-over", 2), ("never-again", 1)],
+    "driver2": [("driver-threads", 2)],
+    "say5": [("are-those-legs", 2), ("dont-like-light", 1), ("they-felt-that", 1)],
+    "say6": [("not-afraid", 1), ("in-the-walls", 2), ("hiding-from", 1)],
     "cry1": [("get-up", 1)], "cry2": [("take-my-hand", 1)], "cry3": [("just-run", 1)], "cry4": [("got-you", 1)],
 }
 VOICES = {
     "f": ("Alice", "Xb7hH8MSUJpSbSDYk0k2"), "m": ("Daniel", "onwK4e9ZLuTAKqWW03F9"),
-    "driver": ("Declan Graves", "1BfrkuYXmEwp8AWqSLWk"), "whisperer": ("Declan Graves", "1BfrkuYXmEwp8AWqSLWk"),
+    "driver": ("Declan Graves", "1BfrkuYXmEwp8AWqSLWk"), "driver2": ("Declan Graves", "1BfrkuYXmEwp8AWqSLWk"), "whisperer": ("Declan Graves", "1BfrkuYXmEwp8AWqSLWk"),
 }
 
 
@@ -157,6 +165,46 @@ def shot(x, name, begin=0.):
     return shape(fades(x[a:b], .003, min(.35, (b - a) / RATE * .25)), -15)
 
 
+def faster(x, by):
+    return np.interp(np.arange(0, len(x) - 1, by), np.arange(len(x)), x)
+
+
+def claws(raw, at, loudness, dice, big=.7):
+    """One claw on brick, set down at each of the times in `at`, never twice alike."""
+    single = []
+    for k in "012":
+        x = read(raw / f"tap.{k}.mp3"); a, _ = onset(x); x = fades(x[a:a + int(.12 * RATE)], .0005, .07); single.append(x / np.abs(x).max())
+    out = np.zeros(int((max(at) + .4) * RATE))
+    for t, v in zip(at, loudness):
+        x = faster(single[dice.integers(3)], float(np.exp(dice.normal(np.log(big), .34)))); i = int(t * RATE); out[i:i + len(x)] += x[:len(out) - i] * v
+    return out
+
+
+def under(top, body, share):
+    """A body laid under the claws, `share` as loud as they are."""
+    n = max(len(top), len(body)); top, body = (np.pad(x, (0, n - len(x))) for x in (top, body))
+    return top + body * share * 10 ** ((loud(top) - loud(body)) / 20)
+
+
+def weave(raw, name, take):
+    dice = np.random.default_rng(1000 * len(name) + take); raw = Path(raw)
+    if name == "wave":                                            # they unfold one after another, all along the wall, and it goes by
+        crest = .95 + .12 * take; at = np.sort(np.concatenate([crest - dice.gamma(1.6, .26, 420), crest + dice.gamma(1.5, .42, 380)])); at = at[(at > 0) & (at < 3)]
+        x = claws(raw, at, dice.gamma(1.4, .5, len(at)) * (.25 + np.exp(-np.abs(at - crest) / .5)), dice, .8); b = read(raw / f"wave.{take}.mp3"); peak = int(level(b, .2).argmax() * .005 * RATE)
+        return shape(fades(under(x, b[max(0, peak - int(crest * RATE)):][:len(x)], .8), .05, .7), -15)
+    if name == "knock":                                           # as one: the few hundredths by which they miss each other are what make it many
+        at = np.abs(dice.normal(.012, .008, 170)); b = read(raw / f"knock.{take}.mp3"); a, _ = onset(b)
+        return shape(fades(under(claws(raw, at, dice.gamma(1.4, .6, len(at)), dice, .5), faster(b[a:a + int(1.5 * RATE)], .8), 1.1), .001, .6), -15)
+    if name == "skitter":                                         # gone, all legs at once
+        at = np.sort(dice.gamma(1.3, .13, 70)); at = at[at < .9]; b = read(raw / f"skitter.{take}.mp3"); a, _ = onset(b)
+        return shape(fades(under(claws(raw, at, dice.gamma(1.4, .5, len(at)) * np.exp(-at * 2.4), dice, 1.05), faster(b[a:a + int(1.9 * RATE)], 1.9), .7), .001, .3), -15)
+    # cut-off: a scream through silk, that ends in the middle
+    x = faster(read(raw / f"scream-m.{'12'[take]}.mp3"), (.93, .88)[take]); a, _ = onset(x); long = (1.32, 1.12)[take]; x = x[a:a + int(long * RATE)]
+    x = signal.sosfilt(signal.butter(4, 950, "low", fs=RATE, output="sos"), x); x = x + 1.4 * signal.sosfilt(signal.butter(2, [320, 620], "band", fs=RATE, output="sos"), x)
+    b = read(raw / "cut-off.2.mp3"); a, _ = onset(b); x = under(x, b[a:a + len(x)], .35)
+    return shape(fades(x, .05, .03), -15)
+
+
 def ride(x, span, by):
     """Its own loudness, over `span` seconds, raised to `by`: under 1 evens it out, over 1 sets the loud apart from the quiet."""
     env = np.sqrt(power(ndimage.gaussian_filter1d(x, 1), span)) + 1e-5; top = np.percentile(env, 85)
@@ -165,7 +213,7 @@ def ride(x, span, by):
 
 def loop(x, name, fold=.45):
     """Fold the tail over the head, then keep a little of the loop on either side."""
-    a = int(.03 * RATE); x = x[a:len(x) - a]                      # the encoder's own silence
+    a = int(.03 * RATE); x = x[int(LATE.get(name, 0) * RATE) + a:len(x) - a]                      # the encoder's own silence
     if name in PART: x = x[:int(PART[name] * RATE)]
     if name in EVEN: x = ride(x, .5, .25)
     if name.startswith("breath"): x = ride(x, .16, BREATH)
@@ -214,14 +262,16 @@ FINE = ("shriek", "scream-f", "scream-m", "roar", "hit", "stab", "glass", "music
 
 def work(job):
     """One take, cut and levelled: rows of (name, take, source, voice, extra, seconds, MP3)."""
-    raw, kind, source, take, more = job
-    x = read(Path(raw) / f"{source}.{take}.mp3"); out = []
+    raw, kind, source, take, more = job; out = []
+    x = None if kind == "woven" else read(Path(raw) / f"{source}.{take}.mp3")
 
     def keep(name, y, voice=None, extra=None):
         out.append((name, take, source, voice, extra or {}, round(len(y) / RATE, 3), write(y, name in FINE)))
 
-    if kind == "shot": keep(source, shot(x, source, BEGIN.get(f"{source}.{take}", 0.)))
+    if kind == "woven": keep(source, weave(raw, source, take))
+    elif kind == "shot": keep(source, shot(x, source, BEGIN.get(f"{source}.{take}", 0.)))
     elif kind == "loop":
+        if source == "drumming": n = len(x) / RATE; dice = np.random.default_rng(7); at = np.sort(dice.uniform(0, n - .2, int(n * 210))); x = under(claws(Path(raw), at, dice.gamma(1.2, .5, len(at)), dice, .62)[:len(x)], x, .9)
         y, at, long = loop(x, source); keep(source, y, extra={"from": at, "loop": round(long, 5)})
     elif kind == "music":
         a, _ = onset(x); keep(source, shape(fades(x[a:int(more * RATE)], .003, 1.2), -18))
@@ -241,6 +291,7 @@ def main():
     asked = {(r["name"], int(r["take"])): r for r in (book if isinstance(book, list) else book.values())}
     jobs = [(str(raw), "shot", n, int(t), None) for n, ts in SHOTS.items() for t in ts]
     jobs += [(str(raw), "loop", n, int(t), None) for n, ts in LOOPS.items() for t in ts]
+    jobs += [(str(raw), "woven", n, t, None) for n, many in WOVEN.items() for t in range(many)]
     jobs += [(str(raw), "music", n, int(t), end) for n, (ts, ends) in MUSIC.items() for t, end in zip(ts, ends)]
     for source, lines in SAID.items():
         for who in ([""] if source in VOICES else ["-f", "-m"]):

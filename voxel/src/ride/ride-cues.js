@@ -21,7 +21,9 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
     // something held in a hand, put there after everybody has moved; and gone with the scene
     const hang = (m, f) => { hangers.push(f); undo.push(() => { wood.remove(m); const i = hangers.indexOf(f); if (i >= 0) hangers.splice(i, 1); }); };
     const s = {
-      id, set, stage, gentle, age: 0, still: false, beds, undo: (f) => undo.push(f),
+      id, set, stage, gentle, age: 0, missed: 0,
+      // --- what the farm has paid for
+      get tier() { return stage.show.tier; }, bought: (what) => stage.show.scares.includes(what), still: false, beds, undo: (f) => undo.push(f),
       // --- the diary
       first(name, when = true) { if (!when || diary.has(name)) return false; diary.set(name, stage.time); return true; }, has: (name) => diary.has(name), since: (name) => diary.has(name) ? stage.time - diary.get(name) : -1,
       // 1 and falling to 0 over so many seconds, from so long after it happened.
@@ -80,11 +82,11 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
     beds, company, scenes, arms, get dread() { return dread; }, get quiet() { return quiet; },
     // Everything is made before the ride sets off, so that nothing has to be made during it.
     open(id) { const set = stage.sets.get(id); if (!set || scenes.has(id) || !SCENES[id]) return; const s = scene(id, set); s.play = SCENES[id].play(s); scenes.set(id, s); s.live = false; },
-    tick(dt, { stall = null } = {}) {
-      dread = 0; quiet = 0; stage.lens = 0; beds.clear(); const t = stage.time;
+    tick(dt, { stall = null, stalled = null } = {}) {
+      dread = 0; quiet = 0; stage.lens = 0; stage.leap = 0; beds.clear(); const t = stage.time;
       for (const [id, s] of scenes) {
-        const set = s.set, d = stage.lane.wrap(stage.along - stage.SEATED - set.along), { from, to } = SCENES[id], here = d > from && d < to; if (!here) { if (s.live) { s.close(); scenes.delete(id); api.open(id); } continue; } if (!s.live) { s.live = true; s.born = t; } s.age = t - s.born;
-        let T = stall; if (set.stop !== undefined && stall === null) { const left = stage.lane.wrap(set.stop - stage.along); if (left > 0 && left < 3.6) T = -left; else if (left <= 0) T = s.stopped ?? null; } s.play(d, dt, t, T);
+        const set = s.set, d = stage.lane.wrap(stage.along - stage.SEATED - set.along) - s.missed, { from, to } = SCENES[id], here = d > from && d < to; if (!here) { if (s.live) { s.close(); scenes.delete(id); api.open(id); } continue; } if (!s.live) { s.live = true; s.born = t; } s.age = t - s.born;
+        let T = stalled === null || stalled === id ? stall : null; if (set.stop !== undefined && T === null) { const left = stage.lane.wrap(set.stop - stage.along); if (left > 0 && left < 3.6) T = -left; else if (left <= 0) T = s.stopped ?? null; } s.play(d, dt, t, T);
       }
       for (let i = fails.length - 1; i >= 0; i--) { const f = fails[i], left = f.to - t, v = left <= 0 ? 0 : left < .16 ? (Math.sin(left * 60) > 0 ? .8 : .3) : 1; for (const c of f.list) c.mute = v; if (left <= 0) fails.splice(i, 1); }
       let cap = 1; if (torchOut) { const left = torchOut.to - t; cap = left <= 0 ? 1 : left < .2 ? (Math.sin(left * 50) > .2 ? .7 : torchOut.level) : torchOut.level; if (left <= 0) torchOut = null; } stage.power.fail = cap;

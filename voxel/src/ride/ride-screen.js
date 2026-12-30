@@ -23,10 +23,10 @@ const SHOWN = /* glsl */`
     float l = dot(c, vec3(.36, .48, .16)) * 3.1; l = l * l / (l * l + .42 * l + .13) * 1.10;
     l += (reelHash(floor(p * vec2(${WIDE}., ${HIGH}.) * .8) + k * 3.7) - .5) * (.05 + .16 * l);
     // scratches run for a few frames, dust sits for one
-    float run = floor(k / 6.), sx = reelHash(vec2(run, 3.)); l += .30 * smoothstep(.0022, .0004, abs(p.x - sx - .002 * sin(p.y * 9.))) * step(.45, reelHash(vec2(run, 9.)));
-    vec2 dust = vec2(reelHash(vec2(k, 21.)), reelHash(vec2(k, 23.))); l *= 1. - .8 * smoothstep(.016, .006, length((p - dust) * vec2(1.33, 1.) + .004 * sin(p.yx * 90.))) * step(.6, h3);
+    float run = floor(k / 6.), sx = reelHash(vec2(run, 3.)); l += .30 * (1. - smoothstep(.0004, .0022, abs(p.x - sx - .002 * sin(p.y * 9.)))) * step(.45, reelHash(vec2(run, 9.)));
+    vec2 dust = vec2(reelHash(vec2(k, 21.)), reelHash(vec2(k, 23.))); l *= 1. - .8 * (1. - smoothstep(.006, .016, length((p - dust) * vec2(1.33, 1.) + .004 * sin(p.yx * 90.)))) * step(.6, h3);
     l = mix(l, 1.15, uShow.z);
-    vec2 e = abs(m); float gate = smoothstep(.496, .482, e.x + .004 * sin(vUv.y * 40.)) * smoothstep(.494, .476, e.y + .005 * sin(vUv.x * 33.)), lamp = uShow.x * (.94 + .06 * h1) * (1. - r2 * 1.35);
+    vec2 e = abs(m); float gate = (1. - smoothstep(.482, .496, e.x + .004 * sin(vUv.y * 40.))) * (1. - smoothstep(.476, .494, e.y + .005 * sin(vUv.x * 33.))), lamp = uShow.x * (.94 + .06 * h1) * (1. - r2 * 1.35);
     vec3 f = vec3(.78, .93, 1.) * max(l + .008, 0.) * gate * lamp * (.86 + texel.g * .4);
     // the gate jams: the frame browns, blisters and is gone, and there is only the lamp behind it
     if (uShow.y > 0.) {
@@ -42,7 +42,7 @@ export function createScreen(stage, { at, rate = 14 } = {}) {
   const { night } = stage, U = night.uniforms, eye = new THREE.PerspectiveCamera(30, WIDE / HIGH, .25, 45), target = new THREE.WebGLRenderTarget(WIDE, HIGH, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: 2 }), show = { value: new THREE.Vector4(0, 0, 0, 0) }, roll = { value: 0 };
   eye.layers.enable(UNSEEN); const material = nightMaterial(night, stage.pictures.surface("linen"), { name: "film", shaded: true, both: true, uniforms: { uFilm: { value: target.texture }, uShow: show, uRoll: roll }, pars: PARS, paint: "body *= .010; F0 *= 0.;", extra: SHOWN, rough: [0, 1] });
   // the torch in your own hand, as it looks to a lens it is pointed at
-  const flare = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ name: "flare", glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uBright: { value: 0 } }, vertexShader: "out vec2 q; void main() { q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "in vec2 q; layout(location = 0) out highp vec4 pc_out; uniform float uBright; void main() { float r = length(q), v = exp(-r * r * 190.) * 8. + exp(-r * r * 26.) * .30 + exp(-abs(q.y) * 70.) * exp(-abs(q.x) * 3.4) * .4; pc_out = vec4(vec3(v * uBright * smoothstep(1., .6, r)), 1.); }" }));
+  const flare = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ name: "flare", glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uBright: { value: 0 } }, vertexShader: "out vec2 q; void main() { q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "in vec2 q; layout(location = 0) out highp vec4 pc_out; uniform float uBright; void main() { float r = length(q), v = exp(-r * r * 190.) * 8. + exp(-r * r * 26.) * .30 + exp(-abs(q.y) * 70.) * exp(-abs(q.x) * 3.4) * .4; pc_out = vec4(vec3(v * uBright * (1. - smoothstep(.6, 1., r))), 1.); }" }));
   flare.name = "flare"; flare.visible = false; flare.frustumCulled = false; flare.renderOrder = 50; stage.wood.add(flare);
   const aim = V(), at_ = V(), want = V(), way = V(), to = V(), { wagon } = stage; let shot = -1, wide = 3, wanted = 3, ease = 2, aimed = false;
   const me = {

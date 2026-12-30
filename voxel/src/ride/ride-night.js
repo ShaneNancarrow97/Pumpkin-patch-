@@ -67,7 +67,7 @@ float spent(float d2) { float d = d2 + .9; return sqrt(d * d + 60.) * mix(2.4, 1
 float beam(float c) {
   float a = sqrt(max(0., 2. - 2. * c)) / ${TORCH.wide.toFixed(3)};
   float ring = 1. + .2 * sin(a * 31.) * smoothstep(.18, .5, a);
-  return exp(-a * a * 24.) + (exp(-a * a * 6.) * .3 + .075 * smoothstep(1., .8, a)) * ring;
+  return exp(-a * a * 24.) + (exp(-a * a * 6.) * .3 + .075 * (1. - smoothstep(.8, 1., a))) * ring;
 }
 float torchAir(vec3 at) {
   vec4 c = uTorchMatrix * vec4(at, 1.); if (c.w < ${TORCH.near.toFixed(3)}) return 1.; vec3 p = c.xyz / c.w * .5 + .5; p.z -= .0011 / (c.w * c.w); if (p.x < 0. || p.x > 1. || p.y < 0. || p.y > 1. || p.z > 1.) return 1.; return texture(uTorchMap, p);
@@ -101,6 +101,16 @@ out vec3 vRest;
 #ifdef EMBERS
 in float ember;
 #endif
+#ifdef JOINTS
+// A leg (ride-legs.js) folds itself: the angle of each of its parts to the line from its hip to its foot, and the mouth of the hole it comes out of.
+in vec4 skinIndex, skinWeight, joints, den; in vec2 make; out float vDeep;
+void folded(inout vec3 p, inout vec3 n) {
+  const vec4 REST = vec4(0., .315, .650, .875); vec4 c = cos(joints), s = sin(joints); vec2 at[4]; at[0] = vec2(0.); at[1] = .315 * vec2(c.x, s.x); at[2] = at[1] + .335 * vec2(c.y, s.y); at[3] = at[2] + .225 * vec2(c.z, s.z);
+  vec3 q = vec3(0.), m = vec3(0.); p.xy *= make.x;
+  for (int i = 0; i < 4; i++) { float w = skinWeight[i]; if (w <= 0.) continue; int j = int(skinIndex[i] + .5); float z = p.z - REST[j]; q += w * vec3(p.x, at[j].y + z * s[j] + p.y * c[j], at[j].x + z * c[j] - p.y * s[j]); m += w * vec3(n.x, n.z * s[j] + n.y * c[j], n.z * c[j] - n.y * s[j]); }
+  p = q; n = m;
+}
+#endif
 void main() {
   vec3 objectNormal = normal;
   #include <skinbase_vertex>
@@ -110,6 +120,9 @@ void main() {
   vRest = position;
   #endif
   #include <skinning_vertex>
+  #ifdef JOINTS
+  folded(transformed, objectNormal);
+  #endif
   mat4 place = modelMatrix;
   #ifdef USE_INSTANCING
   place = place * instanceMatrix;
@@ -131,6 +144,9 @@ void main() {
   #endif
   #ifdef USE_INSTANCING_COLOR
   vShade.rgb *= instanceColor;
+  #endif
+  #ifdef JOINTS
+  vDeep = dot(den.xyz, at.xyz) - den.w;
   #endif
   vAt = at.xyz; vN = normalize(mat3(place) * objectNormal); vUv = uv;
   gl_Position = projectionMatrix * viewMatrix * at;
@@ -170,10 +186,10 @@ const SHINE = /* glsl */`
   if (uFlashColour.x + uFlashColour.y > 0.) sum += lit(uFlashAim, uFlashColour * mix(dark, 1., .4));
   { vec3 to = uTorchAt - vAt; float d2 = dot(to, to); vec3 L = to * inversesqrt(d2); float c = dot(-L, uTorchAim);
     if (c > ${Math.cos(TORCH.wide * 1.02).toFixed(4)} && uTorchColour.x > 0.) sum += lit(L, uTorchColour * TORCHED * beam(c) / spent(d2) * torchSees(vAt, normalize(vN), gl_FragCoord.xy) * mix(dark, 1., .5)); }
-  { vec3 to = uNearAt - vAt; float d2 = dot(to, to); if (d2 < 2.2) sum += lit(to * inversesqrt(d2), uNearColour / (d2 + .1) * smoothstep(2.2, .5, d2)); }
+  { vec3 to = uNearAt - vAt; float d2 = dot(to, to); if (d2 < 2.2) sum += lit(to * inversesqrt(d2), uNearColour / (d2 + .1) * (1. - smoothstep(.5, 2.2, d2))); }
   { vec3 to = uHeadAt - vAt; float d2 = dot(to, to); vec3 L = to * inversesqrt(d2); float c = dot(-L, uHeadAim); if (c > .55) sum += lit(L, uHeadColour * smoothstep(.55, .95, c) / (d2 + 1.)); }
   for (int i = 0; i < uSpots; i++) { vec3 to = uSpotAt[i] - vAt; float d2 = dot(to, to); vec3 L = to * inversesqrt(d2); float s = cone(i, -L); if (s > .002) { if (i == 0) s *= keySees(vAt, normalize(vN), gl_FragCoord.xy, 1.6); sum += lit(L, uSpotColour[i] * s / (d2 + 1.) * mix(dark, 1., .4)); } }
-  for (int i = 0; i < LAMPS; i++) { vec3 to = uLampAt[i] - vAt; float d2 = dot(to, to); if (d2 < 170. && uLampColour[i].x > 0.) sum += lit(to * inversesqrt(d2), uLampColour[i] * inversesqrt((d2 + .06) * (d2 + .06) + .13) * smoothstep(170., 60., d2) * mix(dark, 1., .4)); }
+  for (int i = 0; i < LAMPS; i++) { vec3 to = uLampAt[i] - vAt; float d2 = dot(to, to); if (d2 < 170. && uLampColour[i].x > 0.) sum += lit(to * inversesqrt(d2), uLampColour[i] * inversesqrt((d2 + .06) * (d2 + .06) + .13) * (1. - smoothstep(60., 170., d2)) * mix(dark, 1., .4)); }
 `;
 
 const PLAIN = /* glsl */`
@@ -241,12 +257,12 @@ void main() {
 
 // `surface` is a pair of pictures (ride-pack.js), or none for plain colour. Options: tint, bump, rough: [times, plus],
 // wet, metal, sway, thin (light comes through), both (seen from either side), skin, shaded (a `shade` attribute),
-// cut (holes, see ride-pack.js), embers (every instance has its own flame, an `ember` attribute), brush (things pushed aside by uBrush), ember (a flame at emberAt, in the model at rest: the shade's fourth part says what it reaches), glow, alpha, and GLSL of its own: pars, paint, extra.
+// cut (holes, see ride-pack.js), embers (every instance has its own flame, an `ember` attribute), brush (things pushed aside by uBrush), joints (a leg that folds itself), ember (a flame at emberAt, in the model at rest: the shade's fourth part says what it reaches), glow, alpha, and GLSL of its own: pars, paint, extra.
 const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
 const level = new THREE.DataTexture(new Uint8Array([128, 128, 160, 255]), 1, 1); level.needsUpdate = true;
 export function nightMaterial(night, surface, o = {}) {
   const defines = {}; if (o.wet) defines.WET = (+o.wet).toFixed(2); if (o.metal) defines.METAL = (+o.metal).toFixed(2);
-  for (const [k, on] of [["SWAY", o.sway], ["THIN", o.thin], ["BOTH", o.both], ["SKIN", o.skin], ["SHADED", o.shaded || o.ember], ["REST", o.rest || o.ember], ["CUT", o.cut], ["EMBER", o.ember], ["EMBERS", o.embers], ["BRUSH", o.brush]]) if (on) defines[k] = 1; defines.TORCHED = (o.torched ?? 1).toFixed(3);
+  for (const [k, on] of [["SWAY", o.sway], ["THIN", o.thin], ["BOTH", o.both], ["SKIN", o.skin], ["SHADED", o.shaded || o.ember], ["REST", o.rest || o.ember], ["CUT", o.cut], ["EMBER", o.ember], ["EMBERS", o.embers], ["BRUSH", o.brush], ["JOINTS", o.joints]]) if (on) defines[k] = 1; defines.TORCHED = (o.torched ?? 1).toFixed(3);
   const uniforms = { ...night.uniforms, map: surface?.map ?? { value: white }, relief: surface?.relief ?? { value: level },
     uTint: { value: typeof o.tint === "number" && o.tint < 64 ? new THREE.Color().setScalar(o.tint) : new THREE.Color(o.tint ?? 0xffffff) }, uLook: { value: new THREE.Vector3(o.bump ?? 1, o.rough?.[0] ?? 1, o.rough?.[1] ?? 0) }, uGlow: { value: new THREE.Vector3(...(o.glow ?? [0, 0, 0])) }, uSway: { value: o.sway ?? 0 }, uEmber: { value: new THREE.Vector3(...(o.ember ?? [0, 0, 0])) }, uEmberAt: { value: new THREE.Vector3(...(o.emberAt ?? [0, 0, 0])) }, ...(o.uniforms ?? {}) };
   const main = o.ground ? GROUND : PLAIN.replace("PAINT", o.paint ?? "").replace("EXTRA", o.extra ?? "").replace("ALPHA", o.alpha ?? "1.");

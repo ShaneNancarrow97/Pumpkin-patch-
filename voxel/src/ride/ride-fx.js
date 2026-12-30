@@ -22,26 +22,26 @@ vec3 airlight(vec3 p, vec3 n) {
 
 // Specks of ash and damp that hang in the beams, and dead leaves coming down through them.
 export function createMotes(night, { motes = 520, leaves = 46, seed = 3 } = {}) {
-  const r = dice(seed), group = new THREE.Group(), fill = (n) => Float32Array.from({ length: n * 4 }, r), full = { uStrength: { value: 1 } };
+  const r = dice(seed), group = new THREE.Group(), fill = (n) => Float32Array.from({ length: n * 4 }, r), full = { uStrength: { value: 1 } }, roof = { uRoof: { value: 0 } };
   const dust = card(motes, [["seed", 4, fill(motes)]]); dust.instanceCount = motes;
   group.add(drawn(dust, effect(night, "motes", LIGHT_PARS + AIRLIGHT + /* glsl */`
 in vec4 seed; uniform vec2 uGust; uniform float uStrength; out vec2 vAt; out vec3 vC;
 void main() {
   vec3 box = vec3(9., 4.4, 9.), v = vec3(uGust.x * .16, -.035 - .05 * seed.w, uGust.y * .16); vec3 p = seed.xyz * box + v * uTime + vec3(sin(uTime * .5 + seed.w * 40.), sin(uTime * .37 + seed.x * 30.), cos(uTime * .43 + seed.z * 50.)) * .16;
-  p = mod(p - uEye + box * .5, box) - box * .5 + uEye; vec4 at = viewMatrix * vec4(p, 1.); float size = mix(.0011, .0034, seed.w * seed.w), least = -at.z * .00135, s = max(size, least); vC = airlight(p, vec3(0.)) * (size * size) / (s * s) * .32 * uStrength * smoothstep(.12, .5, -at.z) * smoothstep(5., 3., -at.z);
+  p = mod(p - uEye + box * .5, box) - box * .5 + uEye; vec4 at = viewMatrix * vec4(p, 1.); float size = mix(.0011, .0034, seed.w * seed.w), least = -at.z * .00135, s = max(size, least); vC = airlight(p, vec3(0.)) * (size * size) / (s * s) * .32 * uStrength * smoothstep(.12, .5, -at.z) * (1. - smoothstep(3., 5., -at.z));
   at.xy += position.xy * s * 1.6; vAt = position.xy; gl_Position = projectionMatrix * at;
 }`, "in vec2 vAt; in vec3 vC; layout(location = 0) out highp vec4 pc_out; void main() { float k = max(0., 1. - dot(vAt, vAt)); pc_out = vec4(vC * k * k, 1.); }", { uniforms: full }), "motes"));
   const fall = card(leaves, [["seed", 4, fill(leaves)]]); fall.instanceCount = leaves;
   group.add(drawn(fall, effect(night, "leaves", LIGHT_PARS + AIRLIGHT + /* glsl */`
-in vec4 seed; uniform vec2 uGust; out vec2 vAt; out vec3 vC;
+in vec4 seed; uniform vec2 uGust; uniform float uRoof; out vec2 vAt; out vec3 vC;
 mat3 spin(vec3 a, float t) { float c = cos(t), s = sin(t); return mat3(c + a.x * a.x * (1. - c), a.x * a.y * (1. - c) + a.z * s, a.x * a.z * (1. - c) - a.y * s, a.x * a.y * (1. - c) - a.z * s, c + a.y * a.y * (1. - c), a.y * a.z * (1. - c) + a.x * s, a.x * a.z * (1. - c) + a.y * s, a.y * a.z * (1. - c) - a.x * s, c + a.z * a.z * (1. - c)); }
 void main() {
   vec3 box = vec3(18., 9., 18.), v = vec3(uGust.x * .7, -.45 - .4 * seed.w, uGust.y * .7); vec3 p = seed.xyz * box + v * uTime + vec3(sin(uTime * 1.3 + seed.w * 40.), 0., cos(uTime * 1.1 + seed.y * 50.)) * .35;
   p.xz = mod(p.xz - uEye.xz + box.xz * .5, box.xz) - box.xz * .5 + uEye.xz; p.y = mod(p.y, box.y);
-  mat3 m = spin(normalize(seed.zxy - .5 + vec3(.01, .02, .03)), uTime * (1.4 + 2. * seed.x) + seed.w * 6.28); vec3 q = vec3(position.x * .024, position.y * .034, abs(position.x) * .012) * (.7 + .8 * seed.w), n = m * normalize(vec3(position.x * .4, 0., 1.)); vec3 at = p + m * q;
-  float near = distance(p, uEye); vC = airlight(p, n) * mix(vec3(.2, .1, .035), vec3(.13, .09, .05), seed.x) * smoothstep(.7, 1.5, near) * smoothstep(9., 6., near); vAt = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
-}`, "in vec2 vAt; in vec3 vC; layout(location = 0) out highp vec4 pc_out; void main() { float w = (1. - vAt.y * vAt.y) * (.72 + .28 * vAt.y); if (abs(vAt.x) > w * (.86 + .14 * sin(vAt.y * 17.))) discard; pc_out = vec4(vC * (1. - .5 * smoothstep(.08, 0., abs(vAt.x))), 1.); }", { blending: THREE.NormalBlending, side: THREE.DoubleSide }), "leaves"));
-  return { group, set strength(v) { full.uStrength.value = v; }, dispose() { group.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); }); } };
+  mat3 m = spin(normalize(seed.zxy - .5 + vec3(.01, .02, .03)), uTime * (1.4 + 2. * seed.x) + seed.w * 6.28); vec3 q = vec3(position.x * .024, position.y * .034, abs(position.x) * .012) * (.7 + .8 * seed.w) * (1. - uRoof), n = m * normalize(vec3(position.x * .4, 0., 1.)); vec3 at = p + m * q;
+  float near = distance(p, uEye); vC = airlight(p, n) * mix(vec3(.2, .1, .035), vec3(.13, .09, .05), seed.x) * smoothstep(.7, 1.5, near) * (1. - smoothstep(6., 9., near)); vAt = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.);
+}`, "in vec2 vAt; in vec3 vC; layout(location = 0) out highp vec4 pc_out; void main() { float w = (1. - vAt.y * vAt.y) * (.72 + .28 * vAt.y); if (abs(vAt.x) > w * (.86 + .14 * sin(vAt.y * 17.))) discard; pc_out = vec4(vC * (1. - .5 * (1. - smoothstep(0., .08, abs(vAt.x)))), 1.); }", { uniforms: roof, blending: THREE.NormalBlending, side: THREE.DoubleSide }), "leaves"));
+  return { group, set strength(v) { full.uStrength.value = v; }, /* under a roof no leaves come down */ set roof(v) { roof.uRoof.value = v; fall.instanceCount = v > .99 ? 0 : leaves; }, dispose() { group.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); }); } };
 }
 
 // Sparks: thrown, pulled down, bouncing once off the ground.
@@ -120,11 +120,11 @@ float webbing(vec2 uv) {
   vec2 p = uv * 2. - 1. - vec2(.06, -.05); float r = length(p), a = atan(p.y, p.x) / 6.2832 + .5, n = 19., k = a * n, i = floor(k), f = k - i, px = fwidth(r) + 1e-5; float lean = hashed(i) * .5, d = 1e3;
   d = min(d, abs(f - lean * .5) * r * 6.2832 / n); d = min(d, abs(f - 1. - hashed(mod(i + 1., n)) * .25) * r * 6.2832 / n);
   float s = f * (1. - f), q = r + s * r * .34 + a * .035, ring = 27., c = floor(q * ring), torn = step(.13, hashed(c * 3.7 + floor(k * .5))); if (r > .05 && q < .97) d = min(d, abs(q * ring - c - .5) / ring + (1. - torn));
-  return clamp(1. - d / (px * .85 + .0009), 0., 1.) * mix(1., .55, smoothstep(.0, .03, px)) * smoothstep(1.42, 1.2, r);
+  return clamp(1. - d / (px * .85 + .0009), 0., 1.) * mix(1., .55, smoothstep(.0, .03, px)) * (1. - smoothstep(1.2, 1.42, r));
 }`;
 export const webMaterial = (night, { bright = 1 } = {}) => nightMaterial(night, null, { name: "web", torched: .5, both: true, thin: true, sway: 0, rough: [0, .34], casts: false, alpha: "web", pars: ORB, paint: `float web = webbing(vUv); if (web < .02) discard; web *= .92; body = vec3(${(.62 * bright).toFixed(2)}); N = normalize(vN);`, extra: "sum *= 1.15;" });
 export const silkMaterial = (night) => nightMaterial(night, null, { name: "silk", torched: .4, both: true, thin: true, shaded: true, rough: [0, .55], casts: false, alpha: "silk", paint: /* glsl */`
-  float silk; { vec2 q = vUv; float a = texture(uNoise, vec3(q * vec2(.9, .16), .1)).r, b = texture(uNoise, vec3(q.yx * vec2(1.3, .21) + a * .12, .6)).r, c = texture(uNoise, vec3(q * .22, .9)).r; float fibre = max(smoothstep(.12, 0., abs(a - .5)), smoothstep(.1, 0., abs(b - .52)) * .8); silk = clamp((fibre * .62 + .24) * smoothstep(.3, .62, c + (vShade.a - .5)), 0., .9); if (silk < .02) discard; body = vec3(.58, .57, .53) * vShade.rgb; dark = .8; }` });
+  float silk; { vec2 q = vUv; float a = texture(uNoise, vec3(q * vec2(.9, .16), .1)).r, b = texture(uNoise, vec3(q.yx * vec2(1.3, .21) + a * .12, .6)).r, c = texture(uNoise, vec3(q * .22, .9)).r; float fibre = max((1. - smoothstep(0., .12, abs(a - .5))), (1. - smoothstep(0., .1, abs(b - .52))) * .8); silk = clamp((fibre * .62 + .24) * smoothstep(.3, .62, c + (vShade.a - .5)), 0., .9); if (silk < .02) discard; body = vec3(.58, .57, .53) * vShade.rgb; dark = .8; }` });
 
 // Panes and bulbs that give light: the kit's tone is their colour, `level.value` how bright they are now.
 export function glowing(night, { level = { value: 1 }, still = false, soft = 0 } = {}) { const m = nightMaterial(night, null, { name: "glowing", shaded: true, both: true, rough: [0, .3], casts: false, uniforms: { uLevel: level }, pars: "uniform float uLevel;", paint: "vec3 own = body; body *= .04;", extra: `sum += own * uLevel${still ? "" : " * (.92 + .08 * sin(uTime * 7. + vAt.x * 9.))"}${soft ? ` * pow(max(dot(N, V), 0.), ${soft.toFixed(2)})` : ""};` }); m.level = level; return m; }

@@ -20,20 +20,20 @@ const dice = (seed) => { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5)
 export const MIX = Object.freeze({
   // the blows
   shriek: 5, roar: 5, lunge: 5, boom: 6, stab: 4, split: 3, hit: 4, wail: 4, wraith: 3, "saw-rev": 4, "saw-start": 1, "scream-f": 2, "scream-m": 2, thunder: 3, cannon: 2, whoosh: -1, claws: -2, growl: -5, snarl: -4, title: 3, chains: -2, glass: 1, fists: 1, bones: -3, neck: -5, suck: -4, engine: 0,
-  "engine-catch": -6, "engine-die": -5, "engine-crank": -8, gate: -3, slab: 0, "film-burn": 1, "earth-fall": 3, spade: -5, "saw-fail": -2, "saw-die": -4, thud: 4, palms: 1, "bus-door": 2, gallop: -2, hiss: -3, legs: -6, web: -8, tree: -5, gust: -12, bowed: -9, riser: -7, behind: -4, laugh: -5, drag: -6, soil: -5, rope: -9, blade: -3, shutter: 0, attic: -7, arc: -4,
+  "engine-catch": -6, "engine-die": -5, "engine-crank": -8, gate: -3, slab: 0, "film-burn": 1, "earth-fall": 3, spade: -5, "saw-fail": -2, "saw-die": -4, thud: 4, palms: 1, "bus-door": 2, gallop: -2, hiss: -3, knock: 3, "knock-wood": 1, wave: 11, twang: 1, tear: -3, "cut-off": -4, chitter: -3, strain: -7, legs: -6, web: -8, tree: -5, gust: -12, bowed: -9, riser: -7, behind: -4, laugh: -5, drag: -6, soil: -5, rope: -9, blade: -3, shutter: 0, attic: -7, arc: -4,
   // the small things, which have to be listened for
-  click: -11, slap: -8, brush: -10, straw: -10, husk: -9, twig: -7, step: -9, creak: -12, lantern: -9, puff: -9, buzz: -13, whump: -8, board: -7, roof: -6, nails: -9, barefoot: -9, teeth: -8, murmur: -6, hum: -9, giggle: -8, sleeve: -7, grab: -4, bump: -9, bushes: -5, match: -7,
+  tap: -11, skitter: -8, click: -11, slap: -8, brush: -10, straw: -10, husk: -9, twig: -7, step: -9, creak: -12, lantern: -9, puff: -9, buzz: -13, whump: -8, board: -7, roof: -6, nails: -9, barefoot: -9, teeth: -8, murmur: -6, hum: -9, giggle: -8, sleeve: -7, grab: -4, bump: -9, bushes: -5, match: -7,
   // far off
   owl: -10, fox: -11, crows: -12, wolf: -12, bell: -9, "thunder-far": -9, "far-scream": -6, "crowd-gasp": -10,
-  // you
-  "gasp-f": -5, "gasp-m": -5, "yelp-f": -1, "yelp-m": -1, "whimper-f": -9, "whimper-m": -9, "relief-f": -10, "relief-m": -10, gulp: -12, heart: -19, ringing: -14,
-  "music-box": -5,
+  // you, and who drives you
+  "driver-hands": 1, "driver-count": 1, "driver-threads": 2, "gasp-f": -5, "gasp-m": -5, "yelp-f": -1, "yelp-m": -1, "whimper-f": -9, "whimper-m": -9, "relief-f": -10, "relief-m": -10, gulp: -12, heart: -19, ringing: -14,
+  "music-box": -5, drumming: 15,
 });
 // Loops that came out quieter than the rest, brought level with them.
 const FAINT = { swing: 14, wagon: 13, weeping: 12, swarm: 10, whispers: 9, flies: 10, "breath-calm-f": 3, "breath-calm-m": 3 };
 // A scream is alarming because it is rough: its loudness shakes, tens of times a second. These are given a little more of it.
 const ROUGH = new Set(["shriek", "wail", "roar", "wraith", "scream-f", "scream-m", "far-scream", "lunge"]);
-const BLOWS = new Set(["shriek", "roar", "lunge", "boom", "stab", "split", "hit", "wail", "wraith", "saw-rev", "saw-start", "cannon", "thunder", "claws", "glass", "title", "earth-fall", "thud", "bus-door"]);
+const BLOWS = new Set(["shriek", "roar", "lunge", "boom", "stab", "split", "hit", "wail", "wraith", "saw-rev", "saw-start", "cannon", "thunder", "claws", "glass", "title", "earth-fall", "thud", "bus-door", "knock", "knock-wood"]);
 // Said once and said as recorded: no second pitch for a voice or a tune.
 const FIXED = /^(driver|whisper|music|title|heart|ringing|engine)|-(f|m)$/;
 export const MOST_VOICES = 30, ROOMY = 14;
@@ -80,7 +80,7 @@ export function createRideSound({ context, pack, out = null, seed = 1, volume = 
     warm, forget, has, get ready() { return loading.size === 0; }, get voices() { return voices.length; }, get playing() { return [...loops.keys()]; }, get missed() { return missed; },
     setVolume(v) { volume = clamp(v); set(master.gain, volume, .05); }, get volume() { return volume; },
     setGentle(on) { gentle = on; set(blow.gain, on ? dB(-10) : 1, .1); },
-    // One sound: `at`, `aboard` or `of` say where; without any of them it is yours, or in your head.
+    // One sound: `at`, `aboard` or `of` say where; without any of them it is yours, or in your head. `through` is what lies over the mouth it comes from: nothing above so many hertz gets out.
     play(o, now = time) {
       const name = o.name, t = now + (o.wait ?? 0), e = take(name); if (!e) { if (has(name)) { missed++; warm([name]); } return null; }
       const level = dB(MIX[name] ?? -6) * (o.gain ?? 1) * (o.force !== undefined ? .35 + .65 * o.force : 1); if (level < .003) return null;
@@ -88,6 +88,7 @@ export function createRideSound({ context, pack, out = null, seed = 1, volume = 
       const source = context.createBufferSource(); source.buffer = e.buffer; const rate = (o.rate ?? 1) * (FIXED.test(name) ? 1 : .955 + r() * .09); source.playbackRate.setValueAtTime(rate, t);
       const amp = node("Gain", { gain: 0 }), slow = gentle && BLOWS.has(name) ? .09 : .002; amp.gain.setValueAtTime(0, t); amp.gain.linearRampToValueAtTime(level, t + slow); source.connect(amp); let from = amp;
       if (ROUGH.has(name) && !gentle) { const shake = node("Gain", { gain: .8 }), lfo = node("Oscillator", { frequency: 58 + r() * 34 }), deep = node("Gain", { gain: .28 }); lfo.connect(deep).connect(shake.gain); lfo.start(t); lfo.stop(t + e.long / rate + .1); amp.connect(shake); from = shake; }
+      if (o.through) { const cloth = node("BiquadFilter", { type: "lowpass", frequency: o.through, Q: .6 }); from.connect(cloth); from = cloth; }
       const inHead = o.own || name === "ringing", bus = inHead ? own : BLOWS.has(name) ? blow : world, somewhere = (o.at || o.aboard || o.of) && !inHead, room = somewhere ? space(o, t, bus, answer(8)) : null; if (room) from.connect(room.into); else { from.connect(bus); if (BLOWS.has(name)) { const echo = node("Gain", { gain: .1 }); from.connect(echo).connect(sends); } }
       source.start(t, 0); const v = { ...o, name, level, source, amp, ...(room ?? {}), begin: t, end: t + e.long / rate }; voices.push(v); if (name === "ringing") ring(t); return v;
     },
@@ -106,7 +107,7 @@ export function createRideSound({ context, pack, out = null, seed = 1, volume = 
       // the night goes quiet when something is near, and before it comes there is nothing at all
       set(hush.gain, 1 - .97 * quiet, quiet > .5 ? .22 : .7); const dread = nerves.dread, inside = stage.inside ?? 0; set(wood.gain, .5 * (1 - inside), .2); set(stone.gain, .85 * inside, .2);
       api.bed("night", .16 * (1 - .75 * smooth(.35, .8, dread)) * (1 - .85 * inside)); api.bed("drip", .22 * inside);
-      const run = engine ? 1 : 0, tractor = stage.tractor.getWorldPosition(q).clone(); tractor.y += 1.2; api.bed("engine-run", .34 * run * smooth(.15, 1.1, speed), { at: tractor, rate: .86 + .11 * speed, soon: engine ? .25 : .05 }); api.bed("engine-idle", .28 * run * (1 - smooth(.2, 1.2, speed)), { at: tractor, rate: 1, soon: engine ? .25 : .05 }); api.bed("wagon", .16 * smooth(.1, 1.6, speed), { aboard: V(0, .7, -.4), rate: .8 + .16 * speed });
+      const run = engine ? 1 : 0, tractor = stage.tractor.getWorldPosition(q).clone(); tractor.y += 1.2; const strain = stage.strain ?? 0, turning = Math.max(smooth(.15, 1.1, speed), strain); api.bed("engine-run", .34 * run * turning * (1 + .35 * strain), { at: tractor, rate: .86 + .11 * speed + .17 * strain, soon: engine ? .25 : .05 }); api.bed("engine-idle", .28 * run * (1 - Math.max(smooth(.2, 1.2, speed), strain)), { at: tractor, rate: 1, soon: engine ? .25 : .05 }); api.bed("wagon", .16 * smooth(.1, 1.6, speed), { aboard: V(0, .7, -.4), rate: .8 + .16 * speed });
       // your breath: quick and shallow as it gets worse, and held in a silence
       const v = stage.voice, open = nerves.held > 0 ? 0 : 1, soon = open ? .16 : .05, panic = smooth(.56, .8, fear), calm = 1 - smooth(.2, .42, fear); api.bed(`breath-calm-${v}`, .07 * calm * open, { bus: own, soon }); api.bed(`breath-tense-${v}`, .11 * (1 - calm) * (1 - panic) * open, { bus: own, soon, rate: .94 + .2 * fear }); api.bed(`breath-panic-${v}`, .15 * panic * open, { bus: own, soon, rate: .84 + .22 * fear });
       for (const [name, b] of cues?.beds ?? []) api.bed(name, .3 * b.gain, { at: b.at ?? null, bus: name === "pulse" || name === "strings" ? world : beds });

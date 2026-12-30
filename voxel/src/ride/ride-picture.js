@@ -117,6 +117,8 @@ export function mistTile(size = 32, seed = 7) {
   const t = new THREE.Data3DTexture(data, size, size, size); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
 
+// What is on this layer is there for the lights alone: a plain shape that casts the shadow of a fine one.
+export const SHADOW = 1;
 // What each step of picture quality costs: the fog's steps and size, the torch's map, samples an edge, and pixels a point at most.
 export const RIDE_STEPS = Object.freeze({
   high: { steps: 28, fog: .5, map: 1536, key: 1536, samples: 4, dpr: 1.75, bloom: 4, spots: 6 },
@@ -133,7 +135,7 @@ export function createRidePicture(night) {
   const first = pass(FIRST, { ...shared, uTexel: u(new THREE.Vector2()) }), down = pass(DOWN, { uFrom: u(null), uTexel: u(new THREE.Vector2()) }), up = pass(UP, { uFrom: u(null), uOver: u(null), uTexel: u(new THREE.Vector2()), uMix: u(.55) }), copy = pass(COPY, { uFrom: u(null) }), iris = pass(IRIS, { uFrom: u(null), uOver: u(null), uStep: u(1) }), pupils = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
   const last = pass(EYE, { ...shared, uBloom: u(null), uSoft: u(null), uBurnt: u(null), uSeconds: u(0), uAspect: u(1.6), uOpen: u(1), uSqueeze: u(0), uPulse: u(0), uDaze: u(0), uFringe: u(1), uGrain: u(.05), uBurn: u(0), uWarmth: u(1), uDead: u(0), uExposure: u(new THREE.Vector3(1, 1, 1)), uIris: u(null), uTone: u(new THREE.Vector4()), uBars: u(new THREE.Vector2()) });
   const torchEye = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(TORCH.wide * 2.06), 1, TORCH.near, TORCH.far), target = new THREE.Vector3(), half = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
-  const keyEye = new THREE.PerspectiveCamera(60, 1, KEY.near, KEY.far);
+  const keyEye = new THREE.PerspectiveCamera(60, 1, KEY.near, KEY.far); torchEye.layers.enable(SHADOW); keyEye.layers.enable(SHADOW);
   let scene = null, mist = null, chain = [], ups = [], burnt = null, torch = null, key = null, size = { w: 0, h: 0 }, set = RIDE_STEPS.middle, frame = 0, burning = false, which = 0, clock = -1;
   const drop = () => { scene?.depthTexture?.dispose(); scene?.dispose(); mist?.dispose(); burnt?.dispose(); for (const t of [...chain, ...ups]) t.dispose(); scene = mist = burnt = null; chain = []; ups = []; };
   function fit(w, h) {
@@ -149,7 +151,7 @@ export function createRidePicture(night) {
     const t = new THREE.WebGLRenderTarget(size, size, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), d = t.depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; return t;
   }
   function torchMap() { torch = depthMap(torch, set.map); N.uTorchMap.value = torch.depthTexture; N.uTorchTexel.value = 1 / set.map; key = depthMap(key, set.key); N.uKeyMap.value = key.depthTexture; N.uKeyTexel.value = 1 / set.key; }
-  // Draws only how far everything is that `takes(mesh)` lets through, as one light sees it.
+  // Draws only how far everything is that `takes(mesh)` lets through, as one light sees it; and what is on the layer SHADOW, which nobody else sees.
   function depths(renderer, wood, from, to, takes, on) {
     const swapped = []; wood.traverseVisible((m) => { if (!m.isMesh) return; const d = m.material.userData?.depth; swapped.push([m, m.material, d && takes(m) ? d : null]); });
     for (const [m, , d] of swapped) if (d) m.material = d; else m.visible = false;

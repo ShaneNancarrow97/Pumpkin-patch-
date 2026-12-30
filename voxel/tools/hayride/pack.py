@@ -14,7 +14,8 @@ Two files, both laid out as u32 length, a JSON index, then the data:
 import hashlib, io, json, os, struct, sys
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
+import silk
 
 # Surfaces that repeat, from Poly Haven: picture size, and how they are tinted for a wet autumn night.
 TILES = {
@@ -33,6 +34,7 @@ TILES = {
     "linen": ("rough_linen", 512, .1, (.94, .9, .84)),
     "stone": ("rustic_stone_wall", 768, .4, (.6, .62, .64)),
     "slab": ("worn_mossy_plasterwall", 768, .8, (.5, .52, .5)),
+    "brick": ("random_bricks_thick", 768, .8, (.86, .80, .76)),
     "boards": ("blue_painted_planks", 768, .3, (.9, .92, .96)),
     "iron": ("rusty_corrugated_iron", 512, .7, (1.5, 1.2, 1.1)),
 }
@@ -142,9 +144,10 @@ def pictures(pics, tiles, out):
         normal = read("nor_gl")
         if name in TURNED: c, rough, n = np.rot90(c).copy(), np.rot90(rough).copy(), np.rot90(normal); normal = np.stack([255 - n[..., 1], n[..., 0], n[..., 2]], -1)
         pics[name] = (c, grey3(normal, rough))
-    with ThreadPoolExecutor(4) as pool: done = dict(zip(sorted(pics), pool.map(lambda k: (webp(pics[k][0], 66), webp(pics[k][1], 58)), sorted(pics))))
+    pics["silk"] = (np.zeros((16, 16, 3), np.uint8), silk.pictures())     # threads, not a surface: three pictures of them in the places of its relief
+    with ThreadPoolExecutor(4) as pool: done = dict(zip(sorted(pics), pool.map(lambda k: (webp(pics[k][0], 66), webp(pics[k][1], 58 if k != "silk" else 72)), sorted(pics))))
     for name, (c, g) in sorted(pics.items()):
-        a, b = done[name]; index[name] = {"size": c.shape[0], "c": [data.put(a), len(a)], "n": [data.put(b), len(b)]}
+        a, b = done[name]; index[name] = {"size": g.shape[0], "c": [data.put(a), len(a)], "n": [data.put(b), len(b)]}
     pack(f"{out}/ride-pictures.pack", index, data.blobs)
     print(" ".join(f"{k}:{(v['c'][1] + v['n'][1]) // 1000}" for k, v in index.items()))
 

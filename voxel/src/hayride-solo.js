@@ -4,16 +4,17 @@ import models from "../assets/hayride/ride-models.pack";
 import pictures from "../assets/hayride/ride-pictures.pack";
 import sounds from "../assets/hayride/ride-sounds.pack";
 import { openPack } from "./ride/ride-pack.js";
-import { createRidePlayer, CHAPTERS } from "./ride/ride-player.js";
+import { createRidePlayer, chaptersFor } from "./ride/ride-player.js";
+import { EVERYTHING, HALFWAY, OPENING_NIGHT } from "./ride/ride-bill.js";
 
 const $ = (q) => document.querySelector(q), body = document.body, canvas = $("#wood"), touch = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches, steady = matchMedia("(prefers-reduced-motion: reduce)");
 if (touch) body.dataset.touch = "";
-const kept = (() => { try { return JSON.parse(localStorage.getItem("haunted-hayride") ?? "{}"); } catch { return {}; } })(), choice = { who: "natalie", gentle: false, volume: .85, picture: "auto", ...kept }, keep = () => { try { localStorage.setItem("haunted-hayride", JSON.stringify(choice)); } catch { /* a page may not be allowed to remember */ } };
+const kept = (() => { try { return JSON.parse(localStorage.getItem("haunted-hayride") ?? "{}"); } catch { return {}; } })(), choice = { who: "natalie", gentle: false, built: "all", volume: .85, picture: "auto", ...kept }, keep = () => { try { localStorage.setItem("haunted-hayride", JSON.stringify(choice)); } catch { /* a page may not be allowed to remember */ } };
 let player = null, at = "loading", from = "front", lock = null, hinted = 0;
-const show = (where, page = null) => { at = where; body.dataset.at = where; if (page) body.dataset.page = page; }, options = () => ({ who: choice.who, gentle: choice.gentle });
+const show = (where, page = null) => { at = where; body.dataset.at = where; if (page) body.dataset.page = page; }, BILLS = { all: EVERYTHING, half: HALFWAY, new: OPENING_NIGHT }, bill = () => BILLS[choice.built] ?? EVERYTHING, options = () => ({ who: choice.who, gentle: choice.gentle, bill: bill() });
 
 // ---- while it is being put up ---------------------------------------------------------------------
-const SAID = { ground: "Raking the lane", trees: "Growing the wood", gate: "Hanging the gate", scarecrows: "Stuffing the scarecrows", granny: "Trimming Granny's lantern", spiders: "Letting the spiders out", bride: "Waking the bride", pursuit: "Threading the projector", bus: "Turning the bus over", taken: "Loosening the ground", graveyard: "Digging", thicket: "Sharpening things", clearing: "Carving the pumpkins", opening: "Finding the old tape", players: "Everybody to their places" };
+const SAID = { ground: "Raking the lane", trees: "Growing the wood", gate: "Hanging the gate", scarecrows: "Stuffing the scarecrows", granny: "Trimming Granny's lantern", spiders: "Letting the spiders out", bride: "Waking the bride", pursuit: "Threading the projector", bus: "Turning the bus over", taken: "Loosening the ground", graveyard: "Digging", thicket: "Sharpening things", clearing: "Carving the pumpkins", fog: "Letting the fog in", opening: "Finding the old tape", players: "Everybody to their places" };
 const SHARE = { open: [0, .04, "Lighting the lanterns"], make: [.04, .28, ""], paint: [.28, .52, "Making it all dirty"], light: [.52, .82, "Testing the lights"], walk: [.82, .94, "One last walk round"], sound: [.94, .99, "Shh. Listening"], ready: [1, 1, "Ready"] };
 const tell = (part, share = 0, name = "") => { const [a, b, text] = SHARE[part]; $(".making b").style.transform = `scaleX(${(a + (b - a) * share).toFixed(3)})`; $(".making span").textContent = SAID[name] ?? text; };
 function sorry(title, why) { show("sorry", "sorry"); $("#sorry h2").textContent = title; $("#sorry .lead").textContent = why; }
@@ -39,16 +40,17 @@ function opened() { delete body.dataset.titles; sayHow(); }
 function sayHow() {
   if (hinted++ < 2) hint(touch ? "Drag to look round. Turn your phone on its side for the widest view." : pad() ? "Right stick to look round. Start stops the wagon." : "Move the mouse to look round. Esc stops the wagon.");
 }
-let ridden_ = ""; const key = () => `${choice.who} ${choice.gentle}`, made = () => ridden_ || (ridden_ = key());
+let ridden_ = ""; const key = () => `${choice.who} ${choice.gentle} ${choice.built}`, made = () => ridden_ || (ridden_ = key());
 function halt() { if (at !== "riding") return; player.pause(); show("paused", "stop"); free(); $('#stop [data-do="on"]').focus({ preventScroll: true, focusVisible: false }); }
 function on() { if (!touch) grab(); show("riding"); player.ride(); awake(); }
 function over() { free(); setTimeout(() => { player.pause(); show("over", "over"); $('#over [data-do="board"]').focus({ preventScroll: true, focusVisible: false }); }, 900); }
-const DO = { board: () => board("gate"), on, halt, skip: () => player.skip(), scenes: () => { from = body.dataset.page; for (const b of $("#scenes").querySelectorAll('[data-scene="clearing"], [data-scene="taken"]')) b.parentElement.hidden = choice.gentle; [...$("#scenes ol").children].filter((li) => !li.hidden).forEach((li, i) => { li.querySelector("b").textContent = i + 1; }); show(at, "scenes"); $("#scenes li button").focus({ preventScroll: true, focusVisible: false }); }, back: () => show(at, from), home: async () => { delete body.dataset.titles; show("loading", "front"); await player.board("gate", options(), tell); show("ready", "front"); }, reload: () => location.reload() };
+const DO = { board: () => board("gate"), on, halt, skip: () => player.skip(), scenes: () => { from = body.dataset.page; list(); show(at, "scenes"); $("#scenes li button").focus({ preventScroll: true, focusVisible: false }); }, back: () => show(at, from), home: async () => { delete body.dataset.titles; show("loading", "front"); await player.board("gate", options(), tell); show("ready", "front"); }, reload: () => location.reload() };
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-do], [data-scene]"); if (!b) return; if (b.dataset.scene) board(b.dataset.scene); else DO[b.dataset.do]?.(); });
-$("#scenes ol").replaceChildren(...CHAPTERS.map((c, i) => { const li = document.createElement("li"), b = document.createElement("button"), n = document.createElement("b"); b.type = "button"; b.dataset.scene = c.id; n.textContent = i + 1; b.append(n, c.title); li.append(b); return li; }));
+// only what has been built can be chosen
+const list = () => $("#scenes ol").replaceChildren(...chaptersFor(bill(), choice.gentle).map((c, i) => { const li = document.createElement("li"), b = document.createElement("button"), n = document.createElement("b"); b.type = "button"; b.dataset.scene = c.id; n.textContent = i + 1; b.append(n, c.title); li.append(b); return li; }));
 
 // ---- what you can choose ----------------------------------------------------------------------------
-for (const i of document.querySelectorAll("fieldset input")) { i.checked = i.name === "who" ? i.value === choice.who : i.name === "fright" ? (i.value === "gentle") === choice.gentle : i.value === choice.picture; i.addEventListener("change", () => { made(); if (i.name === "who") choice.who = i.value; else if (i.name === "fright") choice.gentle = i.value === "gentle"; else { choice.picture = i.value; player?.setQuality(i.value); } keep(); }); }
+for (const i of document.querySelectorAll("fieldset input")) { i.checked = i.name === "fright" ? (i.value === "gentle") === choice.gentle : i.value === choice[i.name]; i.addEventListener("change", () => { made(); if (i.name === "fright") choice.gentle = i.value === "gentle"; else choice[i.name] = i.value; if (i.name === "picture") player?.setQuality(i.value); keep(); }); }
 const volumes = [...document.querySelectorAll('[data-set="volume"]')], level = () => { for (const v of volumes) { v.value = Math.round(choice.volume * 100); v.style.setProperty("--at", `${v.value}%`); } }; for (const v of volumes) v.addEventListener("input", () => { choice.volume = v.value / 100; level(); player?.setVolume(choice.volume); keep(); }); level();
 
 // ---- looking round ------------------------------------------------------------------------------------

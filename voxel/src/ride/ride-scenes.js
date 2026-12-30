@@ -4,11 +4,17 @@ import { GRIPS } from "./ride-hands.js";
 import { SEAT } from "./ride-wagon.js";
 import { createMate } from "./ride-company.js";
 import { taken } from "./ride-taken.js";
+import { tunnel } from "./ride-tunnel.js";
+import { fog } from "./ride-fog.js";
 
 // What happens at each of the sets, and when. A scene knows how far you are
 // from the middle of its set (`d`, in metres, less than nothing before it) and
 // what has already happened in it; it moves its players, works its lights, asks
 // for sounds and for a fright, and says what is worth looking at.
+//
+// Every set has a show of its own from the day the hayride opens. What the farm
+// buys for it afterwards (s.bought) brings its players to life; until then they
+// are what such a place can afford: straw, a sheet, a light that goes out.
 //
 // They are played as a scare maze plays them: something to look at on one side,
 // the lights to hide a change, a silence, and then the other side. Nothing here
@@ -30,7 +36,7 @@ export const EYES = LIFT;
 
 // ---- 0. Under the hill -------------------------------------------------------------------------
 function gate(s) {
-  const BIG = 1.5, { set, stage } = s, slots = [...set.slots].sort((a, b) => b[1] - a[1] || a[0] - b[0]), arms = slots.map(([side, z], i) => s.arm({ parent: set.group, shoulder: V(side * 2.1, 2 + s.under(side * 2.1, z), z), side: i % 2 ? 1 : -1, build: i % 3 === 1 ? "f" : "m", skin: i, size: BIG })), out = slots.map(() => 0), back = home(s);
+  const BIG = 1.5, { set, stage } = s, slots = [...set.slots].sort((a, b) => b[1] - a[1] || a[0] - b[0]).filter((_, i) => i < [5, 6, 99][s.tier - 1]), arms = slots.map(([side, z], i) => s.arm({ parent: set.group, shoulder: V(side * 2.1, 2 + s.under(side * 2.1, z), z), side: i % 2 ? 1 : -1, build: i % 3 === 1 ? "f" : "m", skin: i, size: BIG })), out = slots.map(() => 0), back = home(s);
   return (d, dt, t) => {
     if (stage.along > stage.lane.length * .6) return back(d, dt, t);
     s.dread(.34 + .3 * smooth(-3, 4, d)); s.bed("drone", .35 * smooth(-15, -6, d)); if (d < 0) s.look(s.at(0, 2.3, -3), .5, .5);
@@ -52,7 +58,7 @@ function gate(s) {
 
 // ---- 1. The scarecrow field ----------------------------------------------------------------------
 function scarecrows(s) {
-  const { set, stage } = s, men = set.posts.map((p, i) => s.actor("scarecrow", i ? `${i}` : "")); let run = 0, gone = false; const U = stage.night.uniforms;
+  const { set, stage } = s, men = set.posts.map((p, i) => s.actor("scarecrow", i ? `${i}` : "")); let run = 0, gone = false; const U = stage.night.uniforms, alive = s.bought("turning-scarecrows");
   men.forEach((m, i) => { const p = set.posts[i]; m.set(posed(POSE.hung, { head: [.9 - i * .06, .2 * (i % 2 ? 1 : -1), .2 - i * .07] })); s.stand(m, p.x, .19, p.z, p.turn); m.show(true); });
   const shut = [set.barn, set.loft, set.glow, set.cold];
   return (d, dt, t) => {
@@ -61,11 +67,12 @@ function scarecrows(s) {
     if (s.first("creak", d > -11)) s.say("rope", { at: s.at(-10, 5, -1.6), gain: .8 });
     // once: every light goes, and every head has come up
     if (s.first("dim", d > -8.2)) { s.out(shut, .55); s.say("buzz", { at: s.at(-10, 2, -1) }); }
-    if (s.on("dim", .3)) { men.forEach((m, i) => { m.set(posed(POSE.hung, { spine: [.05, 0, .02], head: [-.1, 0, i % 2 ? .34 : -.3] })); m.look.at = stage.camera.position; m.look.head = .92; m.look.reach = 1.5; }); s.say("neck", { at: s.at(-5, 1.7, 0) }); }
-    if (s.on("dim", 1.5)) s.partner("moved");
+    if (s.on("dim", .3) && alive) { men.forEach((m, i) => { m.set(posed(POSE.hung, { spine: [.05, 0, .02], head: [-.1, 0, i % 2 ? .34 : -.3] })); m.look.at = stage.camera.position; m.look.head = .92; m.look.reach = 1.5; }); s.say("neck", { at: s.at(-5, 1.7, 0) }); }
+    if (s.on("dim", 1.5)) s.partner(alive ? "moved" : "hear");
     // twice: and the nearest post has nobody on it
     if (s.first("dim2", d > -4.6)) { s.out(shut, .85); s.torch(0, .85); s.say("click", {}); s.hold(1.1); }
     if (s.on("dim2", .4)) { men[0].show(false); gone = true; s.say("straw", { at: s.at(-3.4, .4, -2.2) }); } if (s.has("dim2") && s.since("dim2") > .8 && s.since("dim2") < 3) { s.look(s.at(-3.75, 1.6, -2.5), 1, 1.1); s.zoom(9); } if (s.on("dim2", 1.7)) s.partner("post");
+    if (!alive) { slumped(s.since("dim2"), dt); return; }
     // something goes through the corn on the other side, level with you, and stops
     if (s.first("run", s.since("dim2") > 3.2)) { s.say("bushes", { at: s.at(4, 1, -d + 4) }); s.say("legs", { at: s.at(4, .4, -d + 3), gain: .8 }); s.bed("strings", 0); }
     const go = s.since("run"); if (go >= 0 && go < 5) { const e = s.me(), u = clamp(go / 2.3), x = 3.8 + .25 * Math.sin(go * 9), z = lerp(e.z + 3.1, e.z - 1.9, u), at = s.at(x, 0, z); U.uBrush.value.set(at.x, at.y, at.z, go < 2.35 ? 1 : 1 * Math.exp(-(go - 2.35) * 5)); if (go < 3.3) s.look(s.at(3.9, 1.3, z), .95, 1.7); run = z; } else if (go >= 5) U.uBrush.value.w = 0;
@@ -77,6 +84,16 @@ function scarecrows(s) {
     if (s.on("leap", 1.2)) { s.say("straw", { at: s.beside(1.8, .4, .4) }); s.say("hit", { at: s.beside(1.4, 1, .6), gain: .8 }); }
     if (s.on("leap", 2.6)) { s.mine("relief"); s.partner("go", .4); }
   };
+  // Nobody has paid for them to move. All the same, when the light comes back one of them is lying over the side of the wagon; and it is only straw, however its head rolls round.
+  function slumped(q, dt) {
+    if (s.gentle || q < 3.0) return; const me = men[0], tint = me.mesh.material.uniforms.uTint.value, limp = { hips: [0, 0, 0, 1.28, 0, 0], spine: [.20, 0, .04], ...both(.10, -.97, .10, .1, .12, .35, .1), jaw: [0] };
+    if (s.first("again", q > 3.0)) { s.out(shut, .7); s.torch(0, .7); s.say("click", {}); s.say("thud", { at: s.beside(1.3, 1.5, .5), gain: 1.2 }); s.say("straw", { at: s.beside(1.2, 1.7, .5) }); s.jerk(.45); }
+    if (s.on("again", .4)) { s.aboard(me); tint.multiplyScalar(.5); s.undo(() => tint.multiplyScalar(2)); me.root.position.set(1.44, .84, .36); me.root.rotation.y = -1.36; me.look.head = 0; me.look.at = stage.camera.position; me.look.reach = 2.4; me.look.square = 0; me.look.tilt = 0; me.set(posed(POSE.over, { ...limp, head: [.55, 0, .12] })); me.settle(); me.show(true); } const a = s.since("again");
+    if (s.on("again", .72)) { s.strike(() => s.beside(.34, 2.50, 1.05), [1, .66, .36], .34, 2.4, .7); s.fright(.7, { at: s.beside(1.2, 1.9, .5), left: false }); s.mine("yelp"); s.partner("gasp", .15); } if (a > .72 && a < 3.6) s.look(s.eyes(me, -.02), 1, 3, .7);
+    if (s.on("again", 1.75)) { s.say("neck", { at: s.beside(1.1, 1.9, .6), gain: .7 }); s.say("straw", { at: s.beside(1.1, 1.8, .6), gain: .5 }); } if (a > .4 && a < 4.2) { const off = smooth(3.1, 3.7, a); me.root.position.set(1.44 + .5 * off, .84 + .012 * Math.sin(a * 5.1) - 2.1 * off * off, .36 + .5 * off); me.root.rotation.z = -.5 * off; }
+    if (a > 1.75) { s.zoom(20 * smooth(1.8, 2.5, a) * (1 - smooth(3.0, 3.3, a))); me.look.head = smooth(1.75, 2.1, a); me.look.tilt = .55 * smooth(1.85, 2.3, a); }
+    if (s.on("again", 3.1)) { s.say("straw", { at: s.beside(1.6, .8, .7) }); s.say("hit", { at: s.beside(1.6, .2, .9), wait: .45, gain: .6 }); } if (s.on("again", 3.9)) me.show(false); if (s.on("again", 4.1)) { s.mine("relief"); s.partner("go", .4); }
+  }
 }
 
 // ---- 1b. Granny, who only wants to see you home -----------------------------------------------------
@@ -118,49 +135,20 @@ function granny(s) {
   function kind(H) { if (s.on("house", N.blow)) { lit = 0; s.say("puff", { at: s.eyes(she) }); } if (s.on("house", N.fence - .4)) { stand(-4.4, .05, .4); she.set(posed(POSE.stoop, holding)); } if (s.on("house", N.fence)) lit = 1; if (H > N.fence && H < N.puff) { s.look(s.eyes(she, -.1), .8, 1); she.root.rotation.y = s.towards(she.root.position); } if (s.on("house", N.puff)) { lit = 0; she.show(false); s.say("puff", { at: s.eyes(she) }); } }
 }
 
-// ---- 2. The spider tunnel ------------------------------------------------------------------------------
-function spiders(s) {
-  const { set, stage } = s, big = s.actor("spider", "big"), tiny = s.actor("spider", "hand"), few = [0, 1, 2].map((i) => s.actor("spider", `rail${i}`)); big.root.scale.setScalar(1.95); tiny.root.scale.setScalar(.19); s.undo(() => { set.shut.visible = false; }); few.forEach((f, i) => f.root.scale.setScalar(.17 + .05 * i)); const thread = s.thread(), hand = V();
-  const dark = big.mesh.material.uniforms.uTint.value, own = dark.clone(); s.undo(() => dark.copy(own)); s.aboard(big); s.aboard(tiny); few.forEach((f) => s.aboard(f)); let y = 5, vy = 0; const all = [set.back, ...set.low];
-  return (d, dt, t) => {
-    s.dread(.42 + .36 * smooth(-6, 1, d)); s.bed("swarm", .55 * smooth(-10, -4, d) * (1 - smooth(6, 10, d)), { at: s.at(0, 3.6, -d - 1) }); s.bed("flies", .3 * smooth(-8, -3, d) * (1 - smooth(5, 9, d)));
-    const q = set.moving, w = clamp(1 - Math.abs(d + 2.2) / 5), kick = Math.max(0, Math.sin(t * 2.1)) ** 6 * w; q.rotation.set(.07 * Math.sin(t * 1.9) + .16 * kick * Math.sin(t * 19), .3 * Math.sin(t * .7), .06 * Math.sin(t * 1.4) + .14 * kick * Math.sin(t * 23));
-    // ahead of you, on the web that closes the far end, against the light: the biggest prop they have. It moves one leg. The light fails, and the web is empty
-    if (s.first("waits", d > -12.6)) { s.stand(big, .05, 1.92, -1.2); set.shut.visible = true; dark.copy(own).multiplyScalar(.16); big.root.scale.setScalar(2.35); big.root.rotation.set(PI / 2, set.frame.yaw, .16, "YXZ"); big.curl = .1; big.rear = 0; big.feel = .05; big.twitch = 0; big.show(true); } const w0 = s.since("waits");
-    if (w0 >= 0 && w0 < 5.2 && !s.has("gone")) { big.feel = .05 + .5 * smooth(2.5, 2.65, w0) * (1 - smooth(3.0, 3.3, w0)); big.rear = .42 * smooth(2.5, 2.8, w0); s.look(s.at(0, 1.98, -1.2), .95 * smooth(.2, 1.4, w0), 1.1, .3); s.zoom(35 * smooth(.6, 2.2, w0)); if (s.on("waits", 2.5)) { s.say("legs", { at: s.at(0, 2.2, -1.2), gain: .6 }); s.partner("moved", .35); } if (s.on("waits", 3.7)) { s.out([...all, s.head, s.candle], .62); s.torch(0, .62); s.say("buzz", { at: s.at(.7, 3.5, -8) }); s.first("gone"); } }
-    if (s.on("gone", .3)) { big.show(false); set.shut.visible = false; dark.copy(own); big.root.scale.setScalar(1.95); s.say("legs", { at: s.at(-.4, 4, -3), gain: 1.1 }); s.hold(1.3); } const g0 = s.since("gone"); if (g0 >= 0 && g0 < 2.4) { s.look(s.at(0, 1.98, -1.2), .95, 1, .3); s.zoom(35 * (1 - smooth(1.5, 2.4, g0))); } if (s.on("gone", 1.5)) { s.mine("gasp"); s.say("legs", { at: s.beside(.4, 3.9, .2), gain: .8 }); } if (s.on("gone", 2.1)) s.partner("shine");
-    if (d > -6 && !s.has("help") && d < 0) s.look(s.at(-1.6, 2.6, -1), .55 * smooth(-6, -5, d), .5);
-    if (s.first("help", d > -4.6)) { s.say("help-me", { at: s.at(-2, 2.1, -.2), gain: 1.1 }); s.say("bones", { at: s.at(-2, 2.1, -.2), gain: .5 }); } if (s.has("help") && s.since("help") < 3) s.look(s.at(-2, 2.3, -.2), .95, .9); if (s.on("help", 1.9)) s.partner("what-is-that");
-    // look at your hand
-    if (s.first("hand", s.since("help") > 3.6)) { tiny.show(true); s.partner("on-your-hand"); } const h = s.since("hand"); if (h >= 0 && h < 3.4) { const L = stage.body.hands.left; L.spot(lerp(-.05, .075, clamp(h / 2)), .012 * Math.sin(h * 3), .026, hand); stage.wagon.worldToLocal(hand); tiny.root.position.copy(hand); tiny.root.rotation.y = PI + .4 * Math.sin(h * 2); if (h > .5 && h < 2.3) s.look(stage.wagon.localToWorld(hand.clone()), 1, 1.5, .5); }
-    if (s.on("hand", 2.15)) { s.act("shake"); s.mine("yelp"); s.fright(.5, { act: null }); s.say("sleeve", {}); } if (s.on("hand", 2.35)) tiny.show(false);
-    // and up, into its face: seen whole; nearer, after a blink; and then between your own fingers
-    if (!s.gentle && s.first("drop", s.since("hand") > 3.7)) { big.show(true); thread.visible = true; y = 5.2; vy = 0; s.aboard(big); big.root.rotation.order = "XYZ"; s.say("hiss", { at: s.beside(.1, 2.6, .6), gain: 1.3 }); s.say("shriek", { at: s.beside(.1, 2.6, .6), gain: .9, rate: 1.25 }); s.say("stab", {}); big.rear = 0; big.feel = 1; }
-    const b = s.since("drop"); if (b >= 0 && b < 5.2) {
-      // it comes down reared, its legs shut and the marked belly to you; they open; and when you have blinked it is its face that is there
-      const up = b > 2.75, down = smooth(.42, .54, b), goal = up ? 6.6 : lerp(2.42, 2.12, down) + .03 * Math.sin(b * 7), k = up ? 11 : 190, near = lerp(.44, .56, down) + .1 * smooth(1.05, 1.5, b) + .02 * Math.sin(b * 5); vy += ((goal - y) * k - vy * (up ? 5 : 15)) * dt; y += vy * dt;
-      big.root.position.set(.12 + .03 * Math.sin(b * 3.1), y, near); big.curl = .85 * (1 - smooth(.12, .3, b)) + .7 * smooth(2.75, 3.1, b); big.rear = down * (.8 + .2 * Math.sin(b * 6)) * (up ? 1 - smooth(2.75, 3.1, b) : 1); big.root.rotation.set(lerp(-1.18, .86 * big.rear, down) - (up ? 1.1 * smooth(2.8, 3.2, b) : 0) + .06 * Math.sin(b * 4.4), .1 * Math.sin(b * 2.3), .05 * Math.sin(b * 3.7)); big.twitch = b < .5 ? 1 : .25; big.hurry = 1.6;
-      thread.position.set(big.root.position.x, y + .3, big.root.position.z - .22); thread.scale.set(1, 5, 1); if (b < 2.7) s.look(s.beside(.12, 2.3, near), 1, 3.4, .75); else if (b < 3.5) s.look(s.beside(.12, 3.6, near), .8, 1.4, .3); if (b > 5) { big.show(false); thread.visible = false; }
-    }
-    if (s.on("drop", .13)) { s.strike(() => s.beside(.42, 2.02, 1.02), [.92, 1, .7], 2.2, 3.4); s.fright(1, { at: s.beside(.1, 2.3, .3), burn: .3 }); s.mine("scream"); s.partner("scream", .3); } if (s.on("drop", 1.2)) { s.act("ward", { at: V(-.02, 1.92, .55) }); s.say("legs", { at: s.beside(.1, 2.4, .8) }); s.mine("whimper"); } if (s.on("drop", 2.85)) s.say("legs", { at: s.beside(.1, 3.6, .4) }); if (s.on("drop", 3.9)) { s.act("brush"); s.say("web", {}); }
-    // and more of them, along the bar
-    if (s.first("few", d > -2)) few.forEach((f) => f.show(true)); few.forEach((f, i) => { if (!s.has("few")) return; const u = (t * (.33 + .07 * i) + i * .37) % 1, side = i % 2 ? 1 : -1; f.root.position.set(side * 1.2, 1.79, lerp(-1.8, 1.4, i === 1 ? 1 - u : u)); f.root.rotation.y = i === 1 ? PI : 0; f.hurry = 1.6; }); if (s.first("fewer", d > 7)) few.forEach((f) => f.show(false));
-  };
-}
-
 // ---- 3. The bride, who moves only while you cannot see her -------------------------------------------------
 function bride(s) {
-  const { set, stage } = s, she = s.actor("bride"), L = set.levels, lights = set.light, all = [lights.moon, lights.hall, lights.porch, lights.rose]; const glow = (v) => { for (const k in L) if (k !== "watch") L[k].value = v * (k === "candle" ? 1 : .8); L.watch.value = 0; }; glow(1); she.look.at = stage.camera.position; she.look.head = 0; let stage3 = 0; const eyes = s.shine(she);
+  const { set, stage } = s, she = s.actor("bride"), L = set.levels, lights = set.light, all = [lights.moon, lights.hall, lights.porch, lights.rose]; const glow = (v) => { for (const k in L) if (k !== "watch") L[k].value = v * (k === "candle" ? 1 : .8); L.watch.value = 0; }; glow(1); she.look.at = stage.camera.position; she.look.head = 0; let stage3 = 0; const eyes = s.shine(she), walks = s.bought("bride-procession");
   const stand = (p, pose) => { s.stand(she, p.x, p.y, p.z, 0); she.root.rotation.y = s.towards(she.root.position); she.set(pose); she.settle(); she.show(true); eyes.value = 1.3; };
   return (d, dt, t) => {
     s.dread(.34 + .46 * smooth(-9, 0, d)); s.bed("choir", .4 * smooth(-16, -9, d) * (1 - smooth(-6, -4, d)), { at: s.at(-10, 4, 0) }); s.bed("weeping", .7 * smooth(-10, -7, d) * (s.has("lost") ? 0 : 1), { at: she.mesh.visible ? s.eyes(she) : s.at(-10.4, 5, 0) }); s.bed("pulse", .5 * smooth(-5, -1, d) * (s.has("face") ? 0 : 1));
     if (!s.has("lost") && d > -13) s.look(stage3 ? s.eyes(she, .0) : s.at(-10, 4.4, 0), .9 * smooth(-13, -10, d), stage3 ? .95 : .5); if (stage3 && !s.has("lost")) s.zoom([0, 34, 30, 19][stage3]); else if (s.has("shows") && !stage3) s.zoom(10);
     if (s.first("storm", d > -12.5)) { s.flash(1); s.say("thunder", { gain: .9 }); } if (s.first("shows", d > -10.4)) { L.watch.value = 1; s.say("bowed", { gain: .6 }); } if (s.on("shows", 1.2)) s.partner("shine");
     const steps = [["one", -7.6, .5, () => { L.watch.value = 0; L.door.value = 1; stand(set.spots.door, posed(POSE.grieve, {})); }], ["two", -5.4, .6, () => { stand(set.spots.steps, posed(POSE.grieve, { head: [.22, 0, -.4] })); }], ["three", -3.5, .8, () => { stand(V(-4.15, .06, 0), posed(POSE.grieve, { head: [.05, 0, .5], spine: [.02, 0, -.05] })); }]];
-    steps.forEach(([id, at, long, go], i) => { if (s.first(id, d > at && (!i || s.since(steps[i - 1][0]) > 1.9))) { s.out(all, long); glow(0); s.torch(i > 1 ? 0 : .35, long); s.say(i ? "thunder-far" : "buzz", { gain: .8 }); s.hold(long + .4); } if (s.on(id, long * .5)) { stage3 = i + 1; go(); } if (s.on(id, long)) { glow(.8 - i * .3); s.say(["strings", "bowed", "neck"][i] === "strings" ? "whoosh" : ["", "bowed", "neck"][i], { at: s.eyes(she), gain: .7 }); if (i === 1) s.partner("keep-light"); if (i === 2) s.mine("whimper"); } });
+    steps.forEach(([id, at, long, go], i) => { if (!walks && i) return; if (s.first(id, d > at && (!i || s.since(steps[i - 1][0]) > 1.9))) { s.out(all, long); glow(0); s.torch(i > 1 ? 0 : .35, long); s.say(i ? "thunder-far" : "buzz", { gain: .8 }); s.hold(long + .4); } if (s.on(id, long * .5)) { stage3 = i + 1; go(); } if (s.on(id, long)) { glow(.8 - i * .3); s.say(["strings", "bowed", "neck"][i] === "strings" ? "whoosh" : ["", "bowed", "neck"][i], { at: s.eyes(she), gain: .7 }); if (i === 1) s.partner("keep-light"); if (i === 2) s.mine("whimper"); } });
     if (s.has("two")) for (const q of set.leaves) q.leaf.rotation.y = (q.side > 0 ? -PI / 2 : PI / 2) + q.side * 1.35 * smooth(0, 2.2, s.since("two")); if (s.on("two", .1)) s.say("gate", { at: s.at(-3.4, 1, 0), gain: .7 });
     // the light goes for good: she is not at the gate. She is not anywhere.
-    if (s.first("lost", s.since("three") > 2.7)) { s.out(all, 2.2); glow(0); s.torch(0, 1.5); s.say("click", {}); s.hold(1.6); s.say("silk" in stage ? "hush" : "brush", { at: s.beside(-1.6, 1.6, .6), gain: .6 }); } if (s.on("lost", .3)) she.show(false); const o = s.since("lost"); if (o > 1.4 && o < 3.1) { s.look(s.at(-4.2, 1.5, 0), 1, 1.0); } if (s.on("lost", 1.8)) s.partner("dont-let-go");
+    if (s.first("lost", s.since(walks ? "three" : "one") > (walks ? 2.7 : 3.4))) { s.out(all, 2.2); glow(0); s.torch(0, 1.5); s.say("click", {}); s.hold(1.6); s.say("brush", { at: s.beside(-1.6, 1.6, .6), gain: .6 }); } if (s.on("lost", .3)) she.show(false); const o = s.since("lost"); if (o > 1.4 && o < 3.1) { s.look(s.at(-4.2, 1.5, 0), 1, 1.0); } if (s.on("lost", 1.8)) s.partner("dont-let-go");
+    if (!walks) { if (!s.gentle) follows(o); return; }
     if (!s.gentle && s.first("face", o > 3.2)) { s.aboard(she); she.set(posed(POSE.grieve, { head: [.34, 0, .16] })); she.look.head = .3; she.look.square = 0; she.bare = 0; she.settle(); she.show(true); eyes.value = 0; s.hold(.6); } const f = s.since("face");
     if (f >= 0 && f < 2.6) {
       // at your shoulder with her head down; then over the rail with her face in yours; when you have blinked, nearer; and when the light has gone her eyes have not
@@ -171,6 +159,14 @@ function bride(s) {
     if (s.on("face", 1.02)) she.to(posed(POSE.over, { head: [-.8, 0, .30], jaw: [2.05], armL: [.42, .9, .5, .7, -.9, 0, 0, .7, .5, .2], armR: [.5, .95, .42, .7, -.9, 0, 0, .7, .5, .2] }), 4, .55);
     if (s.on("face", 2.05)) { s.torch(0, 1.1); s.out(all, 1.4); s.say("click", {}); } if (s.on("face", 2.52)) { she.show(false); she.bare = 0; she.wind.set(0, 0, 0); s.say("whoosh", { at: s.beside(1.4, 2, .8) }); } if (s.on("face", 3.7)) s.mine("relief");
   };
+  // Without her procession she never comes near you. She only stands in the lane that you have just come down, once for each time the sky lights up.
+  function follows(o) {
+    const back = (z, pose) => { const at = s.beside(-.30, 0, z); stage.wood.add(she.root); at.y = stage.lane.height(at.x, at.z); she.root.position.copy(at); she.root.rotation.set(0, s.towards(at), 0); she.set(pose); she.look.head = .6; she.look.square = .7; she.settle(); she.show(true); eyes.value = 0; };
+    if (s.on("lost", 2.5)) { s.say("whisper-found", { at: s.beside(-.42, 2.34, 1.62), gain: 1.1 }); s.hold(1.6); } if (o > 3.1 && o < 8.4) { s.look(s.beside(-.30, 1.55, 5.5), 1, 1.7, .8); s.zoom(20 * smooth(3.4, 4.6, o)); }
+    if (s.on("lost", 4.5)) back(8.6, posed(POSE.grieve, { head: [.10, 0, .30] })); if (s.on("lost", 4.6)) { s.flash(.8); s.say("thunder", { gain: .9 }); s.fright(.35, { act: null }); s.hold(1.2); } if (s.on("lost", 5.5)) she.show(false);
+    if (s.on("lost", 6.5)) { back(4.3, posed(POSE.float, { hips: [0, 0, 0, .12, 0, 0], head: [-.05, 0, .26], jaw: [1.2] })); she.bare = 1; } if (s.on("lost", 6.6)) { s.flash(1); s.say("thunder", { gain: 1.1 }); s.say("wail", { at: s.beside(-.3, 1.7, 4.3), gain: 1.1 }); s.strike(() => s.beside(-.1, 2.4, 2.4), [.66, .92, 1], 1.2, .9, .5); s.fright(.85, { at: s.beside(-.3, 1.8, 4), left: false }); s.mine("scream", .8); s.partner("go", .5); }
+    if (o > 6.5 && o < 7.8) eyes.value = 1.6 * smooth(7.7, 7.2, o); if (s.on("lost", 7.4)) { s.torch(.05, .5); s.say("click", {}); } if (s.on("lost", 7.75)) { she.show(false); she.bare = 0; eyes.value = 0; } if (s.on("lost", 9.2)) s.mine("relief");
+  }
 }
 
 // ---- 4. The breakdown: he has been on the wagon all along -------------------------------------------------
@@ -242,8 +238,10 @@ function clearing(s) {
 // ---- 5. A sheet between two poles, and on it the lane behind you, as a camera has it. You are in the picture. So is something else.
 // Its moments, in seconds from when you have seen what the sheet shows.
 export const SHOWN = Object.freeze({ zoom: 1.2, rise: 3.0, seen: 5.9, turn: 6.2, back: 7.7, hands: 8.5, felt: 9.7, lean: 10.1, stare: 11.3, burn: 12.3, dark: 13.05, call: 14.2, round: 14.65, face: 15.7, gone: 16.6, light: 17.2 });
+// And as it goes when the pursuit has not been bought: you see it standing over you, and the film burns before it has laid a hand on you.
+export const GLIMPSED = Object.freeze({ ...SHOWN, hands: 96, felt: 96.5, lean: 97, stare: 98, burn: 9.9, dark: 10.65, call: 11.9, round: 12.6, face: 13.6, gone: 0, light: 13.6 });
 function pursuit(s) {
-  const { set, stage } = s, L = set.light, { film } = set, { wagon } = stage, B = SHOWN, kin = stage.voice === "f" ? "mate-f" : "mate-m", it = s.actor("hood"), you = stage.models.has(kin) ? createMate(stage, kin, "you", { x: SEAT.x, side: -1 }) : null, lens = V(), p = V(), q = V(), way = V(), side = V(), seen = V(), cold = [.78, .93, 1.05], UP = V(0, 1, 0);
+  const { set, stage } = s, L = set.light, { film } = set, { wagon } = stage, B = s.bought("spectral-burst") ? SHOWN : GLIMPSED, kin = stage.voice === "f" ? "mate-f" : "mate-m", it = s.actor("hood"), you = stage.models.has(kin) ? createMate(stage, kin, "you", { x: SEAT.x, side: -1 }) : null, lens = V(), p = V(), q = V(), way = V(), side = V(), seen = V(), cold = [.78, .93, 1.05], UP = V(0, 1, 0);
   const idle = { ...both(.12, -.97, .1, .1, 0, .5, .1), legL: [0, 0, 0, 0, 0, 0], legR: [0, 0, 0, 0, 0, 0] }, risen = posed(POSE.float, { hips: [0, 0, 0, .05, 0, 0], spine: [.12, 0, 0], head: [.42, 0, 0], jaw: [0], ...idle }), bent = posed(POSE.float, { hips: [0, 0, 0, .12, 0, 0], spine: [.52, 0, .05], head: [.34, 0, .06], jaw: [0], ...both(.35, .15, .7, .5, -.2, .4, .5, .2) });
   // Its hands, as you have them: at the two edges of what you can see.
   const BIG = 1.1, edges = [-1, 1].map((k) => s.inner({ parent: wagon, shoulder: V(SEAT.x + k * .24, 2.40, 1.80).divideScalar(BIG), side: k, build: "m", skin: 1, tone: [.10, .085, .065], size: BIG })), grips = [.25, .85].map((u) => GRIPS.splay.map((f, i) => f.map((v, j) => lerp(v, GRIPS.claw[i][j], u))));
@@ -276,7 +274,7 @@ function pursuit(s) {
     if (s.on("shown", B.turn + .8)) { it.set(bent); it.look.head = 0; }
     // and on the sheet it is over you; and those are its hands
     if (S > B.turn + .8 && S < B.dark) {
-      const near = smooth(B.back, B.lean, S), lean = smooth(B.lean, B.stare - .1, S), stare = smooth(B.stare, B.stare + .45, S), jaw = smooth(B.stare + .5, B.burn, S);
+      const near = smooth(B.back, B.lean, S), lean = smooth(B.lean, B.stare - .1, S), stare = smooth(B.stare, B.stare + .45, S), jaw = stare * smooth(B.stare + .5, B.burn, S);
       // it puts its face down beside yours, and has all the time in the world; then it finds the lens
       it.look.head = lean; it.look.square = .85 * stare; it.look.tilt = -.24 * lean; seen.copy(stage.wagon.localToWorld(p.set(SEAT.x, 2.28, 1.24))).lerp(film.eye.position, stare); it.to({ hips: [0, 0, 0, lerp(.12, .30, lean), 0, 0], spine: [lerp(.52, .80, lean), 0, .05], head: [lerp(.34, .05, lean), 0, .06], jaw: [.10 * lean + 1.75 * jaw] }, jaw > 0 ? 5 : 2.2, .9, ["hips", "spine", "head", "jaw"]);
       beyond(lerp(SEAT.x, -.135, lean), 1.30, lerp(lerp(.52, .34, near), -.03, lean), lerp(2.60, 2.315, lean) + .02 * Math.sin(t * 1.3) * (1 - stare), it.face ??= V()); it.root.rotation.y = toLens(it.face); s.face(it, wagon.localToWorld(p.copy(it.face)));
@@ -293,7 +291,7 @@ function pursuit(s) {
     if (s.on("shown", B.stare)) { s.say("riser", { gain: .9 }); s.say("neck", { at: s.beside(-.1, 2.35, 1.4), gain: .8 }); }
     if (s.on("shown", B.burn - .1)) s.say("film-burn", { at: s.at(set.projector.x, 1.4, set.projector.z), gain: 1.2 });
     // the film is gone, and every other light with it
-    if (s.first("dark", over)) { it.show(false); s.out([L.altar, L.wash, L.side, L.flood, L.arc, L.ring, s.head, s.candle], B.light - B.dark); s.torch(0, B.light - B.dark - .1); set.lit.value = 0; for (const c of set.ring) c.high = 0; s.mine("gulp"); }
+    if (s.first("dark", over)) { it.show(false); s.out([L.altar, L.wash, L.side, L.flood, L.arc, L.ring, s.head, s.candle], B.light - B.dark); s.torch(0, B.light - B.dark - .1); set.lit.value = 0; for (const c of set.ring) c.high = 0; s.say("gulp", { own: true }); }
     if (over && S < B.face) s.hush(1);
     if (s.on("shown", B.call)) s.say("whisper-look", { at: s.beside(.46, 2.32, 1.30), gain: 1.2 });
     // it is not on the sheet
@@ -340,6 +338,7 @@ function bus(s) {
     const o = H - C.second - .3, open = o < 0 ? 0 : 1 - Math.exp(-o * 3); for (const k of set.doors) k.leaf.rotation.y = k.side * (2.0 * open + .12 * Math.sin(o * 3) * Math.exp(-Math.max(0, o) * .8)) * (H < C.slam ? 1 : 1 - smooth(C.slam, C.slam + .15, H)); if (s.on("tube", C.empty)) { L.hatch.fade(1, .1); L.tube.fade(.5, .1); }
     if (H > C.empty && H < C.dark) { s.look(s.at(-6, 1.5, 4.6), 1, 1.6, .3); s.zoom(22); }
     if (s.gentle) { if (s.on("tube", C.empty + 1.2)) s.partner("go"); return; }
+    if (!s.bought("bus-breakout")) { caged(H); return; }
     // everything goes out, and you can hear how many they are
     if (s.on("tube", C.dark)) { s.out(all, C.torch - C.dark); s.torch(0, C.three - C.dark); s.say("click", {}); s.say("engine-die", { at: s.driver(), gain: .3 }); s.partner("gasp", .3); } const black = H > C.dark && H < C.torch; if (black) s.hush(.9); glow(black || (H < C.back) || (H > C.second && H < C.empty) ? 0 : 1);
     if (s.on("tube", C.left)) feet(-2.4, -.6); if (s.on("tube", C.behind)) { feet(-.6, 3.6); s.partner("go"); } if (s.on("tube", C.right)) { feet(2.3, 1.2); s.jerk(.35); s.say("creak", { at: s.beside(1.2, 1.2, .4) }); }
@@ -364,6 +363,14 @@ function bus(s) {
     if (H > C.look - .4 && H < C.slam + .4) { s.look(s.beside(.3, 1.45, 4.5), 1, 2.6, .7); s.zoom(24 * smooth(C.look, C.look + .8, H)); men.forEach((m) => { m.root.rotation.y = s.towards(m.root.position); }); }
     if (s.on("tube", C.gone)) { s.out(all, .45); s.torch(0, .45); lane.level = 0; men.forEach((m) => m.show(false)); s.say("click", {}); } if (s.on("tube", C.slam)) { s.say("bus-door", { at: s.at(-6, 1.6, 4.6), gain: 1.4 }); L.beacon.fade(0, .4); L.beacon2.fade(0, .4); s.fright(.2, { act: null }); } if (s.on("tube", C.slam + .9)) s.partner("dont-let-go");
   };
+  // Until the breakout has been paid for the bars hold: you hear feet, and when there is light again they are all at the windows beside you, reaching.
+  function caged(H) {
+    const dark = C.dark - .7, hit = dark + 1.7, end = hit + 2.7, e = H - hit; if (s.on("tube", dark)) { s.out(all, 1.7); s.torch(0, 1.7); s.say("click", {}); s.partner("gasp", .3); } if (H > dark && H < hit) { s.hush(.9); s.look(s.at(-5.3, 1.9, -2.6), .9, 2.2); s.zoom(24); } glow((H > dark && H < hit) || H < C.back || (H > C.second && H < C.empty) ? 0 : 1); if (s.on("tube", dark + .3)) feet(-2.6, -.4); if (s.on("tube", dark + 1.1)) s.say("creak", { at: s.at(-5, 1.6, .4), gain: .8 });
+    if (s.on("tube", hit - .3)) men.forEach((m, i) => { seat(m, W[[2, 1, 0][i]]); m.root.position.x = .84; m.set(posed(POSE.lunge, { hips: [0, 0, 0, .12, 0, 0], spine: [.14, 0, 0], head: [-.05, 0, .3 * (i - 1)], jaw: [1.2] })); m.settle(); m.look.square = .5; m.show(true); });
+    if (s.on("tube", hit)) { s.say("fists", { at: s.at(-5.1, 1.9, -.4), gain: 1.5 }); s.say("palms", { at: s.at(-5.1, 1.9, -1.6), gain: 1.4 }); s.say("roar", { at: s.at(-5.1, 1.9, -1), gain: 1.1 }); s.say("chains", { at: s.at(-5.1, 1.6, .5) }); s.strike(() => s.at(-3.9, 2.2, -2.0), [1, .55, .34], 3.4, end - hit, .4); s.fright(.9, { at: s.at(-5, 1.9, -1), left: false }); s.mine("scream", .8); s.partner("scream", .2); s.jerk(.5); }
+    if (e > 0 && H < end) { s.look(s.at(-5.2, 1.95, -1.9), 1, 3.4, .8); s.zoom(40); set.rig.rotation.z = .035 * Math.sin(e * 23) * Math.exp(-(e % 1.3) * 3); men.forEach((m, i) => { m.root.position.x = .84 + .10 * Math.max(0, Math.sin(e * 7 + i * 2.1)); m.to({ jaw: [1.1 + .7 * Math.sin(e * 9 + i * 2)], armL: [.1, .2 + .3 * Math.sin(e * 8 + i), .95, .5, -.7, 0, 0, .4, .6, .2], armR: [.18, .32 + .3 * Math.sin(e * 9 + i * 2 + 1), .9, .5, -.6, 0, 0, .4, .6, .2] }, 9, .7, ["jaw", "armL", "armR"]); }); } if (s.on("tube", hit + 1.3)) s.say("fists", { at: s.at(-5.1, 1.9, -1), gain: 1.2 });
+    if (s.on("tube", end)) { s.out(all, .6); s.say("buzz", { at: s.at(-5, 2.5, 1) }); set.rig.rotation.z = 0; } if (s.on("tube", end + .3)) men.forEach((m) => m.show(false)); if (s.on("tube", end + 1.2)) s.partner("dont-let-go");
+  }
 }
 
 // ---- 7. The forgotten graveyard -------------------------------------------------------------------------------------
@@ -392,7 +399,7 @@ function graveyard(s) {
     // he has heard you
     if (H < B.dark) { s.hush(1); it.to(posed(dig(0), { head: [0, .9 * smooth(.2, B.dark, H), .1], spine: [.34, .3 * smooth(.2, B.dark, H), 0] }), 1.6, 1); it.look.head = smooth(B.turn, B.dark - .2, H); it.look.reach = 2.2; s.look(s.eyes(it), 1, 1.8, .5); s.zoom(44); } if (s.on("stops", B.turn)) s.say("neck", { at: s.eyes(it) });
     if (s.gentle) { if (s.on("stops", B.dark)) { s.out(L, 1.1); s.torch(0, 1); s.say("click", {}); s.partner("dont-let-go", .5); } if (s.on("stops", B.dark + .5)) it.show(false); return; }
-    if (s.on("stops", B.dark)) { s.out(L, B.light - B.dark); s.out([s.head, s.candle], B.light - B.dark); s.torch(0, B.light - B.dark); s.say("thud", { gain: 1.3 }); s.fright(.5, { act: null }); stage.nerves.shut(B.down - B.dark + .1); s.mine("gulp"); s.partner("gasp", .1); }
+    if (s.on("stops", B.dark)) { s.out(L, B.light - B.dark); s.out([s.head, s.candle], B.light - B.dark); s.torch(0, B.light - B.dark); s.say("thud", { gain: 1.3 }); s.fright(.5, { act: null }); stage.nerves.shut(B.down - B.dark + .1); s.say("gulp", { own: true }); s.partner("gasp", .1); }
     // ---- under
     if (s.on("stops", B.down)) { set.pit.visible = true; stage.dream = dream; stage.wood.add(it.root); it.set(posed(POSE.stoop, { spine: [.3, 0, 0], head: [.35, 0, .1] })); it.look.head = .9; it.look.square = .5; tone.copy(own).multiplyScalar(.8); it.show(true); it.settle(); moon.level = 6; }
     if (under) {
@@ -481,4 +488,4 @@ function home(s) {
   };
 }
 
-export const SCENES = Object.freeze({ home: { play: home, from: 0, to: 0 }, gate: { play: gate, from: -40, to: 12 }, scarecrows: { play: scarecrows, from: -15, to: 13 }, granny: { play: granny, from: -11, to: 11 }, spiders: { play: spiders, from: -13, to: 13 }, bride: { play: bride, from: -16, to: 12 }, clearing: { play: clearing, from: -8, to: 40 }, pursuit: { play: pursuit, from: -15, to: 14 }, bus: { play: bus, from: -16, to: 20 }, taken: { play: taken, from: -12.5, to: 19 }, graveyard: { play: graveyard, from: -17, to: 26 }, thicket: { play: thicket, from: -14, to: 26 } });
+export const SCENES = Object.freeze({ home: { play: home, from: 0, to: 0 }, gate: { play: gate, from: -40, to: 12 }, scarecrows: { play: scarecrows, from: -15, to: 13 }, granny: { play: granny, from: -11, to: 11 }, spiders: { play: tunnel, from: -20, to: 24 }, bride: { play: bride, from: -16, to: 12 }, clearing: { play: clearing, from: -8, to: 40 }, pursuit: { play: pursuit, from: -15, to: 14 }, bus: { play: bus, from: -16, to: 20 }, taken: { play: taken, from: -12.5, to: 19 }, graveyard: { play: graveyard, from: -17, to: 26 }, thicket: { play: thicket, from: -14, to: 26 }, fog: { play: fog, from: -7, to: 25 } });

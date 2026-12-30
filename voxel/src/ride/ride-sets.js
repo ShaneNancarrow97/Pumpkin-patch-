@@ -24,7 +24,7 @@ export const GROUNDS = Object.freeze({
   gate: { flats: [[0, 0, 4, 0], [0, -3.6, 4, 0], [0, -7, 3, 0]], clear: [[0, -3.5, 8.6], [-6, -3.5, 5.5], [6, -3.5, 5.5], [0, 3, 6]] },
   scarecrows: { flats: [[-8, -1, 5, .12], [6, -1, 3.6, .1]], clear: [[-8.5, -1, 7], [6, -1, 5.2], [4, 5, 3], [4, -7, 3], [-5, 6, 3]] },
   granny: { flats: [[-8, 0, 4, .15]], clear: [[-8, 0, 5.6], [-4.4, 0, 3], [-4.6, 4.6, 3.2], [-5.4, 7.8, 3], [-4.6, -4.4, 2.8]] },
-  spiders: { flats: [], clear: [[0, 0, 3.4], [0, 5, 3.2], [0, -5, 3.2]] },
+  spiders: { winding: true, flats: [[0, 10, 3, .02], [0, 6, 3, .02], [0, 2, 3, .02], [0, -2, 3.2, .02], [0, -6, 3, .02], [0, -9.5, 3, .02]], clear: [[0, 14, 3.4], [0, 11, 5.4], [0, 8, 6.4], [0, 4.6, 6.6], [0, 1.4, 6.8], [0, -2, 6.8], [0, -5.4, 6.4], [0, -8.4, 6.0], [0, -11.5, 4.6], [1.5, -14, 3.4]] },
   bride: { flats: [[-9.5, 0, 6.4, .1], [-5, 0, 3.4, .05]], clear: [[-10.4, 0, 8], [-5.2, 0, 5.4], [-4.4, 5, 2.6], [-4.4, -5, 2.6]] },
   clearing: { flats: [[-6, 0, 3.4, .1], [6, 0, 3.4, .1]], clear: [[-6, 0, 5.4], [6, 0, 5.4], [-5, 6, 3.4], [5, 6, 3.4], [-5, -7, 3.2], [5, -7, 3.2]] },
   pursuit: { flats: [[-7.6, 0, 4.6, .1]], clear: [[-8, 0, 6.6], [-4.4, 3, 3], [-4.4, -3, 3]] },
@@ -146,30 +146,8 @@ export function granny(shop) {
   return { door, lamp, hall, cold, warm, step: V(X + 1.1, .34, .85), triangles: k.triangles };
 }
 
-// ---- 2. The spider tunnel ------------------------------------------------------------------
-export function spiders(shop) {
-  const k = start(shop, 41), { group, desk } = shop, hoops = [6.2, 4.2, 2.3, .3, -1.7, -3.9, -6];
-  // boughs grown over the lane and into one another
-  const crowns = []; for (const [i, z] of hoops.entries()) { const w = i % 2 ? .3 : -.3, c = span(k, 3.75, 4.25); for (const s of [-1, 1]) bough(k, [[s * 3.5, -.2, z + s * .3], [s * 3.15, 1.5, z + s * .2], [s * 2.6, 2.9, z], [s * 1.3, c - .25, z - s * .12], [-s * .4 + w, c + .1, z - s * .25], [-s * 1.7 + w, c - .1, z - s * .4]], span(k, .2, .29), .07, { twigs: 7, tone: .55, sides: 10 }); crowns.push([w, c, z]); }
-  for (let i = 0; i < 40; i++) { const s = k.r() < .5 ? -1 : 1, z = span(k, -6.5, 6.5), y = span(k, 1.2, 3.8), x = s * (3.4 - (y / 4) ** 2 * 1.5); bough(k, [[x, y, z], [x - s * .2, y + .4, z + span(k, -.6, .6)], [x - s * .7, y + .6, z + span(k, -1.2, 1.2)]], .045, .012, { twigs: 3, tone: .5, sides: 5 }); }
-  // orb webs between them, across the corners and flat against the sides
-  const web = (a, b, c, d) => { const [A, B, C, D] = [a, b, c, d].map((p) => V(...p)); k.sheet("web", 3, 3, (u, v) => { const p = A.clone().lerp(B, u).lerp(D.clone().lerp(C, u), v); p.y -= Math.sin(u * PI) * Math.sin(v * PI) * .06; return p.toArray(); }, { fit: (u, v) => [u, v] }); };
-  for (const [i, z] of [5.2, 3.2, 1.3, -.7, -2.8, -4.9].entries()) for (const s of [-1, 1]) { const h = span(k, 1.1, 1.7), y = span(k, 1.9, 2.4), x = s * 2.95; web([x - s * .1, y - h / 2, z + h * .55], [x - s * .05, y - h / 2, z - h * .55], [x - s * .75, y + h * .62, z - h * .55], [x - s * .75, y + h * .62, z + h * .55]); if (i % 2) web([s * 2.9, 1.7, z - .7], [s * 1.55, 2.2, z - .9], [s * 1.35, 3.6, z - .9], [s * 2.6, 3.4, z - .7]); }
-  web([-2.6, 2.35, -6.0], [2.6, 2.35, -6.0], [1.6, 4.25, -6.0], [-1.6, 4.25, -6.0]); web([-1.9, 2.72, 2.35], [.2, 3.05, 2.35], [.4, 4.2, 2.35], [-1.6, 3.95, 2.35]);
-  // sheets of it: hung over the boughs, and closing the sides
-  const drape = (x0, x1, y0, y1, z0, z1, n = 10) => k.sheet("silk", n, n, (u, v) => { const x = x0 + (x1 - x0) * v, z = z0 + (z1 - z0) * u, y = y1 + (y0 - y1) * v; return [x + .16 * Math.sin(u * 9 + v * 4), y - .22 * Math.sin(u * PI) * (1 - v) + .05 * Math.sin(u * 14), z + .1 * Math.sin(v * 7)]; }, { fit: (u, v) => [u, v], shade: (u, v) => 1.1 - .35 * v });
-  for (const [s, z0, z1] of [[-1, 6.4, 3.6], [1, 5.4, 2.4], [-1, 2.8, -.4], [1, 1.2, -2.2], [-1, -1.4, -4.4], [1, -3, -6.2], [-1, -4.6, -6.6]]) drape(s * 1.5, s * 3.35, .1, 3.9, z0, z1); for (const z of [5.4, 3, .8, -1.4, -3.4, -5.4]) k.sheet("silk", 10, 6, (u, v) => { const x = -2.3 + 4.6 * u; return [x, 4.15 - .5 * Math.sin(u * PI) * v - (x * x) * .12, z + (v - .5) * 1.9]; }, { fit: (u, v) => [u, v] });
-  strips(k, -1.5, 1.5, 4.0, 4.6, { long: [.7, 1.55], wide: [.02, .09], count: 20, m: "silk", tone: 1 }); strips(k, -1.7, 1.7, 3.95, -.4, { long: [.6, 1.5], wide: [.02, .1], count: 22, m: "silk", tone: 1 }); strips(k, -1.7, 1.7, 3.95, -4.8, { long: [.6, 1.4], wide: [.02, .1], count: 20, m: "silk", tone: 1 });
-  // what they have put by
-  const kept = [[-2.5, 1.35, 3.6, 1.7, .06, false], [2.55, 1.2, 1.9, 1.75, -.05, true], [-2.35, 1.5, -2.3, 1.55, .1, true], [2.4, 1.45, -3.5, 1.7, 0, false], [2.7, 1.0, 5.4, 1.1, .12, true]]; for (const [x, y, z, h, roll, down] of kept) { roped(k, [x * .8, 4.0, z], [x, y + h * .5, z], { m: "linen", r: .008, tone: .8 }); bundle(k, x, y + (down ? h * .5 : -h * .45), z, { high: h, wide: .23, roll, down, silk: true, ties: 7, turn: k.r() * 6, tone: [.30, .30, .26] }); }
-  const moving = new THREE.Group(), q = createKit({ seed: 42 }); roped(q, [0, 0, 0], [0, -1.6, 0], { m: "linen", r: .009, tone: .8 }); bundle(q, 0, -3.15, 0, { high: 1.68, wide: .24, silk: true, ties: 7, tone: [.32, .31, .27] }); moving.add(q.build(shop.of, { name: "still alive" })); moving.position.set(-2.0, 4.25, -.2); group.add(moving);
-  for (const [x, y, z, n] of [[-2.9, 1.0, 1.4, 11], [2.95, .7, -.6, 13], [2.7, 2.9, 3.3, 8], [-2.75, 2.8, -3.6, 9], [-3.0, .3, -5.2, 12]]) for (let i = 0; i < n; i++) { const a = k.r() * 6.28, b = k.r() * 2, r = span(k, .055, .12); k.at({ x: x + Math.cos(a) * .2 * k.r(), y: y + b * .12, z: z + Math.sin(a) * .24 }, () => { k.turned("linen", [[0, -r], [r * .7, -r * .7], [r, 0], [r * .7, r * .7], [0, r]], { sides: 9, tone: [.72, .74, .58] }); }); }
-  group.add(k.build(shop.of, { name: "spiders" }));
-  const low = [[-2.7, .25, 2.6, [-.9, 3.6, 1.6]], [2.7, .25, -1.2, [.8, 3.7, -2.2]], [-2.7, .25, -4.6, [-.6, 3.6, -5.2]]].map(([x, y, z, look], i) => desk.beam({ group, at: [x, y, z], look, colour: gel(i === 1 ? "sick" : "bile", 26), wide: 46, soft: .8, flick: "breath" })), back = desk.beam({ group, at: [.7, 3.5, -10.6], look: [-.1, 1.9, 2], colour: gel("sick", 210), wide: 30, soft: .7, shadow: true });
-  // the web that closes the lane, with its owner in the middle of it (the scene puts it there); it is gone when the light comes back
-  const own = createKit({ seed: 43 }), shut = new THREE.Group(); own.sheet("web", 6, 6, (u, v) => [-2.15 + 4.3 * u, .28 + 3.35 * v - .05 * Math.sin(u * PI), -1.32 + .10 * Math.sin(u * PI) * Math.sin(v * PI)], { fit: (u, v) => [u, v] }); shut.add(own.build(shop.of, { name: "its own web" })); shut.visible = false; group.add(shut);
-  return { moving, low, back, crowns, kept, shut, triangles: k.triangles };
-}
+// ---- 2. The spider tunnel: a building of its own (ride-culvert.js) ----------------------------
+export { culvert as spiders } from "./ride-culvert.js";
 
 // ---- 3. The bride's manor --------------------------------------------------------------------
 // How much of a pane a woman standing behind it leaves lit: head, veil, shoulders and skirts.
@@ -220,6 +198,9 @@ export function bride(shop) {
   const pour = shop.smoke.pour(() => V(X + 1.6, .5, Math.sin(shop.stage.time * 2.3) * .8), { way: [.7, .02, 0], thick: 1.1, size: .6, grow: .8, every: .6, life: 5 });
   return { door, leaves, levels, light, candles, table: T, pour, spots: { window: V(X - .3, 4.45, 0), hall: V(X - 1.1, G + .02, 0), door: V(X + .7, G + .06, 0), steps: V(X + 2.9, .1, 0), gate: V(-3.9, .06, 0) }, triangles: k.triangles };
 }
+
+// ---- Nothing at all, and fog on it --------------------------------------------------------------
+export function fog() { return {}; }
 
 // ---- 4. The clearing where the engine dies ----------------------------------------------------
 export function clearing(shop) {

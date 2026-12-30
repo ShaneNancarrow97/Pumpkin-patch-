@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import * as THREE from "three";
 import { createLane } from "../src/ride/ride-lane.js";
 import { castOff } from "../src/ride/ride-stage.js";
+import { EVERYTHING, setsFor } from "../src/ride/ride-bill.js";
 import { createNerves } from "../src/ride/ride-nerves.js";
 import { TAKEN, belowTheWaist } from "../src/ride/ride-taken.js";
 
@@ -10,8 +11,7 @@ test("you are taken once, between the bus and the graveyard, and never on a gent
   const places = castOff(createLane(2)), id = places.map((p) => p.id), i = id.indexOf("taken");
   assert.equal(id.filter((n) => n === "taken").length, 1); assert.equal(id[i - 1], "bus"); assert.equal(id[i + 1], "graveyard");
   assert.ok(places[i].at - places[i - 1].at > 28 && places[i + 1].at - places[i].at > 28, "each scene has the lane to itself");
-  assert.ok(!castOff(createLane(2), { taken: false }).some((p) => p.id === "taken"));
-  for (const level of [0, 1]) assert.ok(castOff(createLane(level)).filter((p) => p.id === "taken").length <= 1);
+  assert.ok(!setsFor(EVERYTHING, true).includes("taken")); for (const level of [0, 1]) assert.ok(!setsFor({ ...EVERYTHING, level }).includes("taken"), "only on the longest way round");
 });
 
 test("everything happens in order, and you are back on the wagon", () => {

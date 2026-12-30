@@ -11,7 +11,7 @@ export function createNerves({ seed = 1, gentle = false } = {}) {
     fear: .12, dread: .12, shock: 0, adrenaline: 0, heart: 0, pulse: 0, bpm: HEART.calm, breath: 0, breathing: 0, held: 0, gasp: 0, open: 1, squeeze: 0, daze: 0, tremble: 0, panic: 0, dart: null, gentle,
     beats: 0, breaths: 0, startles: 0,
   };
-  let blinkIn = 3, blink = null, shutFor = 0, since = 99, flinch = 0, staring = 0, wide = 0, next = 0, side = 1;
+  let blinkIn = 3, blink = null, shutFor = 0, since = 99, flinch = 0, staring = 0, wide = 0, sharp = 0, next = 0, side = 1;
   const events = [];
   return Object.assign(n, {
     // A fright: `power` 0 to 1. A flinch at once; the lids only slam when you have seen what it was. The breath goes, the heart trips.
@@ -27,6 +27,8 @@ export function createNerves({ seed = 1, gentle = false } = {}) {
     stare(seconds) { staring = Math.max(staring, seconds); },
     // Too frightened to shut them at all, whatever happens, for this long.
     wide(seconds) { wide = Math.max(wide, seconds); blinkIn = Math.max(blinkIn, seconds); },
+    // And every hair of it is seen: a fright does not blur the sight, for this long.
+    keen(seconds) { sharp = Math.max(sharp, seconds); },
     // `dread` is how bad things are just now. Hands back what happened: beats, breaths, startles.
     tick(dt, dread = n.dread) {
       n.dread = clamp(dread) * (n.gentle ? .6 : 1); since += dt; wide = Math.max(0, wide - dt); n.shock = Math.max(0, n.shock - dt * (.55 + .5 * (1 - n.shock))); n.adrenaline = Math.max(0, n.adrenaline - dt * .028);
@@ -44,7 +46,7 @@ export function createNerves({ seed = 1, gentle = false } = {}) {
       else if (staring > 0) { staring -= dt; blinkIn = Math.max(blinkIn, .5); }
       else if ((blinkIn -= dt) <= 0) { blink = { t: 0, down: .075, hold: .03, up: .14 }; blinkIn = (2.4 + r() * 4.2) * (1 + 1.4 * n.dread); if (n.shock > .1) blinkIn += 1; }
       if (shutFor > 0) { shutFor = Math.max(0, shutFor - dt); shut = Math.max(shut, .985); } n.open = 1 - shut;
-      n.squeeze = clamp(.3 * smooth(.5, 1, n.fear) + .34 * n.shock ** 2); n.daze = clamp(n.shock * smooth(1.6, .05, since) * .9 + .25 * smooth(.8, 1, n.fear) * (.5 + .5 * Math.sin(n.heart * 6.28))); n.tremble = clamp(.06 + .9 * n.fear ** 1.6 + .4 * n.shock);
+      n.squeeze = clamp(.3 * smooth(.5, 1, n.fear) + .34 * n.shock ** 2); n.daze = clamp(n.shock * smooth(1.6, .05, since) * .9 + .25 * smooth(.8, 1, n.fear) * (.5 + .5 * Math.sin(n.heart * 6.28))); if (sharp > 0) { sharp -= dt; n.daze *= .12; } n.tremble = clamp(.06 + .9 * n.fear ** 1.6 + .4 * n.shock);
       return events.splice(0);
     },
   });
