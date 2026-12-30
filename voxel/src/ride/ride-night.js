@@ -61,8 +61,8 @@ float keySees(vec3 at, vec3 n, vec2 pixel, float soft) {
   float a = dither(pixel) * 6.2832, s = uKeyTexel * soft; vec2 r = vec2(cos(a), sin(a)) * s, q = vec2(-r.y, r.x) * .55;
   return (texture(uKeyMap, vec3(p.xy + r, p.z)) + texture(uKeyMap, vec3(p.xy - r, p.z)) + texture(uKeyMap, vec3(p.xy + q, p.z)) + texture(uKeyMap, vec3(p.xy - q, p.z))) * .25;
 }
-// How thin the torch has spread itself, this far off. Within a few metres it stays the same: the eye behind it narrows.
-float spent(float d2) { float d = d2 + .9; return sqrt(d * d + 60.); }
+// How thin the torch has spread itself, this far off. Within a few metres it stays the same, and nearer than that it grows weaker again: the eye behind it narrows.
+float spent(float d2) { float d = d2 + .9; return sqrt(d * d + 60.) * mix(2.4, 1., smoothstep(.2, 3.4, d2)); }
 // The beam of an old torch: a hard bright middle, a paler ring round it, and a weak wide spill with faint rings from the reflector.
 float beam(float c) {
   float a = sqrt(max(0., 2. - 2. * c)) / ${TORCH.wide.toFixed(3)};
@@ -169,7 +169,7 @@ const SHINE = /* glsl */`
   vec3 sum = body * mix(uGround, uSky, N.y * .5 + .5) * dark + lit(uMoonAim, uMoonColour * dark);
   if (uFlashColour.x + uFlashColour.y > 0.) sum += lit(uFlashAim, uFlashColour * mix(dark, 1., .4));
   { vec3 to = uTorchAt - vAt; float d2 = dot(to, to); vec3 L = to * inversesqrt(d2); float c = dot(-L, uTorchAim);
-    if (c > ${Math.cos(TORCH.wide * 1.02).toFixed(4)} && uTorchColour.x > 0.) sum += lit(L, uTorchColour * beam(c) / spent(d2) * torchSees(vAt, normalize(vN), gl_FragCoord.xy) * mix(dark, 1., .5)); }
+    if (c > ${Math.cos(TORCH.wide * 1.02).toFixed(4)} && uTorchColour.x > 0.) sum += lit(L, uTorchColour * TORCHED * beam(c) / spent(d2) * torchSees(vAt, normalize(vN), gl_FragCoord.xy) * mix(dark, 1., .5)); }
   { vec3 to = uNearAt - vAt; float d2 = dot(to, to); if (d2 < 2.2) sum += lit(to * inversesqrt(d2), uNearColour / (d2 + .1) * smoothstep(2.2, .5, d2)); }
   { vec3 to = uHeadAt - vAt; float d2 = dot(to, to); vec3 L = to * inversesqrt(d2); float c = dot(-L, uHeadAim); if (c > .55) sum += lit(L, uHeadColour * smoothstep(.55, .95, c) / (d2 + 1.)); }
   for (int i = 0; i < uSpots; i++) { vec3 to = uSpotAt[i] - vAt; float d2 = dot(to, to); vec3 L = to * inversesqrt(d2); float s = cone(i, -L); if (s > .002) { if (i == 0) s *= keySees(vAt, normalize(vN), gl_FragCoord.xy, 1.6); sum += lit(L, uSpotColour[i] * s / (d2 + 1.) * mix(dark, 1., .4)); } }
@@ -246,7 +246,7 @@ const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 const level = new THREE.DataTexture(new Uint8Array([128, 128, 160, 255]), 1, 1); level.needsUpdate = true;
 export function nightMaterial(night, surface, o = {}) {
   const defines = {}; if (o.wet) defines.WET = (+o.wet).toFixed(2); if (o.metal) defines.METAL = (+o.metal).toFixed(2);
-  for (const [k, on] of [["SWAY", o.sway], ["THIN", o.thin], ["BOTH", o.both], ["SKIN", o.skin], ["SHADED", o.shaded || o.ember], ["REST", o.rest || o.ember], ["CUT", o.cut], ["EMBER", o.ember], ["EMBERS", o.embers], ["BRUSH", o.brush]]) if (on) defines[k] = 1;
+  for (const [k, on] of [["SWAY", o.sway], ["THIN", o.thin], ["BOTH", o.both], ["SKIN", o.skin], ["SHADED", o.shaded || o.ember], ["REST", o.rest || o.ember], ["CUT", o.cut], ["EMBER", o.ember], ["EMBERS", o.embers], ["BRUSH", o.brush]]) if (on) defines[k] = 1; defines.TORCHED = (o.torched ?? 1).toFixed(3);
   const uniforms = { ...night.uniforms, map: surface?.map ?? { value: white }, relief: surface?.relief ?? { value: level },
     uTint: { value: typeof o.tint === "number" && o.tint < 64 ? new THREE.Color().setScalar(o.tint) : new THREE.Color(o.tint ?? 0xffffff) }, uLook: { value: new THREE.Vector3(o.bump ?? 1, o.rough?.[0] ?? 1, o.rough?.[1] ?? 0) }, uGlow: { value: new THREE.Vector3(...(o.glow ?? [0, 0, 0])) }, uSway: { value: o.sway ?? 0 }, uEmber: { value: new THREE.Vector3(...(o.ember ?? [0, 0, 0])) }, uEmberAt: { value: new THREE.Vector3(...(o.emberAt ?? [0, 0, 0])) }, ...(o.uniforms ?? {}) };
   const main = o.ground ? GROUND : PLAIN.replace("PAINT", o.paint ?? "").replace("EXTRA", o.extra ?? "").replace("ALPHA", o.alpha ?? "1.");

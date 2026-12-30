@@ -128,11 +128,11 @@ def nails_long(b, much=.018):
     b.V = V
 
 
-def limbs(b, hidden, feet=False, skin="old_caucasian_male", hands=1500, tint=(.5, .53, .47), keep=.25, dark=.6, dense=1.35):
+def limbs(b, hidden, feet=False, skin="old_caucasian_male", hands=1500, tint=(.5, .53, .47), keep=.25, dark=.6, dense=1.35, flesh=None):
     """The hands (and feet) that show, as layers."""
     keepers = bare(b, hidden); out = []
     for s in "lr":
-        m = keepers * (b.bone(*[f"{h}{x}" if h == "hand" else f"{h}_0{i}_{s}" for h in HAND for i in (1, 2, 3) for x in [f"_{s}"]], f"lowerarm_{s}") > .3); earth = dead_skin(b, tint, keep, eyes=False)
+        m = keepers * (b.bone(*[f"{h}{x}" if h == "hand" else f"{h}_0{i}_{s}" for h in HAND for i in (1, 2, 3) for x in [f"_{s}"]], f"lowerarm_{s}") > .3); earth = flesh or dead_skin(b, tint, keep, eyes=False)
         def work(P, N, c, W, names, s=s, earth=earth):
             H, C, R, g = earth(P, N, c, W, names); tip = W[:, [i for i, n in enumerate(names) if n.endswith(f"_03_{s}") and n.startswith(HAND)]].sum(1); on = np.zeros(len(P))
             for f in HAND[1:]: j = b.J[f"{f}_03_{s}"]; ax = norm(j[2] - j[1]); on += W[:, names.index(f"{f}_03_{s}")] * smooth(.25, 1.0, (P - j[1]) @ ax / np.linalg.norm(j[2] - j[1]))
@@ -213,11 +213,11 @@ def hollow(out):
     build("hollow", b, [suit, shoes, {"name": "coat", "tris": True, "P": P, "Q": F, "W": W, "work": black, "count": 1500, "reach": .02}, {"name": "gourd", "tris": True, "P": P2, "Q": F2, "W": W2, "work": rot, "count": 3300, "dense": 1.7, "reach": .006, "glow": inner}, neck] + limbs(b, hide, hands=1150, tint=(.36, .36, .28), dark=.8, dense=1.0), out, extra=extra)
 
 
-def locks(b, roots, long, seed=0, over=.01, front=.0, wave=.012, steps=26, keep=9):
+def locks(b, roots, long, seed=0, over=.01, front=.0, wave=.012, steps=26, keep=9, worn=0):
     """Hair let fall: every lock leaves its root, gives way to its own weight and lies on whatever is under it."""
     r = np.random.default_rng(seed); N = normals(b.V, triangles(b.h.F[b.h.F.max(1) < 13380])); tree = cKDTree(b.V[:13380]); P = b.V[roots] + N[roots] * .004; D = norm(N[roots] + np.array([0, .1, front])); path = [P]; L = long * (.75 + .5 * r.random(len(roots))); lift = over * (.5 + 1.3 * r.random(len(roots))); ph = r.random((len(roots), 3)) * 9
     for i in range(steps):
-        D = norm(D * .62 + np.array([0, -.55, 0]) + .10 * np.stack([noise(P + ph, .11, 3 + k) for k in range(3)], 1)); Q = P + D * (L / steps)[:, None]; d, j = tree.query(Q); s = ((Q - b.V[j]) * N[j]).sum(1); need = lift * smooth(0, 5, i) + .004; push = np.where((s < need) & (d < .12), need - s, 0); Q = Q + N[j] * push[:, None]; D = norm(Q - P); path.append(Q); P = Q
+        D = norm(D * .62 + np.array([0, -.55, 0]) + .10 * np.stack([noise(P + ph, .11, 3 + k) for k in range(3)], 1)); Q = P + D * (L / steps)[:, None]; d, j = tree.query(Q); s = ((Q - b.V[j]) * N[j]).sum(1); need = lift * smooth(0, 5, i) + .004 + worn * smooth(b.J["neck_01"][1][1] + .10, b.J["neck_01"][1][1] + .02, Q[:, 1]); push = np.where((s < need) & (d < .12), need - s, 0); Q = Q + N[j] * push[:, None]; D = norm(Q - P); path.append(Q); P = Q
     S = np.stack(path, 1); t = np.linspace(0, 1, steps + 1); S = S + wave * t[None, :, None] * np.stack([np.sin(t[None] * (9 + 4 * ph[:, :1] / 9) + ph[:, k:k + 1]) for k in range(3)], -1) * [1, .2, 1]; pick = np.round(np.linspace(0, steps, keep)).astype(int); return S[:, pick]
 
 
@@ -492,3 +492,90 @@ def doll(out):
     ware = lambda P, N, c, W, nm: (-.0006 * np.exp(-(np.abs(noise(P, .02, 11)) / .03) ** 2), np.clip(np.array([.58, .54, .47]) * (1 - .7 * np.exp(-(np.abs(noise(P, .02, 11)) / .03) ** 2) - .3 * smooth(0, .7, fbm(P, .02, 5)))[:, None], 0, 1), np.full(len(P), .24), None); shoe = lambda P, N, c, W, nm: (.0003 * noise(P, .004, 2), np.clip(np.array([.13, .03, .022]) * (1 + .4 * fbm(P, .02, 4) - .8 * (P[:, 1] < .010))[:, None], 0, 1), np.full(len(P), .42), None)
     b.eyes = [J["eye_l"][1], J["eye_r"][1]]; layer = lambda name, P, F, W, work, **k: {"name": name, "tris": True, "P": P, "Q": F, "W": W, "work": work, **k}
     build("doll", b, [layer("suit", P, F, W, motley, count=2200), layer("ruff", RP, RF, RW, frill, snap=False), layer("china", CP, CF, CW, glaze, count=1900, dense=2.8), *EL, layer("hat", HP, HF, HW, felt, count=520), layer("tufts", TP, TF, TW, plain((.20, .05, .02), .8, .5), dense=.5, snap=False), layer("hands", GP, GF, GW, ware, count=900), layer("boots", BP, BF, BW, shoe, count=600)], out, extra=None)
+
+
+# ---- those who ride with you: alive, and as frightened as you are ----
+def living(b, tint=(1, 1, 1), brow=(.018, .012, .009), beard=None, flush=.12, wide=.0030, arch=.010):
+    """Skin with blood in it: pores, a little shine, brows, lashes, and a beard if there is one."""
+    f = b.face; brows = []
+    for s, e in ((1, b.eyes[0]), (-1, b.eyes[1])): brows.append([e + [s * x, y, .03] for x, y in ((-.0195, .0185), (-.010, .0185 + arch * .45), (.002, .0185 + arch * .62), (.014, .0175 + arch * .5), (.024, .0125 + arch * .25))])
+    def work(P, N, c, W, names):
+        l = c @ LUMA; H = np.clip((l - l.mean()) * .006, -.0007, .0006) + .00012 * noise(P, .0011, 3); c = c * np.array(tint); near = b_near(P, b); c = c * (1 + flush * near[:, None] * np.array([.30, -.12, -.12]))
+        strand = .5 + .5 * noise(P * [1.0, .35, .6], .0011, 41); front = (P[:, 2] > f[2] - .035) * (N[:, 2] > .1); m = np.zeros(len(P))
+        for line in brows: q = P * [1, 1, 0]; m = np.maximum(m, slit(q, [a * [1, 1, 0] for a in line], wide))
+        m = np.clip(m * 1.5, 0, 1) * front * (.55 + .45 * strand); lash = np.zeros(len(P))
+        for e in b.eyes: r = np.linalg.norm((P - e) * [.80, 1.25, .5], axis=1); lash = np.maximum(lash, np.exp(-((r - .0128) / .0016) ** 2) * (P[:, 1] > e[1] - .003)); c = c * (1 - .30 * np.exp(-((r - .017) / .008) ** 2) * (P[:, 1] < e[1]))[:, None]
+        hair = np.clip(m + .75 * lash * front, 0, 1)
+        if beard is not None: k = np.clip(beard(P, N) * (.45 + .8 * strand), 0, 1) * .93; hair = np.maximum(hair, k); H = H + .0012 * k * strand
+        c = c * (1 - hair)[:, None] + np.array(brow) * hair[:, None]; return H, np.clip(c, 0, 1), np.clip(.50 + .06 * noise(P, .006, 8) + .25 * hair, .3, .9), None
+    return work
+
+
+def jersey(b, names, hem, thick, collar, cuff=.012, slack=.012, seed=0, step=.0085):
+    """A jumper knitted from the body's own distance: loose at the waist and the elbows, close at hem, wrist and neck."""
+    J = b.J; neck = J["neck_01"][1]; on = b.bone("spine", "clavicle", "upperarm", "lowerarm", "pelvis", "thigh", "neck") > .5; close = Close(b, on[:13380].astype(float)); skin = Close(b, np.ones(13380)); ends = [(J[f"hand_{s}"][1], norm(J[f"hand_{s}"][1] - J[f"lowerarm_{s}"][1])) for s in "lr"]
+    def field(P):
+        y = P[:, 1]; bag = slack * smooth(hem - .01, hem + .07, y) * (.4 + .9 * ridged(P * [1, .55, 1], .075, seed) ** 2); cut = np.maximum(hem - y - .004 * noise(P, .05, seed + 3), y - neck[1] - collar - .5 * (neck[2] - P[:, 2]) * .35); d = close(P) - thick - bag
+        for w, a in ends: t = (P - w) @ a; mine = np.linalg.norm(P - w, axis=1) < .16; cut = np.maximum(cut, np.where(mine, t + cuff, -1))
+        roll = np.maximum(np.abs(skin(P) - .013) - .0085, np.maximum(neck[1] - .004 - y, y - neck[1] - collar - .030 - .16 * (neck[2] + .02 - P[:, 2]))); return np.minimum(np.maximum(d, cut), np.maximum(roll, np.abs(P[:, 0]) - .10))
+    x = max(abs(J["hand_l"][1][0]), abs(J["hand_r"][1][0])) + .06; P, F = skinned(field, [-x, hem - .02, -.32], [x, neck[1] + collar + .10, .32], step, .5); return P, F, follow(b, P, F, len(names))
+
+
+def plainknit(colour, hem, ends, neck, seed=0, rib=.0052, speck=.25):
+    """Wool in rows of small braids, ribbed where it ends."""
+    def work(P, N, c, W, names):
+        a = np.arctan2(P[:, 0], P[:, 2]); arm = np.min([np.abs((P - w) @ x) + 9 * (np.linalg.norm(P - w, axis=1) > .5) for w, x in ends], 0); sleeve = np.min([np.linalg.norm(P - w - np.outer((P - w) @ x, x), axis=1) for w, x in ends], 0) < .085
+        up = np.where(sleeve, arm, P[:, 1]); side = np.where(sleeve, np.arctan2(N[:, 1], N[:, 2]) * .05, a * .15); edge = np.maximum(smooth(.055, .045, np.where(sleeve, arm, P[:, 1] - hem)), smooth(neck - .012, neck - .004, P[:, 1])); u, v = side / rib, up / rib
+        braid = np.abs(np.sin(np.pi * (u + .5 * np.sin(np.pi * 2 * v)))) ; ribs = np.abs(np.sin(np.pi * side / .0105)); k = braid * (1 - edge) + ribs * edge; f = ridged(P * [1, .5, 1], .08, seed + 5) ** 2; H = .0011 * k + .0045 * (f - .4) - .002 * edge
+        C = np.array(colour) * (.45 + .75 * k)[:, None] * (1 + speck * noise(P, .012, seed + 2))[:, None] * (.75 + .4 * f)[:, None]; return H, np.clip(C, 0, 1), np.full(len(P), .93), None
+    return work
+
+
+def worn(tint, keep=.5, seed=1, fold=.0035, pattern=None): return old_cloth(tint, keep, seed=seed, mud=.0201, fold=fold, moth=2, pattern=pattern)
+
+
+SCARED = {"caucasian/eyebrows-left-inner-up": .75, "caucasian/eyebrows-right-inner-up": .75, "caucasian/eye-left-opened-up": .55, "caucasian/eye-right-opened-up": .55, "caucasian/mouth-open": .12}
+
+
+@figure
+def mate_f(out):
+    """Long black hair, a fringe, glasses, a jumper two sizes too big."""
+    b = Body({"macrodetails/caucasian-female-young": 1, "macrodetails/universal-female-young-averagemuscle-averageweight": 1, **SCARED, "head/head-oval": .3}, tall=.99); J = b.J; f = b.face; extra = {"eye_l": ["head", b.eyes[0]], "eye_r": ["head", b.eyes[1]]}; chains = {"hair_l": f + [.10, -.40, .02], "hair_r": f + [-.10, -.40, .02], "hair_b": f + [0, -.42, -.20]}; more = [f"{k}{i}" for k in chains for i in (1, 2, 3)]; names = b.names + list(extra) + more; n = len(names)
+    suit, h1 = b.wear("clothes", "male_casualsuit02"); shoes, h2 = b.wear("clothes", "shoes03"); hem = J["pelvis"][1][1] - .045; neck = J["neck_01"][1]; ends = [(J[f"hand_{s}"][1], norm(J[f"hand_{s}"][1] - J[f"lowerarm_{s}"][1])) for s in "lr"]
+    keep = (suit["P"][:, 1] < hem + .05) & (b.W[:1].sum() > 0) & (np.abs(suit["P"][:, 0]) < .30); q = keep[suit["Q"]].all(1); suit["Q"], suit["T"] = suit["Q"][q], suit["T"][q]
+    suit.update(work=worn((.20, .19, .20), .12, 9), fine=2, count=1100); shoes.update(work=worn((.30, .26, .22), .3, 4, .001), fine=1, count=520, dense=.8); P, F, W = jersey(b, names, hem, .014, .012, slack=.030, seed=3)
+    on = scalp(b, .060); front = on[(b.V[on, 2] > f[2] - .085) & (np.abs(b.V[on, 0]) < .052)]; rest = np.setdiff1d(on, front); dark = (.0125, .0098, .0090)
+    S = locks(b, rest[spread(b.V[rest], 170, 5)], .52, 6, over=.012, front=.25, wave=.026, keep=11, worn=.036); hair, table = hair_layer(b, S, .0118, {k: np.array(v) for k, v in chains.items()}, names, 7, tint=dark, rough=.40); extra.update({k: table[k] for k in more})
+    brow = front[b.V[front, 2] > f[2] - .060]; S2 = locks(b, brow[spread(b.V[brow], 60, 3)], .088, 8, over=.007, front=1.5, wave=.003, steps=20, keep=9); S2 = S2 + np.array([0, 1, 0]) * np.clip(f[1] + .021 + .012 * (np.abs(S2[:, -1:, 0:1]) / .05) ** 2 * -1 - S2[:, -1:, 1:2], 0, .06) * (np.linspace(0, 1, S2.shape[1]) ** 1.5)[None, :, None]; fringe, _ = hair_layer(b, S2, .0076, {"hair_f": f + [0, 0, .02]}, names + ["hair_f1", "hair_f2", "hair_f3"], 9, tint=dark, rough=.40, name="fringe"); W2 = np.zeros((len(fringe["P"]), n)); W2[:, names.index("head")] = 1; fringe["W"] = W2
+    ring = []; far = b.V[:13380][(np.abs(b.V[:13380, 0]) < .02) & (np.abs(b.V[:13380, 1] - f[1]) < .012), 2].max()   # her glasses: two rounds, a bridge, two arms back to the ears
+    for x in b.eyes: s = np.sign(x[0]); c = np.array([x[0] + s * .001, x[1] - .003, far + .006]); t = np.linspace(0, 2 * np.pi, 25); ring.append(c + np.stack([np.cos(t) * .0235, np.sin(t) * .0215, -.004 * np.abs(np.cos(t)) * (np.cos(t) * s > 0)], 1)); ring.append(np.array([c + [s * .0235, .006, -.004], c + [s * .036, .007, -.030], [s * .073, f[1] + .003, f[2] - .085], [s * .073, f[1] - .012, f[2] - .105]]))
+    ring.append(np.stack([np.linspace(b.eyes[1][0] + .022, b.eyes[0][0] - .022, 6), b.eyes[0][1] + .002 + .003 * np.sin(np.linspace(0, np.pi, 6)), np.full(6, far + .008)], 1)); GP, GF, _, _ = tubes(ring, [np.full(len(p), .0016 if len(p) > 9 else .0014) for p in ring], 5, 1); GW = np.zeros((len(GP), n)); GW[:, names.index("head")] = 1
+    skin = living(b, (1.0, .93, .86), wide=.0030); flesh = living(b, (1.0, .93, .86), flush=0, wide=1e-5)
+    build("mate-f", b, [{"name": "jumper", "tris": True, "P": P, "Q": F, "W": W, "work": plainknit((.115, .088, .045), hem, ends, neck[1] + .014, 5), "count": 2700, "dense": 1.25}, suit, shoes, head(b, skin, "young_caucasian_female", 2500, 2.9), cap_of_hair(b, names, on, tint=dark), hair, fringe, {"name": "glasses", "tris": True, "P": GP, "Q": GF, "W": GW, "work": plain((.012, .011, .012), .25, .1), "dense": 1.4, "snap": False}] + eyeballs(b, n, (names.index("eye_l"), names.index("eye_r")), (.10, .052, .026), .0026, .12, white=1.0) + mouth_clean(b) + limbs(b, np.union1d(h1, h2), hands=1000, skin="young_caucasian_female", dark=0, flesh=flesh), out, extra=extra)
+
+
+def mouth_clean(b, count=420):
+    teeth = lambda P, N, c, W, names: (np.zeros(len(P)), np.tile([.56, .52, .44], (len(P), 1)) * (1 - .3 * smooth(-.2, .8, fbm(P, .008, 3)))[:, None], np.full(len(P), .25), None)
+    return [b.part("helper-upper-teeth", "helper-lower-teeth", name="teeth", work=teeth, fine=2, count=count, dense=2.0, snap=False), b.part("helper-tongue", name="tongue", work=plain((.24, .07, .065), .35), fine=2, count=140, dense=1.2, snap=False)]
+
+
+@figure
+def mate_m(out):
+    """A black beanie, a short beard, a dark denim jacket over a hood."""
+    b = Body({"macrodetails/caucasian-male-young": 1, "macrodetails/universal-male-young-averagemuscle-averageweight": 1, **SCARED}, tall=1.0); J = b.J; f = b.face; extra = {"eye_l": ["head", b.eyes[0]], "eye_r": ["head", b.eyes[1]]}; names = b.names + list(extra); n = len(names); neck = J["neck_01"][1]
+    suit, h1 = b.wear("clothes", "male_casualsuit05"); shoes, h2 = b.wear("clothes", "shoes01"); front = lambda P: smooth(.075, .055, np.abs(P[:, 0])) * (P[:, 2] > .02) * smooth(J["pelvis"][1][1] - .02, J["pelvis"][1][1] + .02, P[:, 1])
+    def denim(P, N, c): l = c @ LUMA; jeans = P[:, 1] < J["pelvis"][1][1] - .03; jeans = jeans & (np.abs(P[:, 0]) < .3); k = np.where(jeans, 1.0, .85); C = np.array([.023, .030, .047]) * k[:, None] * (.35 + 1.5 * l / max(1e-3, l.mean()) * .65)[:, None]; w = (front(P) * ~jeans)[:, None]; return C * (1 - w) + np.array([.085, .083, .088]) * (.5 + .6 * l / max(1e-3, l.mean()))[:, None] * w
+    suit.update(work=old_cloth((1, 1, 1), 1, seed=9, mud=.0201, fold=.0035, moth=2, pattern=denim), fine=2, count=3300, dense=1.15); shoes.update(work=worn((.30, .24, .18), .4, 4, .001), fine=1, count=520, dense=.8)
+    # the hood, lying on his back, and its collar round the neck
+    bend = lambda P: np.arctan2(P[:, 0], P[:, 2] - neck[2]); close = Close(b, np.ones(13380)); lie = neck + [0, .035, -.095]
+    HP, HF = skinned(lambda P: np.minimum(blend(np.maximum(np.abs(close(P) - .024 - .012 * smooth(.03, -.03, P[:, 1] - neck[1])) - .010, np.maximum.reduce([neck[1] - .035 - P[:, 1], P[:, 1] - neck[1] - .040 + .038 * smooth(.2, 1.0, np.cos(bend(P))), np.hypot(P[:, 0], P[:, 2] - neck[2]) - .108])), ball(P, lie, (.115, .055, .055)) + .012 * ridged(P * [1, .8, 1], .05, 6), k=.04), 9), neck - [.20, .06, .22], neck + [.20, .13, .16], .0075, .5); HW = follow(b, HP, HF, n, times=12); grey = lambda P, N, c, W, nm: (.003 * ridged(P, .04, 3), np.array([.070, .069, .074]) * (.6 + .5 * ridged(P, .04, 3) + .12 * noise(P, .003, 4))[:, None], np.full(len(P), .95), None)
+    # the beanie: down to the brows, turned up once, a little slack at the crown
+    c = J["head"][1]; low = lambda P: f[1] + .050 - .036 * smooth(.03, -.10, P[:, 2] - f[2] + .06); crown = c + [0, .137, -.062]
+    def beanie(P): d = close(P); y = P[:, 1] - low(P); body = blend(d - .0085, ball(P, crown, (.070, .056, .082)), k=.030); band = np.maximum(d - .0165 + .0012 * np.cos(y * 70), y - .046); return np.maximum(np.minimum(body, band), -y)
+    BP, BF = skinned(beanie, c + [-.14, -.02, -.19], c + [.14, .27, .16], .0055, .5); BW = np.zeros((len(BP), n)); BW[:, names.index("head")] = 1
+    def rib(P, N, col, W, nm): a = np.arctan2(P[:, 0], P[:, 2] - c[2]); y = P[:, 1] - low(P); r = np.abs(np.sin(a * 46)); row = .5 + .5 * np.sin(P[:, 1] * 2300); fold = np.exp(-((y - .047) / .0035) ** 2); return .0012 * r - .002 * fold, np.array([.0145, .0145, .0165]) * (.45 + .8 * r * (.7 + .3 * row))[:, None] * (1 - .6 * fold)[:, None] * (1 + .2 * noise(P, .01, 3))[:, None], np.full(len(P), .95), None
+    lip = (b.V[b.h.groups["helper-upper-teeth"]].mean(0) + b.V[b.h.groups["helper-lower-teeth"]].mean(0)) / 2
+    def beard(P, N):   # round the mouth and over the chin, and a day's growth along the jaw
+        q = P - [0, lip[1], 0]; mouth = np.hypot(P[:, 0] * .78, q[:, 1] * 1.0); ring = smooth(.0165, .0205, mouth) * smooth(.0375, .0315, np.hypot(P[:, 0] * .92, (q[:, 1] + .010) * .92)); chin = smooth(-.018, -.024, q[:, 1]) * smooth(-.068, -.058, q[:, 1]) * smooth(.034, .026, np.abs(P[:, 0])); front = smooth(f[2] - .055, f[2] - .035, P[:, 2]); jaw = .26 * smooth(-.004, -.03, q[:, 1]) * smooth(-.095, -.075, q[:, 1]) * (P[:, 2] > f[2] - .13); side = np.maximum(.75 * smooth(f[2] - .066, f[2] - .076, P[:, 2]) * smooth(f[2] - .100, f[2] - .094, P[:, 2]) * smooth(f[1] - .052, f[1] - .035, P[:, 1]), .95 * smooth(f[2] - .118, f[2] - .126, P[:, 2]) * smooth(f[1] - .062, f[1] - .045, P[:, 1])) * smooth(f[1] + .075, f[1] + .065, P[:, 1]) * (np.abs(P[:, 0]) < .083); return np.clip(np.maximum.reduce([ring * front, chin * front, jaw, side]), 0, 1)
+    skin = living(b, (.98, .90, .84), (.020, .013, .009), beard, wide=.0040, arch=.006); flesh = living(b, (.98, .90, .84), flush=0, wide=1e-5)
+    build("mate-m", b, [suit, shoes, {"name": "hood", "tris": True, "P": HP, "Q": HF, "W": HW, "work": grey, "count": 620}, {"name": "beanie", "tris": True, "P": BP, "Q": BF, "W": BW, "work": rib, "count": 900, "dense": 1.7}, head(b, skin, "young_caucasian_male", 2500, 2.9)] + eyeballs(b, n, (names.index("eye_l"), names.index("eye_r")), (.12, .066, .030), .0026, .12, white=1.0) + mouth_clean(b) + limbs(b, np.union1d(h1, h2), hands=1000, skin="young_caucasian_male", dark=0, flesh=flesh), out, extra=extra)

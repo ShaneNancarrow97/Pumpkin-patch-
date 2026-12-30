@@ -18,7 +18,7 @@ export function buildWagon(materialOf, models) {
   k.board("rust", 0, .66, -2.42, .1, .1, 1.1, { tone: .55 }); for (const s of [-1, 1]) k.board("rust", s * .27, .68, -2.22, .07, .08, .95, { turn: s * .52, tone: .5 });
   // the sides: three rails on five posts, sprung, patched, one split
   for (const s of [-1, 1]) {
-    for (const [i, z] of [-1.93, -.95, .05, 1.02, 1.95].entries()) { const tall = i === 0 ? 1.72 : i === 4 ? 1.02 : .86; k.board("beam", s * 1.27, floor + tall / 2 - .1, z, .085, tall + .2, .1, { tone: .68, loose: 1.6, worn: .012 }); for (const y of [1.16, 1.42, 1.68]) k.bolt(s * 1.314, y, z, "x", s); }
+    for (const [i, z] of [-1.93, -.95, .05, 1.02, 1.95].entries()) { const tall = i === 0 ? 1.72 : i === 4 ? 1.02 : .86; k.board("beam", s * 1.27, floor + tall / 2 - .1, z, .085, tall + .2, .1, { tone: i === 0 ? .30 : .17, loose: 1.6, worn: .012 }); for (const y of [1.16, 1.42, 1.68]) k.bolt(s * 1.314, y, z, "x", s); }
     for (let y = 0; y < 3; y++) {
       const at = 1.16 + y * .26, tone = .66 + ((y * 3 + (s > 0 ? 1 : 0)) % 4) * .07;
       if (s < 0 && y === 2) { k.board("planks", s * 1.215, at, -1.02, .034, .19, 1.95, { tone }); k.board("planks", s * 1.215, at - .05, 1.36, .034, .19, 1.3, { tone, lean: .05 }); for (let i = 0; i < 6; i++) k.board("planks", s * 1.215, at - .07 + i * .026, .03 + (i * 5 % 3) * .05, .02, .02, .22 + (i * 7 % 4) * .06, { tone: 1.1, lean: .1 - i * .03, worn: .004 }); }
@@ -27,10 +27,10 @@ export function buildWagon(materialOf, models) {
     for (const z of [-1.96, 1.98]) k.board("rust", s * 1.29, 1.42, z, .05, .72, .05, { tone: .6 });
   }
   // the front wall, and the bar the lantern hangs from
-  for (let y = 0; y < 4; y++) k.board("planks", 0, 1.1 + y * .205, -1.945, 2.42, .19, .036, { tone: .6 + (y % 3) * .08, loose: 1.4 });
-  k.board("beam", 0, 2.63, -1.93, 2.68, .09, .1, { tone: .66, roll: .012 }); for (const s of [-1, 1]) k.board("beam", s * 1.08, 2.44, -1.93, .05, .5, .06, { roll: s * .78, tone: .6 });
+  for (let y = 0; y < 4; y++) k.board("planks", 0, 1.1 + y * .205, -1.945, 2.42, .19, .036, { tone: .36 + (y % 3) * .05, loose: 1.4 });
+  k.board("beam", 0, 2.63, -1.93, 2.68, .09, .1, { tone: .38, roll: .012 }); for (const s of [-1, 1]) k.board("beam", s * 1.08, 2.44, -1.93, .05, .5, .06, { roll: s * .78, tone: .36 });
   // somebody has kept count on the front board, and somebody else has tried to get out
-  const cut = (x, y, l, lean) => k.board("beam", x, y, -1.924, .006, l, .006, { roll: lean, tone: [1.9, 1.6, 1.3], loose: .4, worn: .002 });
+  const cut = (x, y, l, lean) => k.board("beam", x, y, -1.924, .006, l, .006, { roll: lean, tone: [1.5, 1.26, 1.0], loose: .4, worn: .002 });
   for (let g = 0; g < 3; g++) { for (let i = 0; i < 4; i++) cut(-.86 + g * .17 + i * .028, 1.52, .1, .06 * (i % 2 ? 1 : -1)); if (g < 2) cut(-.82 + g * .17, 1.52, .15, 1.1); }
   for (let i = 0; i < 4; i++) k.sheet("beam", 1, 9, (u, v) => [-1.193 + .001 * u, 1.38 + i * .034 + Math.sin(v * 2.2 + i) * .03 + (u - .5) * .011 * Math.sin(v * PI), .3 - v * .62 - i * .02], { tone: [2, 1.6, 1.25], flip: true });
   // bales to sit on: two a side, and yours across the open tail

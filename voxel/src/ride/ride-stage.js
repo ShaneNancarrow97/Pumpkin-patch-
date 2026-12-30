@@ -92,7 +92,7 @@ export function createRideStage({ models, pictures, level = 0, who = "natalie", 
     // Ask for a sound. `at` is a place in the world, or nothing for one inside your own head.
     say(name, options = {}) { const { at = null, ...more } = options; said.push({ name, at: at ? at.clone() : null, aboard: at?.aboard ? at.aboard.clone() : null, of: at?.of ?? null, t: api.time, ...more }); }, heard: () => said.splice(0),
     // A fright: the nerves take it, the hands do it.
-    fright(power = 1, { at = null, act = "startle", burn = 0, left = true } = {}) { const p = nerves.startle(power), k = api.kick, side = at ? Math.sign(wagon.worldToLocal(at.clone()).x - .13) || 1 : 1; if (!api.steady) { k.vy += side * 1.5 * p; k.vp += 1.9 * p; k.vr += side * -1.1 * p; } if (act) body.act(act, { power: Math.min(1, .35 + p * .75), left, at: at ? wagon.worldToLocal(at.clone()) : null }); if (burn) picture.burn(burn); return p; },
+    fright(power = 1, { at = null, act = "startle", burn = 0, left = true } = {}) { const p = nerves.startle(power), k = api.kick, side = at ? Math.sign(wagon.worldToLocal(at.clone()).x - .13) || 1 : 1; if (!api.steady) { k.vy += side * 1.5 * p; k.vp += 1.9 * p; k.vr += side * -1.1 * p; } if (act) body.act(act, { power: Math.min(1, .35 + p * .75), left, at: at ? wagon.worldToLocal(at.clone()) : null }); if (burn) picture.burn(burn); cues?.company.startled(power, at); return p; },
     // Put the wagon and tractor on the lane with the tractor `along` it.
     place(along) {
       api.along = along; const t = lane.on(along), w = lane.on(along - TOW), h = (d, s) => { const p = lane.on(d, s); return lane.height(p.x, p.z); };

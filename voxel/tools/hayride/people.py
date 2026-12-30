@@ -238,7 +238,7 @@ def mouth_parts(b, count=520):
 FIGURES = {}
 
 
-def figure(f): FIGURES[f.__name__] = f; return f
+def figure(f): FIGURES[f.__name__.replace("_", "-")] = f; return f
 
 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures.py")).read()) if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "figures.py")) else None

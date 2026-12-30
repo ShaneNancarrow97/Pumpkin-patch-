@@ -39,7 +39,7 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
       // --- you
       dread(v) { dread = Math.max(dread, v); }, look: stage.look, zoom(v) { stage.lens = Math.min(stage.lens, -v); }, act: (name, o) => body.act(name, o), hold: (seconds) => nerves.hold(seconds), jerk: (v) => stage.jerk(v), fright: (power, o) => stage.fright(power * (gentle ? .5 : 1), o),
       // --- the company, and things
-      driverAway: (v) => company.away(v),
+      driverAway: (v) => company.away(v), mate: company.mate ?? NOBODY(stage),
       carried(name, a, bone, drop = .4, size = 1) { const m = new THREE.Mesh(models.geometry(name, "near"), wardrobe.scan(name)); m.scale.setScalar(size); m.frustumCulled = false; wood.add(m); const p = V(), was = V(), swing = V(), v = V(); hangers.push((dt, t) => { m.visible = a.mesh.visible; if (!m.visible) { was.set(0, 0, 0); return; } a.spot(bone, p); if (was.lengthSq()) { v.copy(p).sub(was).multiplyScalar(-9); swing.addScaledVector(v.sub(swing), 1 - Math.exp(-dt * 5)); } was.copy(p); m.rotation.set(clamp(swing.z, -.5, .5) + .05 * Math.sin(t * 2.3), a.root.rotation.y, clamp(-swing.x, -.5, .5) + .05 * Math.sin(t * 1.9 + 1)); m.position.copy(V(0, -drop * size, 0).applyEuler(m.rotation)).add(p); }); return m; },
       // A light in each of its eyes, on the eyes' own bones. Returns how bright they are.
       shine(a, colour = [.84, 1, .90], size = .0054, out = .0150) {
@@ -68,7 +68,7 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
       }
       for (let i = fails.length - 1; i >= 0; i--) { const f = fails[i], left = f.to - t, v = left <= 0 ? 0 : left < .16 ? (Math.sin(left * 60) > 0 ? .8 : .3) : 1; for (const c of f.list) c.mute = v; if (left <= 0) fails.splice(i, 1); }
       let cap = 1; if (torchOut) { const left = torchOut.to - t; cap = left <= 0 ? 1 : left < .2 ? (Math.sin(left * 50) > .2 ? .7 : torchOut.level) : torchOut.level; if (left <= 0) torchOut = null; } stage.power.fail = cap;
-      arms.tick(dt, t); company.tick(dt, t);
+      arms.tick(dt, t); company.tick(dt, t, Math.max(dread, nerves.dread));
     },
     after(dt, t) { for (const h of hangers) h(dt, t); company.after(dt, t); },
     reset() { for (const [id, s] of [...scenes]) { s.close(); scenes.delete(id); api.open(id); } fails.length = 0; torchOut = null; Object.assign(stage.power, { torch: 1, wagon: 1, head: 1, fail: 1 }); Object.assign(stage.mood, { fog: 1, sky: 1, moon: 1 }); stage.lens = 0; company.away(false); },
@@ -76,6 +76,9 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
   };
   return api;
 }
+
+// Where there is no figure for the one beside you, there is nobody to be told anything.
+const NOBODY = (stage) => ({ feel() {}, watch() {}, take() {}, say() {}, gape() {}, startle() {}, get face() { return stage.wagon.localToWorld(V(-.62, 2.28, 1.34)); } });
 
 // A chainsaw, an old one: the grip at the middle of its own space, the bar along -z.
 function buildSaw(kitted) {

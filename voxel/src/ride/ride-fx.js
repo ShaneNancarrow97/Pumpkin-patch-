@@ -122,8 +122,8 @@ float webbing(vec2 uv) {
   float s = f * (1. - f), q = r + s * r * .34 + a * .035, ring = 27., c = floor(q * ring), torn = step(.13, hashed(c * 3.7 + floor(k * .5))); if (r > .05 && q < .97) d = min(d, abs(q * ring - c - .5) / ring + (1. - torn));
   return clamp(1. - d / (px * .85 + .0009), 0., 1.) * mix(1., .55, smoothstep(.0, .03, px)) * smoothstep(1.42, 1.2, r);
 }`;
-export const webMaterial = (night, { bright = 1 } = {}) => nightMaterial(night, null, { name: "web", both: true, thin: true, sway: 0, rough: [0, .34], casts: false, alpha: "web", pars: ORB, paint: `float web = webbing(vUv); if (web < .02) discard; web *= .92; body = vec3(${(.62 * bright).toFixed(2)}); N = normalize(vN);`, extra: "sum *= 1.15;" });
-export const silkMaterial = (night) => nightMaterial(night, null, { name: "silk", both: true, thin: true, shaded: true, rough: [0, .55], casts: false, alpha: "silk", paint: /* glsl */`
+export const webMaterial = (night, { bright = 1 } = {}) => nightMaterial(night, null, { name: "web", torched: .5, both: true, thin: true, sway: 0, rough: [0, .34], casts: false, alpha: "web", pars: ORB, paint: `float web = webbing(vUv); if (web < .02) discard; web *= .92; body = vec3(${(.62 * bright).toFixed(2)}); N = normalize(vN);`, extra: "sum *= 1.15;" });
+export const silkMaterial = (night) => nightMaterial(night, null, { name: "silk", torched: .4, both: true, thin: true, shaded: true, rough: [0, .55], casts: false, alpha: "silk", paint: /* glsl */`
   float silk; { vec2 q = vUv; float a = texture(uNoise, vec3(q * vec2(.9, .16), .1)).r, b = texture(uNoise, vec3(q.yx * vec2(1.3, .21) + a * .12, .6)).r, c = texture(uNoise, vec3(q * .22, .9)).r; float fibre = max(smoothstep(.12, 0., abs(a - .5)), smoothstep(.1, 0., abs(b - .52)) * .8); silk = clamp((fibre * .62 + .24) * smoothstep(.3, .62, c + (vShade.a - .5)), 0., .9); if (silk < .02) discard; body = vec3(.58, .57, .53) * vShade.rgb; dark = .8; }` });
 
 // Panes and bulbs that give light: the kit's tone is their colour, `level.value` how bright they are now.
