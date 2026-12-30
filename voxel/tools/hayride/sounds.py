@@ -1,0 +1,245 @@
+"""Packs the hayride's recorded sounds.
+
+  python -I sounds.py RAW_DIR OUT_DIR [--report]
+
+RAW_DIR holds the takes as they came from ElevenLabs (NAME.k.mp3) and book.json
+(what each was asked for). OUT_DIR gets two files:
+
+  ride-sounds.pack            u32 length, a JSON index, then the MP3s end to end
+  ride-sounds.manifest.json  which take each sound is, its prompt and its voice
+
+One-shots are cut to where they begin, so a scare lands on the frame it is asked
+for, and levelled, so that the mix is made in one place (src/ride/ride-sound.js).
+A loop is folded over its own tail and stored with a little of itself on either
+side: however a browser pads an MP3, the stretch from `from` to `from + long`
+runs into itself without a seam. Spoken takes hold several lines, and are cut at
+the pauses between them.
+"""
+import json, struct, subprocess, sys
+from multiprocessing import Pool
+from pathlib import Path
+import numpy as np
+from scipy import ndimage, signal
+
+RATE = 44100
+FFMPEG = "/usr/local/bin/ffmpeg"
+
+# name: the takes to use, best first. A scare that is heard twice in one ride
+# never plays the same take twice running.
+SHOTS = {
+    "shriek": "0123", "gasp-f": "012", "gasp-m": "012", "bones": "012", "hit": "012",
+    "yelp-f": "032", "yelp-m": "132", "scream-f": "012", "scream-m": "120",
+    "whimper-f": "012", "whimper-m": "012", "relief-f": "01", "relief-m": "012",
+    "gulp": "01", "heart": "32", "ringing": "1", "sleeve": "012", "grab": "23", "brush": "13",
+    "click": "023", "slap": "012", "buzz": "01", "gust": "01", "tree": "01", "twig": "0123",
+    "step": "012", "gallop": "02", "owl": "0", "fox": "1", "crows": "01", "wolf": "01",
+    "bell": "0", "thunder-far": "01", "thunder": "20", "far-scream": "012", "gate": "01",
+    "bushes": "012", "engine-die": "0", "engine-crank": "01", "engine-catch": "0",
+    "bump": "421", "creak": "012", "chains": "01", "lantern": "12", "puff": "01", "roof": "301",
+    "board": "102", "nails": "20", "murmur": "0", "hum": "0", "straw": "012", "neck": "031",
+    "husk": "12", "legs": "012", "hiss": "012", "web": "01", "growl": "021", "roar": "01",
+    "behind": "01", "laugh": "30", "claws": "012", "split": "01", "whump": "201", "wraith": "3",
+    "wail": "01", "snarl": "1", "fists": "30", "glass": "013", "crowd-gasp": "21", "giggle": "13",
+    "soil": "023", "slab": "1", "boom": "120", "bowed": "0", "suck": "21", "whoosh": "210",
+    "lunge": "312", "rope": "0", "blade": "012", "barefoot": "03", "teeth": "012", "drag": "01",
+    "stab": "1", "riser": "13",
+}
+# Longest each may ring, in seconds; the rest are let ring for up to LONGEST.
+LONGEST = 4.2
+RING = {
+    "engine-die": 9.2, "engine-crank": 6, "engine-catch": 6, "thunder": 6.5, "thunder-far": 6.5, "wail": 5.5,
+    "bell": 5.5, "wolf": 5, "riser": 5.4, "roar": 5, "growl": 4.5, "wraith": 5, "laugh": 5, "slab": 5, "ringing": 5,
+    "murmur": 5, "hum": 6, "giggle": 4, "gust": 5, "tree": 5, "crows": 5, "bowed": 5, "suck": 3.4, "scream-f": 4.6,
+    "scream-m": 4.6, "fists": 5, "rope": 5, "drag": 5, "gallop": 5, "barefoot": 4.5, "buzz": 2.5, "step": 3,
+    "twig": 1.6, "click": .7, "slap": 1.2, "heart": 1.4, "gulp": 1.2, "grab": 1.2, "hit": 3, "stab": 3,
+    "whimper-f": 3.4, "whimper-m": 3.4, "gasp-f": 1.8, "gasp-m": 1.8, "yelp-f": 1.6, "yelp-m": 1.6, "neck": 5,
+}
+LOOPS = {
+    "breath-calm-f": "0", "breath-calm-m": "0", "breath-tense-f": "0", "breath-tense-m": "0",
+    "breath-panic-f": "0", "breath-panic-m": "0", "night": "0", "drip": "0", "swing": "0",
+    "engine-run": "0", "engine-idle": "0", "wagon": "0", "whispers": "0", "weeping": "0", "swarm": "0",
+    "moans": "0", "drone": "0", "strings": "0", "pulse": "0", "radio": "0", "flies": "0", "choir": "0",
+}
+MUSIC = {"music-box": ("01", [12.0, 9.7])}
+# The lines of each spoken file, and how many phrases (with a pause between) each has.
+SAID = {
+    "driver": [("driver-hands", 2), ("driver-count", 2)],
+    "whisperer": [("whisper-behind", 1), ("whisper-see", 1), ("whisper-found", 1), ("whisper-turn", 1), ("whisper-look", 1)],
+    "say1": [("hear", 1), ("shine", 1), ("moved", 1), ("keep-light", 1), ("whos-that", 1)],
+    "say2": [("post", 2), ("wasnt-me", 1), ("dont-let-go", 1), ("roof-line", 1), ("dont-look", 1)],
+    "say3": [("go", 1), ("behind-you", 1), ("help-me", 2), ("what-is-that", 1)],
+    "say4": [("stopped", 1), ("on-your-hand", 2), ("is-it-over", 2), ("never-again", 1)],
+}
+VOICES = {
+    "f": ("Alice", "Xb7hH8MSUJpSbSDYk0k2"), "m": ("Daniel", "onwK4e9ZLuTAKqWW03F9"),
+    "driver": ("Declan Graves", "1BfrkuYXmEwp8AWqSLWk"), "whisperer": ("Declan Graves", "1BfrkuYXmEwp8AWqSLWk"),
+}
+
+
+def read(path):
+    raw = subprocess.run([FFMPEG, "-v", "error", "-i", str(path), "-ac", "1", "-ar", str(RATE), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).astype(np.float64)
+
+
+def write(x, fine):
+    pcm = np.clip(x, -1, 1).astype(np.float32).tobytes()
+    return subprocess.run([FFMPEG, "-v", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-c:a", "libmp3lame", "-q:a", "5" if fine else "7", "-f", "mp3", "-"],
+                          input=pcm, capture_output=True, check=True).stdout
+
+
+def power(x, span):
+    return np.maximum(ndimage.uniform_filter1d(x * x, max(1, int(span * RATE)), mode="constant"), 0)
+
+
+def level(x, span=.02):
+    """Loudness in dB every 5 ms, over `span` seconds."""
+    return 10 * np.log10(power(x, span)[::int(.005 * RATE)] + 1e-12)
+
+
+# What the ear makes of it: the K-weighting of ITU-R BS.1770, at 44.1 kHz.
+K1 = signal.butter(2, 60, "high", fs=RATE, output="sos")
+def loud(x):
+    y = signal.sosfilt(K1, x)
+    b, a = signal.iirfilter(1, 1500, btype="high", ftype="butter", fs=RATE)
+    y = y + .58 * signal.lfilter(b, a, y)
+    return 10 * np.log10(power(y, .3).max() + 1e-12)
+
+
+def limit(x, top=.89):
+    """A fast look-ahead limiter: nothing passes `top`, and nothing is clipped."""
+    n = int(.004 * RATE)
+    need = np.minimum(1, top / np.maximum(np.abs(x), 1e-9))
+    low = ndimage.minimum_filter1d(need, 2 * n + 1, mode="constant", cval=1)
+    win = np.hanning(2 * n + 1); win /= win.sum()
+    g = np.convolve(np.pad(low, n, mode="edge"), win, "valid")
+    return x * np.minimum(g, need)
+
+
+def shape(x, want):
+    gain = 10 ** ((want - loud(x)) / 20)
+    return limit(x * min(gain, 40))
+
+
+def fades(x, up, down):
+    x = x.copy(); a, b = min(len(x), int(up * RATE)), min(len(x), int(down * RATE))
+    if a: x[:a] *= np.linspace(0, 1, a)
+    if b: x[-b:] *= np.cos(np.linspace(0, np.pi / 2, b)) ** 2
+    return x
+
+
+def onset(x):
+    """Where a sound begins, and where it has died away."""
+    db = level(x); top = db.max()
+    live = np.flatnonzero(db > max(top - 34, -58))
+    if not len(live): return 0, len(x)
+    hop = int(.005 * RATE)
+    return max(0, live[0] * hop - int(.012 * RATE)), min(len(x), live[-1] * hop + int(.12 * RATE))
+
+
+def shot(x, name):
+    a, b = onset(x)
+    b = min(b, a + int(RING.get(name, LONGEST) * RATE))
+    return shape(fades(x[a:b], .003, min(.35, (b - a) / RATE * .25)), -15)
+
+
+def loop(x, fold=.45):
+    """Fold the tail over the head, then keep a little of the loop on either side."""
+    a = int(.03 * RATE); x = x[a:len(x) - a]                      # the encoder's own silence
+    n = int(fold * RATE); body = x[:-n].copy(); t = np.linspace(0, np.pi / 2, n)
+    body[:n] = x[:n] * np.sin(t) + x[-n:] * np.cos(t)
+    body = shape(body, -20)
+    side = int(.2 * RATE)
+    return np.concatenate([body[-side:], body, body[:side]]), .2, len(body) / RATE
+
+
+def phrases(x, want):
+    """The stretches of speech in a spoken take: the quietest gaps that part it often enough."""
+    for floor in range(38, 16, -2):
+        for quiet in (.32, .22):
+            found = spoken(x, floor, quiet)
+            if len(found) >= want: return found
+    raise SystemExit("cannot part a spoken take")
+
+
+def spoken(x, floor, quiet):
+    db = level(x, .03); talk = db > max(db.max() - floor, -52); hop = .005
+    out, start, last = [], None, None
+    for i, on in enumerate(talk):
+        if on:
+            if start is None: start = i
+            last = i
+        elif start is not None and (i - last) * hop > quiet:
+            if (last - start) * hop > .09: out.append([start * hop, last * hop])
+            start = None
+    if start is not None and (last - start) * hop > .09: out.append([start * hop, last * hop])
+    return out
+
+
+def group(found, want):
+    """Join phrases across their shortest pauses until there are as many as were written."""
+    found = [list(p) for p in found]
+    while len(found) > want:
+        gaps = [found[i + 1][0] - found[i][1] for i in range(len(found) - 1)]
+        i = int(np.argmin(gaps)); found[i][1] = found[i + 1][1]; del found[i + 1]
+    return found
+
+
+# Sounds with a bright, dense top are kept finer than the rest.
+FINE = ("shriek", "scream-f", "scream-m", "roar", "hit", "stab", "glass", "music-box")
+
+
+def work(job):
+    """One take, cut and levelled: rows of (name, take, source, voice, extra, seconds, MP3)."""
+    raw, kind, source, take, more = job
+    x = read(Path(raw) / f"{source}.{take}.mp3"); out = []
+
+    def keep(name, y, voice=None, extra=None):
+        out.append((name, take, source, voice, extra or {}, round(len(y) / RATE, 3), write(y, name in FINE)))
+
+    if kind == "shot": keep(source, shot(x, source))
+    elif kind == "loop":
+        y, at, long = loop(x); keep(source, y, extra={"from": at, "loop": round(long, 5)})
+    elif kind == "music":
+        a, _ = onset(x); keep(source, shape(fades(x[a:int(more * RATE)], .003, 1.2), -18))
+    else:
+        lines, who, voice = more
+        found = group(phrases(x, sum(n for _, n in lines)), sum(n for _, n in lines)); i = 0
+        for name, n in lines:
+            a, b = found[i][0], found[i + n - 1][1]; i += n
+            y = x[max(0, int((a - .04) * RATE)):int((b + .22) * RATE)]
+            keep(name + who, shape(fades(y, .01, .14), -19 if source == "whisperer" else -17), voice, {"cut": [round(a, 2), round(b, 2)]})
+    return out
+
+
+def main():
+    raw, out = Path(sys.argv[1]), Path(sys.argv[2]); report = "--report" in sys.argv
+    book = json.loads((raw / "book.json").read_text())
+    asked = {(r["name"], int(r["take"])): r for r in (book if isinstance(book, list) else book.values())}
+    jobs = [(str(raw), "shot", n, int(t), None) for n, ts in SHOTS.items() for t in ts]
+    jobs += [(str(raw), "loop", n, int(t), None) for n, ts in LOOPS.items() for t in ts]
+    jobs += [(str(raw), "music", n, int(t), end) for n, (ts, ends) in MUSIC.items() for t, end in zip(ts, ends)]
+    for source, lines in SAID.items():
+        for who in ([""] if source in VOICES else ["-f", "-m"]):
+            jobs += [(str(raw), "said", source + who, t, (lines, who, VOICES[source if not who else who[1:]])) for t in (0, 1)]
+    blobs, index, notes, at = [], {}, [], 0
+    with Pool(4) as pool:
+        for rows in pool.imap(work, jobs, 4):
+            for name, take, source, voice, extra, seconds, data in rows:
+                cut = extra.pop("cut", None); r = asked.get((source, take), {})
+                index.setdefault(name, []).append({"long": seconds, **extra, "at": at, "size": len(data)})
+                blobs.append(data); at += len(data)
+                notes.append({"sound": name, "take": take, "generation": r.get("id"), "model": r.get("model"), "asked": r.get("prompt"),
+                              **({"voice": voice[0], "voice_id": voice[1], "cut": cut} if voice else {})})
+                if report and cut: print(f"{name:18s} {take} {cut[0]:6.2f}-{cut[1]:5.2f}")
+    head = json.dumps(index, separators=(",", ":")).encode(); head += b" " * (-len(head) % 4)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "ride-sounds.pack").write_bytes(struct.pack("<I", len(head)) + head + b"".join(blobs))
+    (out / "ride-sounds.manifest.json").write_text(json.dumps({
+        "made_with": "ElevenLabs (sound effects v3, music v2.5, speech v4)",
+        "voices": "Alice and Daniel speak for whoever sits beside you; Declan Graves is the driver and the whisperer. All three are ElevenLabs library voices playing parts, not impressions of anybody.",
+        "sounds": notes}, indent=1) + "\n")
+    if report: print(" ".join(f"{n}:{sum(r['size'] for r in v) // 1000}" for n, v in sorted(index.items(), key=lambda kv: -sum(r["size"] for r in kv[1]))))
+    print(len(index), "sounds", len(blobs), "takes", round(sum(map(len, blobs)) / 1e6, 2), "MB", round(sum(r["long"] for v in index.values() for r in v)), "s")
+
+
+main()

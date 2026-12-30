@@ -1,0 +1,133 @@
+import * as THREE from "three";
+import { createNight } from "./ride-night.js";
+import { createRidePicture } from "./ride-picture.js";
+import { createLane, buildGround, HAYRIDE_RIDE_HILL } from "./ride-lane.js";
+import { plantWood, createScatter } from "./ride-wood.js";
+import { buildWagon, buildTractor } from "./ride-wagon.js";
+import { createBody } from "./ride-body.js";
+import { createNerves } from "./ride-nerves.js";
+import { createWardrobe } from "./ride-wardrobe.js";
+import { createDesk } from "./ride-desk.js";
+import { createLanterns } from "./ride-lanterns.js";
+import { createMotes, createSparks, createFlames, createSmoke, createArc } from "./ride-fx.js";
+import { createPuppet, createSpider } from "./ride-puppet.js";
+import * as SETS from "./ride-sets.js";
+import { SCENES } from "./ride-scenes.js";
+import { createCues } from "./ride-cues.js";
+import { stallAlong } from "../hayride-stall.js";
+
+// The hayride, as it is run: the wood, the wagon and you on it, the sets along
+// the lane with their lights and smoke, and the players waiting behind them.
+// It is told how far the tractor has come and how much time has gone by, and
+// does the rest; it never looks at a clock of its own, so that a ride can be
+// run again exactly, frame by frame, to film it.
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const dice = (seed) => { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const turnTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+// The way a neck gets there: never round through the back, but a little past it if that is where it already is.
+const round = (yaw, from) => { let best = yaw; for (const y of [yaw - Math.PI * 2, yaw + Math.PI * 2]) if (Math.abs(y) < 3.7 && Math.abs(y - from) < Math.abs(best - from)) best = y; return best; };
+// The wagon runs this far behind the tractor, and you sit this far behind that.
+export const TOW = 3.8, SEATED = 5.12;
+
+// Where each set stands on the lane. `at` is for the tractor, as the stops are; the breakdown's is under your own seat.
+export function castOff(lane, { breakdown = true, guests = {} } = {}) {
+  const L = lane.length, stops = lane.profile.stops, list = [{ id: "gate", at: HAYRIDE_RIDE_HILL.from }]; for (const s of stops) list.push({ id: s.id, at: s.at * L }); if (guests.granny) list.push({ id: "granny", at: stops[0].at * L + 14.5 });
+  if (breakdown) { const at = stallAlong(stops, L); list.push({ id: "clearing", at: at - SEATED, stop: at }); } return list.sort((a, b) => a.at - b.at).map((s) => ({ ...s, frame: lane.on(s.at) }));
+}
+
+export function createRideStage({ models, pictures, level = 0, who = "natalie", seed = 5, breakdown = true, guests = { granny: true }, gentle = false } = {}) {
+  const night = createNight(), picture = createRidePicture(night), U = night.uniforms, wood = new THREE.Scene(), lane = createLane(level), r = dice(seed), places = castOff(lane, { breakdown, guests });
+  const wardrobe = createWardrobe(night, pictures, models), desk = createDesk(night), flames = createFlames(night), sparks = createSparks(night), smoke = createSmoke(night), motes = createMotes(night), nerves = createNerves({ seed, gentle }), lanterns = createLanterns({ models, material: wardrobe.lanterns(), desk });
+  wood.add(flames.mesh, sparks.mesh, motes.group);
+  // the ground each set needs, before anything is planted
+  const clear = []; for (const p of places) { const g = SETS.GROUNDS[p.id]; if (!g) continue; const f = p.frame, put = (x, z) => [f.x + f.rx * x - f.dx * z, f.z + f.rz * x - f.dz * z]; for (const [x, z, R, y] of g.flats) { const [wx, wz] = put(x, z); lane.flats.push({ x: wx, z: wz, r: R, y }); } for (const [x, z, R] of g.clear) { const [wx, wz] = put(x, z); clear.push([wx, wz, R]); } }
+  const keep = (x, z) => { for (const [cx, cz, R] of clear) if (Math.hypot(x - cx, z - cz) < R) return R; return 0; };
+  const ground = new THREE.Group(); ground.name = "ground"; wood.add(ground);
+  const wagon = buildWagon((n) => wardrobe.of(n), models), tractor = buildTractor((n) => wardrobe.of(n)); wood.add(wagon, tractor);
+  const body = createBody({ models, materialOf: (n) => wardrobe.of(n), skin: wardrobe.scan("hands"), torchMaterial: wardrobe.scan("torch"), who }); body.torch.userData.casts = false; wagon.add(body.hands.bones); wood.add(body.hands.meshes);
+  const camera = new THREE.PerspectiveCamera(72, 16 / 9, .045, 60); camera.rotation.order = "YXZ";
+  const sets = new Map(), actors = new Map(), said = [], arcs = []; let woods = null, floor = null, bolt = null, cues = null; const shove = { y: 0, z: 0, vy: 0, vz: 0 };
+  const api = {
+    night, picture, lane, wood, wagon, tractor, body, nerves, desk, flames, sparks, smoke, motes, wardrobe, lanterns, camera, places, sets, actors, models, pictures, r, who, gentle, SEATED, voice: who === "shane" ? "m" : "f", get cues() { return cues; },
+    time: 0, along: 0, speed: 0, level,
+    // Where the ride would have you look, and how hard it insists: `strict` does not give way to your own look.
+    gaze: { at: V(), weight: 0, speed: 1, strict: 0 }, neck: { yaw: 0, pitch: -.06, vy: 0, vp: 0, weight: 0, ease: 1, strict: 0 }, kick: { yaw: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0 }, lens: 0, steady: false, spidersWalkOn: null,
+    // The light you carry with you, 0 to 1 each: what the scenes turn down when the lights fail. And the night's own: fog, sky and moon as shares of what they are.
+    power: { torch: 1, wagon: 1, head: 1, fail: 1 }, mood: { fog: 1, sky: 1, moon: 1 },
+    look(at, weight = 1, speed = 1, strict = 0) { const g = api.gaze; if (weight * (1 + strict) < g.weight * (1 + g.strict)) return; g.at.copy(at); g.weight = weight; g.speed = speed; g.strict = strict; },
+    // The light a fright comes with: one lamp, struck where it stands, gone within the second. `at` may be a function, to go with what it lights.
+    strike(at, colour, level = 1, seconds = .9) { hit.follow = typeof at === "function" ? at : null; hit.at.copy(hit.follow ? at() : at); hit.colour.set(...colour); hit.level = level; hit.fade(0, seconds); },
+    // Lightning, and a lurch of the wagon.
+    bolt(power = 1) { bolt = { t: 0, power: power * (gentle ? .35 : 1) }; }, jerk(v = 1) { shove.vz += 2.4 * v; shove.vy += 1.1 * v; api.kick.vp -= 1.3 * v; },
+    steps() {
+      const list = []; const gm = wardrobe.ground();
+      list.push(["ground", () => { for (const p of buildGround(lane, { covered: (x, z) => SETS.covered(lane, places, x, z) })) { const m = new THREE.Mesh(p.geometry, gm); m.userData.casts = false; ground.add(m); } }]);
+      list.push(["trees", () => { const { trees, under } = plantWood(lane, (n) => models.of(n).reach, { keep }); woods = createScatter(models, trees, (n) => wardrobe.wood(n), { near: 9, far: 27, cap: 150 }); floor = createScatter(models, under, (n) => wardrobe.wood(n), { near: 5.5, far: 15, cap: 420 }); for (const m of floor.group.children) m.userData.casts = "near"; wood.add(woods.group, floor.group); }]);
+      for (const p of places) if (SETS[p.id]) list.push([p.id, () => api.raise(p)]); list.push(["players", () => { cues = createCues(api, SCENES, { gentle }); for (const p of places) cues.open(p.id); }]); return list;
+    },
+    // How a set's own drawing lies on the ground there: what stands near the lane keeps to it where it bends, and everything stands on the earth.
+    lie(p) {
+      const f = p.frame, rows = []; for (let d = -17; d <= 17; d += .5) { const q = lane.on(p.at + d); rows.push([-((q.x - f.x) * f.dx + (q.z - f.z) * f.dz), (q.x - f.x) * f.rx + (q.z - f.z) * f.rz]); } rows.sort((a, b) => a[0] - b[0]);
+      const off = (z) => { if (z <= rows[0][0]) return rows[0][1]; for (let i = 1; i < rows.length; i++) if (z <= rows[i][0]) { const [a, x] = rows[i - 1], [b, y] = rows[i]; return x + (y - x) * (z - a) / Math.max(1e-6, b - a); } return rows.at(-1)[1]; };
+      const bend = (x, z) => x + off(z) * (1 - smooth(4.6, 8.6, Math.abs(x))), under = (x, z) => lane.height(f.x + f.rx * x - f.dx * z, f.z + f.rz * x - f.dz * z);
+      return { bend, under, at: (v) => { const x = bend(v.x, v.z); return V(x, v.y + under(x, v.z), v.z); } };
+    },
+    // Put a set up where it belongs.
+    raise(p) {
+      if (sets.has(p.id)) return sets.get(p.id); const group = new THREE.Group(); group.name = `set ${p.id}`; group.position.set(p.frame.x, 0, p.frame.z); group.rotation.y = p.frame.yaw; group.updateMatrixWorld(true); wood.add(group);
+      const lie = api.lie(p), here = (v) => lie.at(v.isVector3 ? v : V(...v)), hung = (o) => ({ ...o, at: here(o.at), ...(o.look ? { look: here(o.look) } : {}) });
+      const shop = { night, group, sparks, wardrobe, models, lane, lie, of: (n) => wardrobe.of(n), place: p, stage: api, desk: { lamp: (o) => desk.lamp(hung(o)), beam: (o) => desk.beam(hung(o)) }, flames: { light: (at, o) => flames.light(here(at), o) },
+        smoke: { pour: (at, o) => smoke.pour(() => group.localToWorld(here(typeof at === "function" ? at() : at)), { ...o, way: V(...(o.way ?? [0, .1, 0])).transformDirection(group.matrixWorld).multiplyScalar(V(...(o.way ?? [0, .1, 0])).length()) }) },
+        arc: (a, b, o = {}) => { const arc = createArc(night, o); wood.add(arc.mesh); const it = { arc, a: here(a), b: here(b), group, level: 1, wild: .16, ...o }; arcs.push(it); return it; },
+        pumpkins: (list, options) => lanterns.row(group, list.map(([x, y, z, ...more]) => { const v = here([x, y, z]); return [v.x, v.y, v.z, ...more]; }), options) };
+      const hands = SETS[p.id](shop) ?? {}, P = V(), M = new THREE.Matrix4();
+      for (const child of group.children) {
+        if (/^pumpkins/.test(child.name)) continue; if (child.isInstancedMesh) { for (let i = 0; i < child.count; i++) { child.getMatrixAt(i, M); P.setFromMatrixPosition(M); M.setPosition(here(P)); child.setMatrixAt(i, M); } continue; }
+        if (child.position.lengthSq() > 0) { child.position.copy(here(child.position)); continue; }
+        child.traverse((m) => { if (!m.isMesh) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { P.fromBufferAttribute(a, i); P.copy(here(P)); a.setXYZ(i, P.x, P.y, P.z); } m.geometry.computeBoundingSphere(); m.geometry.computeBoundingBox(); });
+      }
+      const set = { ...hands, id: p.id, along: p.at, stop: p.stop, group, frame: p.frame, lie, world: (x, y, z, out = V()) => group.localToWorld(out.copy(here(V(x, y, z)))) }; sets.set(p.id, set); return set;
+    },
+    actor(name, key = "") { const id = name + key; if (!actors.has(id)) { const a = name === "spider" ? createSpider({ models, material: wardrobe.figure("spider") }) : createPuppet({ models, material: wardrobe.figure(name), name }); a.id = id; wood.add(a.mesh); a.show(false); actors.set(id, a); } return actors.get(id); },
+    // Ask for a sound. `at` is a place in the world, or nothing for one inside your own head.
+    say(name, options = {}) { const { at = null, ...more } = options; said.push({ name, at: at ? at.clone() : null, aboard: at?.aboard ? at.aboard.clone() : null, of: at?.of ?? null, t: api.time, ...more }); }, heard: () => said.splice(0),
+    // A fright: the nerves take it, the hands do it.
+    fright(power = 1, { at = null, act = "startle", burn = 0 } = {}) { const p = nerves.startle(power), k = api.kick, side = at ? Math.sign(wagon.worldToLocal(at.clone()).x - .13) || 1 : 1; if (!api.steady) { k.vy += side * 1.5 * p; k.vp += 1.9 * p; k.vr += side * -1.1 * p; } if (act) body.act(act, { power: Math.min(1, .35 + p * .75), at: at ? wagon.worldToLocal(at.clone()) : null }); if (burn) picture.burn(burn); return p; },
+    // Put the wagon and tractor on the lane with the tractor `along` it.
+    place(along) {
+      api.along = along; const t = lane.on(along), w = lane.on(along - TOW), h = (d, s) => { const p = lane.on(d, s); return lane.height(p.x, p.z); };
+      const sit = (o, d, yaw, x, z, long) => { const f = (h(d + long, -1.12) + h(d + long, 1.12)) / 2, b = (h(d - long, -1.12) + h(d - long, 1.12)) / 2, l = (h(d + long, -1.12) + h(d - long, -1.12)) / 2, q = (h(d + long, 1.12) + h(d - long, 1.12)) / 2; o.position.set(x, (f + b) / 2 + .02, z); o.rotation.set((f - b) / (2 * long) * .8, yaw, (q - l) / 2.24 * .6, "YXZ"); };
+      sit(tractor, along, t.yaw, t.x, t.z, 1); const hx = t.x + Math.sin(t.yaw) * .88, hz = t.z + Math.cos(t.yaw) * .88; sit(wagon, along - TOW, w.yaw, hx + Math.sin(w.yaw) * 2.92, hz + Math.cos(w.yaw) * 2.92, 1.12); wagon.updateMatrixWorld(true); tractor.updateMatrixWorld(true);
+    },
+    fill() { const ahead = camera.getWorldDirection(V()); woods?.fill(camera.position, ahead); floor?.fill(camera.position, ahead); },
+    // One moment of the ride. `look` {yaw, pitch}: where you are looking, from the wagon's own way ahead.
+    tick(dt, { along = api.along, look = { yaw: 0, pitch: -.08 }, dread = .2, jolt = null, offset = null, flash = 0, still = false, stall = null } = {}) {
+      api.time += dt; const T = api.time; api.speed = dt > 0 ? (along - api.along) / dt : 0; api.place(along); if (!api.seated) { api.seated = true; camera.position.copy(body.eye); wagon.localToWorld(camera.position); } if (cues) { cues.tick(dt, { stall }); dread = Math.max(dread, cues.dread); } if (bolt) { bolt.t += dt; const u = bolt.t; flash = Math.max(flash, bolt.power * (Math.exp(-u * 9) + .75 * Math.exp(-(((u - .42) / .07) ** 2)) + .25 * Math.exp(-Math.max(0, u - .42) * 3) * (u > .42 ? 1 : 0))); if (u > 2) bolt = null; }
+      { const h = Math.min(dt, .05); shove.vy += (-shove.y * 190 - shove.vy * 11) * h; shove.y += shove.vy * h; shove.vz += (-shove.z * 60 - shove.vz * 9) * h; shove.z += shove.vz * h; if (Math.abs(shove.y) + Math.abs(shove.z) > 1e-4 && !still) jolt = V(0, clamp(shove.y, -.08, .08), clamp(shove.z, -.12, .12)).add(jolt ?? V()); } for (const e of nerves.tick(dt, dread)) if (e.type === "beat") api.say("heart", { force: e.force }); else if (e.type === "breath") api.say("breath", { force: e.force, let: e.let });
+      for (const w of tractor.userData.wheels ?? []) w.rotation.x -= api.speed * dt / (w.userData.radius ?? .6);
+      // the neck: drawn to whatever the ride would have you see, unless you are looking elsewhere yourself; and it wanders, as eyes do
+      { const g = api.gaze, n = api.neck, e = camera.position, w = wagon.rotation.y, on = g.weight > .001, h = Math.max(dt, 1e-4); if (on) { n.ease = g.speed; n.strict = g.strict; } const dx = g.at.x - e.x, dz = g.at.z - e.z, idle = still ? 0 : 1, ty = on ? round(turnTo(w, Math.atan2(-dx, -dz)), n.yaw) : .1 * idle * Math.sin(T * .43) * Math.sin(T * .19 + 1), tp = on ? Math.atan2(g.at.y - e.y, Math.hypot(dx, dz)) - wagon.rotation.x * .4 : -.07 + .025 * idle * Math.sin(T * .31 + 2);
+        n.weight += ((on ? g.weight : 0) - n.weight) * (1 - Math.exp(-h * (on ? 5 : 1.6))); const f = (on ? g.speed : .45) * 6.2832, m = Math.max(1, Math.ceil(h * f / .4)), q = h / m; for (let i = 0; i < m; i++) { n.vy += ((ty - n.yaw) * f * f - 2 * .94 * f * n.vy) * q; n.yaw += n.vy * q; n.vp += ((tp - n.pitch) * f * f - 2 * .94 * f * n.vp) * q; n.pitch += n.vp * q; }
+        const own = clamp(Math.hypot(look.yaw, look.pitch) / .55), give = 1 - own * (1 - n.strict), base = on || n.weight > .02 ? 1 : 1 - own; look = { yaw: look.yaw * (1 - n.strict * n.weight) + n.yaw * give * base, pitch: look.pitch * (1 - n.strict * n.weight) + n.pitch * give * base };
+        const k = api.kick; for (const [a, v] of [["yaw", "vy"], ["pitch", "vp"], ["roll", "vr"]]) { const o = 13; for (let i = 0; i < m; i++) { k[v] += (-k[a] * o * o - 2 * .5 * o * k[v]) * q; k[a] += k[v] * q; } } const z = still ? 0 : nerves.shock * .016 + nerves.tremble * .0016; look.yaw += k.yaw + z * Math.sin(T * 47) * Math.sin(T * 13.7); look.pitch += k.pitch + z * Math.sin(T * 53 + 1) * Math.sin(T * 11.9); api.looking = look; api.tilt = k.roll; g.weight = 0; g.strict = 0; }
+      const did = body.tick(dt, T, { look, nerves, jolt, still, offset }); if (did === "slap") api.say("slap");
+      camera.position.copy(body.eye); wagon.localToWorld(camera.position); camera.rotation.set(look.pitch + wagon.rotation.x * .4, wagon.rotation.y + look.yaw, wagon.rotation.z * .5 + body.now.roll + (api.tilt ?? 0), "YXZ"); { const fov = 72 - (still ? 0 : 5.5 * smooth(.35, 1, nerves.dread) - 7 * nerves.shock ** 2) + api.lens; if (Math.abs(fov - camera.fov) > .01) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * (fov > camera.fov ? 14 : 1.6))); camera.updateProjectionMatrix(); } } camera.updateMatrixWorld(true);
+      const eye = camera.position, aim = camera.getWorldDirection(V()), right = V(1, 0, 0).applyQuaternion(camera.quaternion), up = V(0, 1, 0).applyQuaternion(camera.quaternion), t = api.power.torch * api.power.fail;
+      for (const s of sets.values()) s.group.visible = Math.abs(lane.wrap(along - SEATED - s.along)) < (s.id === "clearing" ? 24 : 31);
+      U.uTorchAt.value.copy(wagon.localToWorld(body.torchAt.clone())); U.uTorchAim.value.copy(body.torchAim).applyQuaternion(wagon.quaternion).normalize(); U.uTorchColour.value.set(1, .86, .66).multiplyScalar(120 * t);
+      const h = lane.on(along + 7); U.uHeadAt.value.copy(tractor.userData.head).applyMatrix4(tractor.matrixWorld); U.uHeadAim.value.set(h.dx, -.16, h.dz).normalize(); U.uHeadColour.value.set(1, .72, .4).multiplyScalar(9 * api.power.head);
+      bulb.at.copy(wagon.userData.swing.localToWorld(wagon.userData.flame.clone())); bulb.level = api.power.wagon;
+      U.uNearAt.value.copy(eye).addScaledVector(right, -.1).addScaledVector(up, .3).addScaledVector(aim, -.12); U.uNearColour.value.set(1, .8, .58).multiplyScalar(.055 * (.2 + .8 * t)); U.uFlashColour.value.set(.5, .6, .9).multiplyScalar(flash);
+      U.uAirColour.value.copy(air).multiplyScalar(api.mood.sky); U.uAir.value.x = airs.x * api.mood.fog; U.uAir.value.w = airs.w * api.mood.fog; U.uMoonColour.value.copy(moon).multiplyScalar(api.mood.moon); U.uSky.value.copy(sky).multiplyScalar(api.mood.sky); if (hit.follow && hit.level > .01) hit.at.copy(hit.follow());
+      for (const a of actors.values()) if (a.mesh.visible) { if (a.name === "spider" || a.curl !== undefined) a.tick(dt, T, { ground: a.ground ?? null, hurry: a.hurry ?? 1 }); else a.tick(dt, { still: a.still ?? false }); } cues?.after(dt, T);
+      desk.tick(dt, T, eye); flames.tick(eye); sparks.tick(dt); smoke.tick(dt, eye, aim); lanterns.tick(T); motes.strength = 1;
+      for (const a of arcs) { a.arc.level.value = a.group.visible ? a.level : 0; if (a.arc.level.value > .01) a.arc.tick(a.group.localToWorld(V().copy(a.a)), a.group.localToWorld(V().copy(a.b)), eye, T, a.wild); else a.arc.mesh.visible = false; }
+      const e = picture.eye; e.open = nerves.open; e.squeeze = nerves.squeeze; e.pulse = nerves.pulse; e.daze = nerves.daze; e.burn *= Math.exp(-dt * 1.1);
+    },
+    render(renderer, { width, height, to = null } = {}) { const a = width / height; if (Math.abs(camera.aspect - a) > 1e-3) { camera.aspect = a; camera.updateProjectionMatrix(); } api.fill(); for (const m of actors.values()) if (m.mesh) m.mesh.updateMatrixWorld?.(); picture.render(renderer, wood, camera, { seconds: api.time, width, height, to }); },
+    get triangles() { return { wood: woods?.triangles ?? 0, floor: floor?.triangles ?? 0 }; },
+    dispose() { cues?.dispose(); for (const a of actors.values()) a.dispose(); for (const a of arcs) a.arc.dispose(); woods?.dispose(); floor?.dispose(); lanterns.dispose(); body.dispose(); flames.dispose(); sparks.dispose(); motes.dispose(); wardrobe.dispose(); picture.dispose(); wood.traverse((m) => { if (m.isMesh && !m.isInstancedMesh) m.geometry?.dispose(); }); },
+  };
+  const bulb = desk.lamp({ always: true, colour: [1.1, .55, .187], flick: "candle", reach: 60 }), hit = desk.lamp({ always: true, colour: [1, 1, 1], level: 0, reach: 60 }), air = U.uAirColour.value.clone(), airs = U.uAir.value.clone(), moon = U.uMoonColour.value.clone(), sky = U.uSky.value.clone(); hit.follow = null;
+  return api;
+}
