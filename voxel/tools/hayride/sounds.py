@@ -43,10 +43,13 @@ SHOTS = {
     "soil": "023", "slab": "1", "boom": "120", "bowed": "0", "suck": "21", "whoosh": "210",
     "lunge": "312", "rope": "0", "blade": "012", "barefoot": "03", "teeth": "012", "drag": "01",
     "stab": "1", "riser": "13", "saw-start": "10", "saw-rev": "10", "match": "01", "shutter": "01", "arc": "0",
-    "cannon": "01", "attic": "10", "title": "0",
+    "cannon": "01", "attic": "10", "title": "0", "film-burn": "01", "earth-fall": "0123", "spade": "23", "saw-fail": "03",
+    "saw-die": "10", "thud": "10", "palms": "01", "bus-door": "10",
 }
+# Of a long take only the end is wanted: it begins here.
+BEGIN = {"film-burn.0": 6.04, "film-burn.1": 6.54, "saw-die.0": 6.1, "saw-die.1": 3.4}
 # These are heard for their blow, not for what leads up to it: they begin there.
-SHARP = {"saw-rev": 9, "shutter": 16, "cannon": 14, "match": 20}
+SHARP = {"saw-rev": 9, "shutter": 16, "cannon": 14, "match": 20, "bus-door": 18, "thud": 24}
 # Longest each may ring, in seconds; the rest are let ring for up to LONGEST.
 LONGEST = 4.2
 RING = {
@@ -55,14 +58,14 @@ RING = {
     "murmur": 5, "hum": 6, "giggle": 4, "gust": 5, "tree": 5, "crows": 5, "bowed": 5, "suck": 3.4, "scream-f": 4.6,
     "scream-m": 4.6, "fists": 5, "rope": 5, "drag": 5, "gallop": 5, "barefoot": 4.5, "buzz": 2.5, "step": 3,
     "twig": 1.6, "click": .7, "slap": 1.2, "heart": 1.4, "gulp": 1.2, "grab": 1.2, "hit": 3, "stab": 3,
-    "whimper-f": 3.4, "whimper-m": 3.4, "saw-start": 4.6, "saw-rev": 4.4, "shutter": 1.8, "match": 2, "cannon": 1.5, "attic": 6.5, "title": 6, "arc": 4, "gasp-f": 1.8, "gasp-m": 1.8, "yelp-f": 1.6, "yelp-m": 1.6, "neck": 5,
+    "whimper-f": 3.4, "whimper-m": 3.4, "saw-start": 4.6, "saw-rev": 4.4, "shutter": 1.8, "match": 2, "cannon": 1.5, "attic": 6.5, "title": 6, "arc": 4, "gasp-f": 1.8, "gasp-m": 1.8, "yelp-f": 1.6, "yelp-m": 1.6, "neck": 5, "earth-fall": 2.4, "spade": 3.4, "saw-fail": 2, "thud": 2,
 }
 LOOPS = {
     "breath-calm-f": "0", "breath-calm-m": "0", "breath-tense-f": "0", "breath-tense-m": "0",
     "breath-panic-f": "0", "breath-panic-m": "0", "night": "0", "drip": "0", "swing": "0",
     "engine-run": "0", "engine-idle": "0", "wagon": "0", "whispers": "0", "weeping": "0", "swarm": "0",
     "moans": "0", "drone": "0", "strings": "0", "pulse": "0", "radio": "0", "flies": "0", "choir": "0",
-    "saw-idle": "0", "fire": "0", "boat": "1",
+    "saw-idle": "0", "fire": "0", "boat": "1", "projector": "0",
 }
 # Only so much of a long one is kept; one with a burst in it is evened out; breathing is parted from the hiss between the breaths.
 PART = {"boat": 11.0}
@@ -144,8 +147,9 @@ def onset(x):
     return max(0, live[0] * hop - int(.012 * RATE)), min(len(x), live[-1] * hop + int(.12 * RATE))
 
 
-def shot(x, name):
-    a, b = onset(x)
+def shot(x, name, begin=0.):
+    x = x[int(begin * RATE):]; a, b = onset(x)
+    if begin: a = 0
     if name in SHARP:
         db = level(x); a = max(0, int(np.flatnonzero(db > db.max() - SHARP[name])[0]) * int(.005 * RATE) - int(.02 * RATE))
     b = min(b, a + int(RING.get(name, LONGEST) * RATE))
@@ -215,7 +219,7 @@ def work(job):
     def keep(name, y, voice=None, extra=None):
         out.append((name, take, source, voice, extra or {}, round(len(y) / RATE, 3), write(y, name in FINE)))
 
-    if kind == "shot": keep(source, shot(x, source))
+    if kind == "shot": keep(source, shot(x, source, BEGIN.get(f"{source}.{take}", 0.)))
     elif kind == "loop":
         y, at, long = loop(x, source); keep(source, y, extra={"from": at, "loop": round(long, 5)})
     elif kind == "music":

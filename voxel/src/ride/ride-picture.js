@@ -157,6 +157,12 @@ export function createRidePicture(night) {
     for (const [m, was, d] of swapped) if (d) m.material = was; else m.visible = true;
   }
   const draw = (renderer, material, to) => { quad.material = material; renderer.setRenderTarget(to); renderer.render(stage, flat); };
+  // The renderer's own ideas about colour and shadow are set aside while this draws; what is given back puts them right again.
+  const apart = (renderer) => {
+    const auto = renderer.autoClear, tone = renderer.toneMapping, shadows = renderer.shadowMap.autoUpdate, clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), before = renderer.getRenderTarget(), space = renderer.outputColorSpace;
+    renderer.autoClear = true; renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.autoUpdate = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(0x000000, 1);
+    return () => { renderer.setRenderTarget(before); renderer.autoClear = auto; renderer.toneMapping = tone; renderer.shadowMap.autoUpdate = shadows; renderer.outputColorSpace = space; renderer.setClearColor(clear, alpha); };
+  };
   return {
     eye, torchEye, get steps() { return set; }, get size() { return size; },
     choose(name) { const next = RIDE_STEPS[name] ?? RIDE_STEPS.middle; if (next === set) return; set = next; fog.defines.STEPS = set.steps; fog.needsUpdate = true; drop(); size = { w: 0, h: 0 }; },
@@ -165,8 +171,7 @@ export function createRidePicture(night) {
     // `casters` is every mesh that stops the torch's light; a mesh's userData.casts false leaves it out.
     render(renderer, wood, camera, { seconds = 0, width, height, to = null } = {}) {
       fit(width, height); torchMap(); fog.defines.STEPS = set.steps;
-      const auto = renderer.autoClear, tone = renderer.toneMapping, shadows = renderer.shadowMap.autoUpdate, clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), before = renderer.getRenderTarget(), space = renderer.outputColorSpace;
-      renderer.autoClear = true; renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.autoUpdate = false; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.setClearColor(0x000000, 1);
+      const done = apart(renderer);
       wood.updateMatrixWorld(); camera.updateMatrixWorld(); N.uEye.value.setFromMatrixPosition(camera.matrixWorld); N.uTime.value = seconds; frame = (frame + 1) % 64;
       // 1. what the torch can see
       torchEye.position.copy(N.uTorchAt.value); target.copy(N.uTorchAt.value).add(N.uTorchAim.value); torchEye.up.set(0, 1, 0); if (Math.abs(N.uTorchAim.value.y) > .985) torchEye.up.set(1, 0, 0); torchEye.lookAt(target); torchEye.updateMatrixWorld(); N.uTorchMatrix.value.multiplyMatrices(torchEye.projectionMatrix, torchEye.matrixWorldInverse);
@@ -192,9 +197,12 @@ export function createRidePicture(night) {
       // 5. the eye
       const e = last.uniforms; e.uBloom.value = from; e.uSoft.value = ups[0]?.texture ?? chain[0].texture; e.uBurnt.value = burnt.texture; e.uIris.value = pupils[which].texture; e.uSeconds.value = seconds % 600; e.uAspect.value = size.w / size.h;
       e.uOpen.value = eye.open; e.uSqueeze.value = eye.squeeze; e.uPulse.value = eye.pulse; e.uDaze.value = eye.daze; e.uFringe.value = eye.fringe * (1 + eye.squeeze); e.uGrain.value = eye.grain; e.uBurn.value = eye.burn; e.uDead.value = eye.dead; e.uExposure.value.setScalar(eye.exposure * eye.light); e.uTone.value.set(...eye.tone); e.uBars.value.set(eye.bars, 0);
-      draw(renderer, last, to);
-      renderer.setRenderTarget(before); renderer.autoClear = auto; renderer.toneMapping = tone; renderer.shadowMap.autoUpdate = shadows; renderer.outputColorSpace = space; renderer.setClearColor(clear, alpha);
+      draw(renderer, last, to); done();
     },
+    // Begin making every program these passes need. Hands back their materials, to be waited for.
+    prepare(renderer) { const all = [fog, first, down, up, copy, iris, last]; fog.defines.STEPS = set.steps; for (const m of all) { quad.material = m; renderer.compile(stage, flat); } return all; },
+    // What some other eye in the wood sees, bare: no air, no lids, straight into `to`. It comes after `render`, by the light and the shadows of that moment.
+    peek(renderer, wood, from, to) { const done = apart(renderer), was = N.uEye.value.clone(); N.uEye.value.setFromMatrixPosition(from.matrixWorld); renderer.setRenderTarget(to); renderer.render(wood, from); N.uEye.value.copy(was); done(); },
     dispose() { drop(); for (const t of [torch, key]) { t?.depthTexture.dispose(); t?.dispose(); } torch = key = null; N.uTorchMap.value = N.uKeyMap.value = null; N.uNoise.value?.dispose(); N.uNoise.value = null; for (const m of [fog, first, down, up, copy, iris, last]) m.dispose(); for (const p of pupils) p.dispose(); quad.geometry.dispose(); },
   };
 }

@@ -14,6 +14,7 @@ import { createPuppet, createSpider } from "./ride-puppet.js";
 import * as SETS from "./ride-sets.js";
 import { SCENES } from "./ride-scenes.js";
 import { createCues } from "./ride-cues.js";
+import { INNER } from "./ride-screen.js";
 import { stallAlong } from "../hayride-stall.js";
 
 // The hayride, as it is run: the wood, the wagon and you on it, the sets along
@@ -32,7 +33,7 @@ export const TOW = 3.8, SEATED = 5.12;
 // Where each set stands on the lane. `at` is for the tractor, as the stops are; the breakdown's is under your own seat.
 export function castOff(lane, { breakdown = true, guests = {} } = {}) {
   const L = lane.length, stops = lane.profile.stops, list = [{ id: "gate", at: HAYRIDE_RIDE_HILL.from }]; for (const s of stops) list.push({ id: s.id, at: s.at * L }); if (guests.granny) list.push({ id: "granny", at: stops[0].at * L + 14.5 });
-  if (breakdown) { const at = stallAlong(stops, L); list.push({ id: "clearing", at: at - SEATED, stop: at }); } return list.sort((a, b) => a.at - b.at).map((s) => ({ ...s, frame: lane.on(s.at) }));
+  if (breakdown) { const at = typeof breakdown === "number" ? breakdown : stallAlong(stops, L); list.push({ id: "clearing", at: at - SEATED, stop: at }); } return list.sort((a, b) => a.at - b.at).map((s) => ({ ...s, frame: lane.on(s.at) }));
 }
 
 export function createRideStage({ models, pictures, level = 0, who = "natalie", seed = 5, breakdown = true, guests = { granny: true }, gentle = false } = {}) {
@@ -45,13 +46,13 @@ export function createRideStage({ models, pictures, level = 0, who = "natalie", 
   const ground = new THREE.Group(); ground.name = "ground"; wood.add(ground);
   const wagon = buildWagon((n) => wardrobe.of(n), models), tractor = buildTractor((n) => wardrobe.of(n)); wood.add(wagon, tractor);
   const body = createBody({ models, materialOf: (n) => wardrobe.of(n), skin: wardrobe.scan("hands"), torchMaterial: wardrobe.scan("torch"), who }); body.torch.userData.casts = false; wagon.add(body.hands.bones); wood.add(body.hands.meshes);
-  const camera = new THREE.PerspectiveCamera(72, 16 / 9, .045, 60); camera.rotation.order = "YXZ";
+  const camera = new THREE.PerspectiveCamera(72, 16 / 9, .045, 60); camera.rotation.order = "YXZ"; camera.layers.enable(INNER);
   const sets = new Map(), actors = new Map(), said = [], arcs = []; let woods = null, floor = null, bolt = null, cues = null; const shove = { y: 0, z: 0, vy: 0, vz: 0 };
   const api = {
-    night, picture, lane, wood, wagon, tractor, body, nerves, desk, flames, sparks, smoke, motes, wardrobe, lanterns, camera, places, sets, actors, models, pictures, r, who, gentle, SEATED, voice: who === "shane" ? "m" : "f", get cues() { return cues; },
+    night, picture, lane, wood, wagon, tractor, body, nerves, desk, flames, sparks, smoke, motes, wardrobe, lanterns, camera, places, sets, screens: [], actors, models, pictures, r, who, gentle, SEATED, voice: who === "shane" ? "m" : "f", get cues() { return cues; },
     time: 0, along: 0, speed: 0, level,
     // Where the ride would have you look, and how hard it insists: `strict` does not give way to your own look.
-    gaze: { at: V(), weight: 0, speed: 1, strict: 0 }, neck: { yaw: 0, pitch: -.06, vy: 0, vp: 0, weight: 0, ease: 1, strict: 0 }, kick: { yaw: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0 }, lens: 0, steady: false, spidersWalkOn: null,
+    gaze: { at: V(), weight: 0, speed: 1, strict: 0 }, neck: { yaw: 0, pitch: -.06, vy: 0, vp: 0, weight: 0, ease: 1, strict: 0 }, wide: 0, kick: { yaw: 0, pitch: 0, roll: 0, vy: 0, vp: 0, vr: 0 }, lens: 0, steady: false, spidersWalkOn: null,
     // The light you carry with you, 0 to 1 each: what the scenes turn down when the lights fail. And the night's own: fog, sky and moon as shares of what they are.
     power: { torch: 1, wagon: 1, head: 1, fail: 1 }, mood: { fog: 1, sky: 1, moon: 1 },
     look(at, weight = 1, speed = 1, strict = 0) { const g = api.gaze; if (weight * (1 + strict) < g.weight * (1 + g.strict)) return; g.at.copy(at); g.weight = weight; g.speed = speed; g.strict = strict; },
@@ -99,7 +100,7 @@ export function createRideStage({ models, pictures, level = 0, who = "natalie", 
       const sit = (o, d, yaw, x, z, long) => { const f = (h(d + long, -1.12) + h(d + long, 1.12)) / 2, b = (h(d - long, -1.12) + h(d - long, 1.12)) / 2, l = (h(d + long, -1.12) + h(d - long, -1.12)) / 2, q = (h(d + long, 1.12) + h(d - long, 1.12)) / 2; o.position.set(x, (f + b) / 2 + .02, z); o.rotation.set((f - b) / (2 * long) * .8, yaw, (q - l) / 2.24 * .6, "YXZ"); };
       sit(tractor, along, t.yaw, t.x, t.z, 1); const hx = t.x + Math.sin(t.yaw) * .88, hz = t.z + Math.cos(t.yaw) * .88; sit(wagon, along - TOW, w.yaw, hx + Math.sin(w.yaw) * 2.92, hz + Math.cos(w.yaw) * 2.92, 1.12); wagon.updateMatrixWorld(true); tractor.updateMatrixWorld(true);
     },
-    fill() { const ahead = camera.getWorldDirection(V()); woods?.fill(camera.position, ahead); floor?.fill(camera.position, ahead); },
+    fill(from = camera) { const ahead = from.getWorldDirection(V()); woods?.fill(from.position, ahead); floor?.fill(from.position, ahead); },
     // One moment of the ride. `look` {yaw, pitch}: where you are looking, from the wagon's own way ahead.
     tick(dt, { along = api.along, look = { yaw: 0, pitch: -.08 }, dread = .2, jolt = null, offset = null, flash = 0, still = false, stall = null } = {}) {
       api.time += dt; const T = api.time; api.speed = dt > 0 ? (along - api.along) / dt : 0; api.place(along); if (!api.seated) { api.seated = true; camera.position.copy(body.eye); wagon.localToWorld(camera.position); } if (cues) { cues.tick(dt, { stall }); dread = Math.max(dread, cues.dread); } if (bolt) { bolt.t += dt; const u = bolt.t; flash = Math.max(flash, bolt.power * (Math.exp(-u * 9) + .75 * Math.exp(-(((u - .42) / .07) ** 2)) + .25 * Math.exp(-Math.max(0, u - .42) * 3) * (u > .42 ? 1 : 0))); if (u > 2) bolt = null; }
@@ -113,7 +114,7 @@ export function createRideStage({ models, pictures, level = 0, who = "natalie", 
         const k = api.kick; for (const [a, v] of [["yaw", "vy"], ["pitch", "vp"], ["roll", "vr"]]) { const o = 13; for (let i = 0; i < m; i++) { k[v] += (-k[a] * o * o - 2 * .5 * o * k[v]) * q; k[a] += k[v] * q; } } const z = still ? 0 : nerves.shock * .016 + nerves.tremble * .0016; look.yaw += k.yaw + z * Math.sin(T * 47) * Math.sin(T * 13.7); look.pitch += k.pitch + z * Math.sin(T * 53 + 1) * Math.sin(T * 11.9); api.looking = look; api.tilt = k.roll; g.weight = 0; g.strict = 0; }
       { const g = sets.get("gate"); if (g) { const d = lane.wrap(along - SEATED - g.along); api.inside = smooth(-1.2, .6, d) * (1 - smooth(6.2, 8.6, d)); } }
       const did = body.tick(dt, T, { look, nerves, jolt, still, offset, focus }); if (did === "slap") api.say("slap");
-      camera.position.copy(body.eye); wagon.localToWorld(camera.position); camera.rotation.set(look.pitch + wagon.rotation.x * .4, wagon.rotation.y + look.yaw, wagon.rotation.z * .5 + body.now.roll + (api.tilt ?? 0), "YXZ"); { const fov = 72 - (still ? 0 : 5.5 * smooth(.35, 1, nerves.dread) - 7 * nerves.shock ** 2) + api.lens; if (Math.abs(fov - camera.fov) > .01) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * (fov > camera.fov ? 14 : 1.6))); camera.updateProjectionMatrix(); } } camera.updateMatrixWorld(true);
+      camera.position.copy(body.eye); wagon.localToWorld(camera.position); camera.rotation.set(look.pitch + wagon.rotation.x * .4, wagon.rotation.y + look.yaw, wagon.rotation.z * .5 + body.now.roll + (api.tilt ?? 0), "YXZ"); { const fov = 72 + api.wide - (still ? 0 : 5.5 * smooth(.35, 1, nerves.dread) - 7 * nerves.shock ** 2) + api.lens; if (Math.abs(fov - camera.fov) > .01) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-dt * (fov > camera.fov ? 14 : 1.6))); camera.updateProjectionMatrix(); } } camera.updateMatrixWorld(true);
       const eye = camera.position, aim = camera.getWorldDirection(V()), right = V(1, 0, 0).applyQuaternion(camera.quaternion), up = V(0, 1, 0).applyQuaternion(camera.quaternion), t = api.power.torch * api.power.fail;
       for (const s of sets.values()) s.group.visible = Math.abs(lane.wrap(along - SEATED - s.along)) < (s.id === "clearing" ? 24 : 31);
       U.uTorchAt.value.copy(wagon.localToWorld(body.torchAt.clone())); U.uTorchAim.value.copy(body.torchAim).applyQuaternion(wagon.quaternion).normalize(); U.uTorchColour.value.set(1, .86, .66).multiplyScalar(120 * t);
@@ -123,12 +124,17 @@ export function createRideStage({ models, pictures, level = 0, who = "natalie", 
       U.uAirColour.value.copy(air).multiplyScalar(api.mood.sky); U.uAir.value.x = airs.x * api.mood.fog; U.uAir.value.w = airs.w * api.mood.fog; U.uMoonColour.value.copy(moon).multiplyScalar(api.mood.moon); U.uSky.value.copy(sky).multiplyScalar(api.mood.sky); if (hit.keep > 0 && (hit.keep -= dt) <= 0) hit.fade(0, hit.tail); if (hit.follow && hit.level > .01) hit.at.copy(hit.follow());
       for (const a of actors.values()) if (a.mesh.visible) { if (a.name === "spider" || a.curl !== undefined) a.tick(dt, T, { ground: a.ground ?? null, hurry: a.hurry ?? 1 }); else a.tick(dt, { still: a.still ?? false }); } cues?.after(dt, T);
       desk.tick(dt, T, eye); flames.tick(eye); sparks.tick(dt); smoke.tick(dt, eye, aim); lanterns.tick(T); motes.strength = 1;
+      for (const c of api.screens) c.tick(dt);
       for (const a of arcs) { a.arc.level.value = a.group.visible ? a.level : 0; if (a.arc.level.value > .01) a.arc.tick(a.group.localToWorld(V().copy(a.a)), a.group.localToWorld(V().copy(a.b)), eye, T, a.wild); else a.arc.mesh.visible = false; }
       const e = picture.eye; e.open = nerves.open; e.squeeze = nerves.squeeze; e.pulse = nerves.pulse; e.daze = nerves.daze; e.burn *= Math.exp(-dt * 1.1);
     },
-    render(renderer, { width, height, to = null } = {}) { const a = width / height; if (Math.abs(camera.aspect - a) > 1e-3) { camera.aspect = a; camera.updateProjectionMatrix(); } api.fill(); for (const m of actors.values()) if (m.mesh) m.mesh.updateMatrixWorld?.(); picture.render(renderer, wood, camera, { seconds: api.time, width, height, to }); },
+    render(renderer, { width, height, to = null } = {}) {
+      const a = width / height, take = () => { api.fill(); picture.render(renderer, wood, camera, { seconds: api.time, width, height, to }); }; if (Math.abs(camera.aspect - a) > 1e-3) { camera.aspect = a; camera.updateProjectionMatrix(); } for (const m of actors.values()) if (m.mesh) m.mesh.updateMatrixWorld?.(); take();
+      // a film within the ride is taken by the light of this moment and seen in the next; the very first of it is not waited for
+      for (const c of api.screens) if (c.due(api.time)) { const fresh = c.fresh; c.expose(renderer, api.time); if (fresh) take(); }
+    },
     get triangles() { return { wood: woods?.triangles ?? 0, floor: floor?.triangles ?? 0 }; },
-    dispose() { cues?.dispose(); for (const a of actors.values()) a.dispose(); for (const a of arcs) a.arc.dispose(); woods?.dispose(); floor?.dispose(); lanterns.dispose(); body.dispose(); flames.dispose(); sparks.dispose(); motes.dispose(); wardrobe.dispose(); picture.dispose(); wood.traverse((m) => { if (m.isMesh && !m.isInstancedMesh) m.geometry?.dispose(); }); },
+    dispose() { cues?.dispose(); for (const c of api.screens) c.dispose(); for (const a of actors.values()) a.dispose(); for (const a of arcs) a.arc.dispose(); woods?.dispose(); floor?.dispose(); lanterns.dispose(); body.dispose(); flames.dispose(); sparks.dispose(); motes.dispose(); wardrobe.dispose(); picture.dispose(); wood.traverse((m) => { if (m.isMesh && !m.isInstancedMesh) m.geometry?.dispose(); }); },
   };
   const bulb = desk.lamp({ always: true, colour: [1.1, .55, .187], flick: "candle", reach: 60 }), hit = desk.lamp({ always: true, colour: [1, 1, 1], level: 0, reach: 60 }), air = U.uAirColour.value.clone(), airs = U.uAir.value.clone(), moon = U.uMoonColour.value.clone(), sky = U.uSky.value.clone(); hit.follow = null;
   return api;

@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { createKit } from "./ride-kit.js";
 import { createDeadArms } from "./ride-arms.js";
 import { createCompany } from "./ride-company.js";
+import { reaching } from "./ride-puppet.js";
+import { INNER, UNSEEN } from "./ride-screen.js";
 
 // The prompt corner. Every scene in ride-scenes.js is handed one of these: it
 // keeps the scene's own diary (what has happened, and how long ago), and it is
@@ -16,10 +18,14 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
 
   function scene(id, set) {
     const diary = new Map(), undo = [], mine = [], lamps = [], channels = [...desk.lamps, ...desk.beams].filter((c) => c.group === set.group).map((c) => [c, c.level]);
+    // something held in a hand, put there after everybody has moved; and gone with the scene
+    const hang = (m, f) => { hangers.push(f); undo.push(() => { wood.remove(m); const i = hangers.indexOf(f); if (i >= 0) hangers.splice(i, 1); }); };
     const s = {
       id, set, stage, gentle, age: 0, still: false, beds, undo: (f) => undo.push(f),
       // --- the diary
       first(name, when = true) { if (!when || diary.has(name)) return false; diary.set(name, stage.time); return true; }, has: (name) => diary.has(name), since: (name) => diary.has(name) ? stage.time - diary.get(name) : -1,
+      // 1 and falling to 0 over so many seconds, from so long after it happened.
+      pulse: (name, after, long) => { const u = diary.has(name) ? (stage.time - diary.get(name) - after) / long : -1; return u >= 0 && u < 1 ? 1 - u : 0; },
       on(name, after) { const key = `${name} +${after}`; if (diary.has(key) || !diary.has(name) || stage.time - diary.get(name) < after) return false; diary.set(key, stage.time); return true; },
       // --- places: in the set, on the wagon, yours, the driver's, a player's eyes
       at: (x, y, z) => set.world(x, y, z), under: (x, z) => set.lie.under(set.lie.bend(x, z), z), beside, me: () => set.group.worldToLocal(stage.camera.position.clone()), driver: () => { const v = tractor.localToWorld(V(0, 2.08, -.3)); v.of = company.driver; return v; },
@@ -29,6 +35,17 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
       actor(name, key = "") { const a = stage.actor(name, `${id}${key}`); mine.push(a); return a; },
       stand(a, x, y, z, turn = 0) { if (a.root.parent !== wood) wood.add(a.root); a.root.position.copy(set.world(x, y, z)); a.root.rotation.set(0, set.frame.yaw + turn, 0); a.root.updateWorldMatrix(true, false); return a; },
       aboard(a) { wagon.add(a.root); a.root.rotation.set(0, 0, 0); return a; }, arm: (o) => arms.make(o),
+      // Shift the whole of a player so that the middle of its face is at a place in the world, whatever the rest of it is doing.
+      face(a, place) {
+        a.root.updateWorldMatrix(true, false); const [up, out] = FACES[a.name] ?? FACES.any, v = a.spot("head", V()), crown = v.clone().sub(a.spot("neck_01", V())).normalize(), size = a.root.scale.x; v.addScaledVector(crown, up * size).addScaledVector(a.facing("head", V()), out * size);
+        const to = a.root.parent; a.root.position.add(to.worldToLocal(place.clone()).sub(to.worldToLocal(v))); a.root.updateWorldMatrix(true, false); return a;
+      },
+      // Send a hand to a place in the world. `hand` is the rest of an arm's pose: elbow, wrist, tilt, twist, curl, spread, thumb.
+      reach(a, arm, place, hand = [.35, .1, 0, 0, .75, .15, .4], turns = 3, bounce = .9) { a.to({ [arm]: [...reaching(a, arm, place), ...hand] }, turns, bounce, [arm]); },
+      // Only a camera sees it (ride-screen.js), or everybody.
+      unseen(a, on = true) { a.mesh.layers.set(on ? UNSEEN : 0); return a; },
+      // An arm that only you see, and no camera.
+      inner(o) { const a = arms.make(o); a.arm.mesh.layers.set(INNER); a.hold.traverse((m) => m.layers.set(INNER)); return a; },
       // --- light
       lamp(o) { const l = desk.lamp({ level: 0, reach: 34, ...o }); lamps.push(l); return l; }, strike: (at, colour, level, seconds, hold) => stage.strike(at, colour, level * (gentle ? .4 : 1), seconds, hold), flash: (power) => stage.bolt(power),
       // the tractor's lamp and the wagon's lantern can fail with the rest
@@ -37,10 +54,13 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
       // --- sound
       say: (name, options = {}) => stage.say(name, options), partner: (line, wait = 0) => company.speak(line, wait), mine: (what, gain = 1) => stage.say(`${what}-${stage.voice}`, { gain, own: true }), cease: (name, soon = .03) => stage.say(name, { stop: soon }), bed(name, gain, { at = null } = {}) { if (gain > .004) beds.set(name, { gain, at }); }, hush(v) { quiet = Math.max(quiet, v); },
       // --- you
-      dread(v) { dread = Math.max(dread, v); }, look: stage.look, zoom(v) { stage.lens = Math.min(stage.lens, -v); }, act: (name, o) => body.act(name, o), hold: (seconds) => nerves.hold(seconds), jerk: (v) => stage.jerk(v), fright: (power, o) => stage.fright(power * (gentle ? .5 : 1), o),
+      dread(v) { dread = Math.max(dread, v); }, look: stage.look, zoom(v) { stage.lens = Math.min(stage.lens, -v); }, act: (name, o) => body.act(name, o), hold: (seconds) => nerves.hold(seconds), stare: (seconds) => nerves.stare(seconds), jerk: (v) => stage.jerk(v), fright: (power, o) => stage.fright(power * (gentle ? .5 : 1), o),
       // --- the company, and things
-      driverAway: (v) => company.away(v), mate: company.mate ?? NOBODY(stage),
-      carried(name, a, bone, drop = .4, size = 1) { const m = new THREE.Mesh(models.geometry(name, "near"), wardrobe.scan(name)); m.scale.setScalar(size); m.frustumCulled = false; wood.add(m); const p = V(), was = V(), swing = V(), v = V(); hangers.push((dt, t) => { m.visible = a.mesh.visible; if (!m.visible) { was.set(0, 0, 0); return; } a.spot(bone, p); if (was.lengthSq()) { v.copy(p).sub(was).multiplyScalar(-9); swing.addScaledVector(v.sub(swing), 1 - Math.exp(-dt * 5)); } was.copy(p); m.rotation.set(clamp(swing.z, -.5, .5) + .05 * Math.sin(t * 2.3), a.root.rotation.y, clamp(-swing.x, -.5, .5) + .05 * Math.sin(t * 1.9 + 1)); m.position.copy(V(0, -drop * size, 0).applyEuler(m.rotation)).add(p); }); return m; },
+      driverAway: (v) => company.away(v), driverRound: (v) => company.round(v), mate: company.mate ?? NOBODY(stage),
+      carried(name, a, bone, drop = .4, size = 1) { const m = new THREE.Mesh(models.geometry(name, "near"), wardrobe.scan(name)); m.scale.setScalar(size); m.frustumCulled = false; wood.add(m); const p = V(), was = V(), swing = V(), v = V(); hang(m, (dt, t) => { m.visible = a.mesh.visible; if (!m.visible) { was.set(0, 0, 0); return; } a.spot(bone, p); if (was.lengthSq()) { v.copy(p).sub(was).multiplyScalar(-9); swing.addScaledVector(v.sub(swing), 1 - Math.exp(-dt * 5)); } was.copy(p); m.rotation.set(clamp(swing.z, -.5, .5) + .05 * Math.sin(t * 2.3), a.root.rotation.y, clamp(-swing.x, -.5, .5) + .05 * Math.sin(t * 1.9 + 1)); m.position.copy(V(0, -drop * size, 0).applyEuler(m.rotation)).add(p); }); return m; },
+      late: (f) => hang(new THREE.Object3D(), f),
+      // A thing off the props table, to be put where you like.
+      prop(name, parent = wood, size = 1) { const m = new THREE.Mesh(models.geometry(name, "near"), wardrobe.scan(name)); m.scale.setScalar(size); m.frustumCulled = false; m.visible = false; parent.add(m); undo.push(() => parent.remove(m)); return m; },
       // A light in each of its eyes, on the eyes' own bones. Returns how bright they are.
       shine(a, colour = [.84, 1, .90], size = .0054, out = .0150) {
         const m = wardrobe.glow(`eyes ${a.name}`, { still: true, soft: 3.2 }); undo.push(() => { m.level.value = 0; }); m.level.value = 0; if (a.shining) return m.level; a.shining = true;
@@ -49,7 +69,7 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
         return m.level;
       },
       thread() { const g = kitted(3, (k) => k.tube("linen", [[0, 0, 0], [0, .5, 0], [0, 1, 0]], .0028, { sides: 5, tone: 1.9 }), "thread"); g.visible = false; wagon.add(g); undo.push(() => { g.visible = false; }); return g; },
-      saw: (a) => { const g = buildSaw(kitted); wood.add(g); const R = V(), L = V(), way = V(), up = V(), m = new THREE.Matrix4(); hangers.push((dt, t) => { g.visible = a.mesh.visible; if (!g.visible) return; a.spot("hand_r", R); a.spot("hand_l", L); way.copy(L).sub(R).normalize(); a.facing("spine_03", up); way.addScaledVector(up, .22).normalize(); up.set(0, 1, 0).addScaledVector(way, -way.y).normalize(); m.lookAt(V(), way, up); g.quaternion.setFromRotationMatrix(m); const j = .003; g.position.copy(R).addScaledVector(way, .02).add(V(Math.sin(t * 190) * j, Math.sin(t * 170 + 1) * j, 0)); }); return g; },
+      saw: (a) => { const g = buildSaw(kitted); wood.add(g); const R = V(), L = V(), way = V(), up = V(), m = new THREE.Matrix4(); hang(g, (dt, t) => { g.visible = a.mesh.visible; if (!g.visible) return; a.spot("hand_r", R); a.spot("hand_l", L); way.copy(L).sub(R).normalize(); a.facing("spine_03", up); way.addScaledVector(up, .22).normalize(); up.set(0, 1, 0).addScaledVector(way, -way.y).normalize(); m.lookAt(V(), way, up); g.quaternion.setFromRotationMatrix(m); const j = .003; g.position.copy(R).addScaledVector(way, .02).add(V(Math.sin(t * 190) * j, Math.sin(t * 170 + 1) * j, 0)); }); return g; },
       drops: () => createDrops(kitted, stage),
       close() { for (const a of mine) a.show(false); for (const l of lamps) l.level = 0; for (const [c, level] of channels) { c.level = level; c.long = 0; c.mute = 0; } for (const f of undo) f(); },
     };
@@ -76,6 +96,9 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
   };
   return api;
 }
+
+// From the top of the neck to the middle of the face: how far up, and how far out.
+const FACES = { hollow: [.13, .06], hood: [.085, .085], any: [.06, .085] };
 
 // Where there is no figure for the one beside you, there is nobody to be told anything.
 const NOBODY = (stage) => ({ feel() {}, watch() {}, take() {}, say() {}, gape() {}, startle() {}, get face() { return stage.wagon.localToWorld(V(-.62, 2.28, 1.34)); } });

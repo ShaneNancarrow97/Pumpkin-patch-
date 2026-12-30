@@ -10,7 +10,13 @@ export function readPack(bytes) {
 }
 export async function openPack(source) {
   if (typeof source !== "string") return readPack(source);
-  return readPack(new Uint8Array(await (await fetch(source)).arrayBuffer()));
+  try { return readPack(new Uint8Array(await (await fetch(source)).arrayBuffer())); } catch { return readPack(unfold(source)); }
+}
+// A page that is not allowed to fetch anything, not even from itself, takes the address apart by hand.
+export function unfold(address) {
+  const from = address.indexOf(",") + 1, n = address.length - from, end = address.endsWith("==") ? 2 : address.endsWith("=") ? 1 : 0, out = new Uint8Array(n / 4 * 3 - end), step = 4 * 8192;
+  for (let i = 0, o = 0; i < n; i += step) { const text = atob(address.slice(from + i, from + Math.min(n, i + step))); for (let k = 0; k < text.length; k++) out[o++] = text.charCodeAt(k); }
+  return out;
 }
 
 // Models: name -> levels of detail -> geometry, made the first time it is asked for.

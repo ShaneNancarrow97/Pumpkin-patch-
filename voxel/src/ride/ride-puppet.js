@@ -24,6 +24,13 @@ function pair(a, b, c, d, out) {
   const ax = e4.copy(a).normalize(), ay = e5.copy(b).addScaledVector(ax, -b.dot(ax)).normalize(); m1.makeBasis(ax, ay, e6.copy(ax).cross(ay)); const cx = e4.copy(c).normalize(), cy = e5.copy(d).addScaledVector(cx, -d.dot(cx)); if (cy.lengthSq() < 1e-8) cy.set(cx.y, -cx.x, cx.z); cy.normalize(); m2.makeBasis(cx, cy, e6.copy(cx).cross(cy)); return out.setFromRotationMatrix(m2.multiply(m1.transpose()));
 }
 
+// Where an arm has to be put, in its own lengths and its chest's own frame, for its hand to be at a place in the world.
+const at0 = V(), at1 = V(), at2 = V(), was = Q();
+export function reaching(a, arm, place) {
+  const b = arm === "armR" ? "r" : "l", bone = (n) => a.bones[a.at[n]].matrixWorld; a.spans ??= (() => { const at = (n) => V(...a.info.bones.find(([k]) => k === n)[2]); return at("lowerarm_l").distanceTo(at("upperarm_l")) + at("hand_l").distanceTo(at("lowerarm_l")); })();
+  bone("spine_03").decompose(at1, was, at2); at0.copy(place).sub(at1.setFromMatrixPosition(bone(`upperarm_${b}`))).applyQuaternion(was.invert()).divideScalar(a.spans * a.root.scale.x); const far = at0.length(); if (far > .97) at0.multiplyScalar(.97 / far); return [b === "r" ? -at0.x : at0.x, at0.y, at0.z];
+}
+
 export function createPuppet({ models, material, name, level = "near", size = 1 }) {
   const info = models.of(name), bones = info.bones.map(([n]) => { const b = new THREE.Bone(); b.name = n; b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; }), parent = info.bones.map(([, p]) => p), rest = info.bones.map(([, , p]) => V(...p)), at = Object.fromEntries(info.bones.map(([n], i) => [n, i])), count = bones.length;
   const mesh = new THREE.SkinnedMesh(models.geometry(name, level), material); mesh.bindMode = "detached"; mesh.bind(new THREE.Skeleton(bones, rest.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z))), new THREE.Matrix4()); mesh.frustumCulled = false; mesh.name = name;

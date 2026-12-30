@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { posed, STAND } from "./ride-puppet.js";
+import { posed, reaching, STAND } from "./ride-puppet.js";
 import { SEAT } from "./ride-wagon.js";
 
 // Who rides with you: the one at the wheel, who has his back to you, and the
@@ -20,15 +20,15 @@ export const MOODS = Object.freeze({
 
 // The one on the bale beside you, or, for the camera behind the wagon, you.
 export function createMate(stage, name, key, { x = SEAT.partner, side = 1 } = {}) {
-  const a = stage.actor(name, key), bones = a.info.bones, hip = bones.find(([n]) => n === "pelvis")[2][1], low = SEAT.bale + .105 - FLOOR - hip, want = V(), gaze = V(), shoulder = V(), v = V(), q = new THREE.Quaternion(), p = V(), s = V(), long = (() => { const at = (n) => V(...bones.find(([b]) => b === n)[2]); return at("lowerarm_l").distanceTo(at("upperarm_l")) + at("hand_l").distanceTo(at("lowerarm_l")); })();
-  a.info.bones.length; stage.wagon.add(a.root); a.root.position.set(x, FLOOR, SEAT.z - .02); a.root.rotation.y = PI; const mirror = (pose) => side > 0 ? pose : { ...pose, hips: pose.hips.map((n, i) => i === 0 || i > 3 ? -n : n), spine: pose.spine.map((n, i) => i ? -n : n), head: pose.head.map((n, i) => i ? -n : n), armL: pose.armR, armR: pose.armL, legL: pose.legR, legR: pose.legL };
+  const a = stage.actor(name, key), bones = a.info.bones, hip = bones.find(([n]) => n === "pelvis")[2][1], low = SEAT.bale + .105 - FLOOR - hip, want = V(), gaze = V(), v = V(), p = V();
+  stage.wagon.add(a.root); a.root.position.set(x, FLOOR, SEAT.z - .02); a.root.rotation.y = PI; const mirror = (pose) => side > 0 ? pose : { ...pose, hips: pose.hips.map((n, i) => i === 0 || i > 3 ? -n : n), spine: pose.spine.map((n, i) => i ? -n : n), head: pose.head.map((n, i) => i ? -n : n), armL: pose.armR, armR: pose.armL, legL: pose.legR, legR: pose.legL };
   const seat = (pose) => { const m = mirror(pose), hips = [...m.hips]; hips[1] += low; return { ...m, hips }; };
   const me = { a, mood: "rest", until: 0, turn: 0, fear: 0, jump: 0, talk: null, look: null, hold: null, seed: name.length * 1.7 + x * 3, nod: 0, clear: 0 }; a.set(seat(MOODS.rest)); a.look.at = gaze; a.look.head = .8; a.look.reach = 1.35; gaze.set(0, 2, -40);
   return Object.assign(me, {
     show: (on) => a.show(on), get shown() { return a.mesh.visible; },
     // For a while: be this, look there, take hold of that. Without a word from the scene they see to themselves.
     get face() { return a.spot("head", V()).addScaledVector(a.facing("head", V()), .08); }, gape(seconds) { me.agape = stage.time + seconds; },
-    feel(mood, seconds = 2) { me.mood = mood; me.until = stage.time + seconds; }, watch(at, seconds = 1.5) { me.look = { at, to: stage.time + seconds }; }, take(at, seconds = 2) { me.hold = { at, to: stage.time + seconds }; }, say(from, long_ = 1.25) { me.talk = { from, to: from + long_ }; },
+    feel(mood, seconds = 2) { me.mood = mood; me.until = stage.time + seconds; }, watch(at, seconds = 1.5) { me.look = { at, to: stage.time + seconds }; }, take(at, seconds = 2, arm = side > 0 ? "armR" : "armL") { me.hold = { at, to: stage.time + seconds, arm }; }, say(from, long_ = 1.25) { me.talk = { from, to: from + long_ }; },
     startle(power, at) { me.jump = Math.max(me.jump, power); me.shock = stage.time; if (at) me.look = { at: at.clone(), to: stage.time + .45 }; if (power > .75) { me.later = stage.time + .55; } },
     tick(dt, t, { dread = .3, you = null } = {}) {
       if (!a.mesh.visible) return; const n = me.seed; me.fear += (dread - me.fear) * (1 - Math.exp(-dt * (dread > me.fear ? 1.4 : .25))); me.jump *= Math.exp(-dt * .55); const since = t - (me.shock ?? -9);
@@ -44,7 +44,7 @@ export function createMate(stage, name, key, { x = SEAT.partner, side = 1 } = {}
       pose.hips = [...pose.hips]; pose.spine = [...pose.spine]; pose.head = [...pose.head]; pose.hips[1] += .004 * Math.sin(t * 8.3 + n) * sway; pose.hips[5] += .012 * Math.sin(t * 1.7 + n) * sway; pose.spine[0] += breath + shiver; pose.spine[1] += me.turn; pose.spine[2] += .015 * Math.sin(t * 1.3 + n); pose.hips[3] += .16 * bent - .30 * back; pose.spine[0] += .24 * bent - .26 * back; a.look.head = mood === "hiding" ? .12 : .82; a.look.eyes = 1;
       const m = me.talk && t > me.talk.from && t < me.talk.to ? .04 + .26 * Math.abs(Math.sin(t * 11.3)) * (.55 + .45 * Math.sin(t * 5.1 + 1)) : me.agape !== undefined && t < me.agape ? .42 : mood === "startled" ? .7 * me.jump : -.10 + .06 * me.fear + breath * .6; pose.jaw = [m];
       // a hand on something: worked out from where the shoulder has got to
-      if (me.hold && t < me.hold.to) { const arm = side > 0 ? "armR" : "armL", b = side > 0 ? "r" : "l", at = typeof me.hold.at === "function" ? me.hold.at() : me.hold.at; a.bones[a.at[`upperarm_${b}`]].matrixWorld.decompose(shoulder, q, s); a.bones[a.at.spine_03].matrixWorld.decompose(p, q, s); v.copy(at).sub(shoulder).applyQuaternion(q.invert()).divideScalar(long); const far = v.length(); if (far > .96) v.multiplyScalar(.96 / far); pose[arm] = [v.x * (side > 0 ? -1 : 1), v.y, v.z, .35, .1, 0, 0, .75, .15, .4]; }
+      if (me.hold && t < me.hold.to) pose[me.hold.arm] = [...reaching(a, me.hold.arm, typeof me.hold.at === "function" ? me.hold.at() : me.hold.at), .35, .1, 0, 0, .75, .15, .4];
       a.to(pose, quick, mood === "startled" ? .6 : .9); a.to({ jaw: pose.jaw }, 9, .9, ["jaw"]);
     },
   });

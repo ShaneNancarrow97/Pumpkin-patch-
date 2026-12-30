@@ -11,7 +11,7 @@ export function createNerves({ seed = 1, gentle = false } = {}) {
     fear: .12, dread: .12, shock: 0, adrenaline: 0, heart: 0, pulse: 0, bpm: HEART.calm, breath: 0, breathing: 0, held: 0, gasp: 0, open: 1, squeeze: 0, daze: 0, tremble: 0, gentle,
     beats: 0, breaths: 0, startles: 0,
   };
-  let blinkIn = 3, blink = null, shutFor = 0, since = 99, flinch = 0;
+  let blinkIn = 3, blink = null, shutFor = 0, since = 99, flinch = 0, staring = 0;
   const events = [];
   return Object.assign(n, {
     // A fright: `power` 0 to 1. A flinch at once; the lids only slam when you have seen what it was. The breath goes, the heart trips.
@@ -23,6 +23,8 @@ export function createNerves({ seed = 1, gentle = false } = {}) {
     // Eyes shut on purpose, for this long.
     shut(seconds) { shutFor = Math.max(shutFor, seconds); },
     hold(seconds) { n.held = Math.max(n.held, seconds); },
+    // Unable to look away, or to blink, for this long.
+    stare(seconds) { staring = Math.max(staring, seconds); },
     // `dread` is how bad things are just now. Hands back what happened: beats, breaths, startles.
     tick(dt, dread = n.dread) {
       n.dread = clamp(dread) * (n.gentle ? .6 : 1); since += dt; n.shock = Math.max(0, n.shock - dt * (.55 + .5 * (1 - n.shock))); n.adrenaline = Math.max(0, n.adrenaline - dt * .028);
@@ -35,6 +37,7 @@ export function createNerves({ seed = 1, gentle = false } = {}) {
       else { const old = n.breath; n.breath = (n.breath + dt * (BREATH.calm + (BREATH.most - BREATH.calm) * n.fear) / 60) % 1; if (n.breath < old) { n.breaths++; events.push({ type: "breath", force: .25 + .75 * n.fear }); } n.breathing += (Math.sin(n.breath * Math.PI * 2) * (.5 + .5 * n.fear) - n.breathing) * (1 - Math.exp(-dt * 9)); }
       // the lids: wide and slow to blink in dread, shut hard in a fright
       let shut = 0; if (blink) { blink.t += dt; const { t, down, hold, up } = blink; shut = t < 0 ? .42 * flinch * Math.exp(-(((t + .27) / .05) ** 2)) : t < down ? smooth(0, down, t) : t < down + hold ? 1 : 1 - smooth(down + hold, down + hold + up, t); if (t > down + hold + up) blink = null; }
+      else if (staring > 0) { staring -= dt; blinkIn = Math.max(blinkIn, .5); }
       else if ((blinkIn -= dt) <= 0) { blink = { t: 0, down: .075, hold: .03, up: .14 }; blinkIn = (2.4 + r() * 4.2) * (1 + 1.4 * n.dread); if (n.shock > .1) blinkIn += 1; }
       if (shutFor > 0) { shutFor = Math.max(0, shutFor - dt); shut = Math.max(shut, .985); } n.open = 1 - shut;
       n.squeeze = clamp(.3 * smooth(.5, 1, n.fear) + .34 * n.shock ** 2); n.daze = clamp(n.shock * smooth(1.6, .05, since) * .9 + .25 * smooth(.8, 1, n.fear) * (.5 + .5 * Math.sin(n.heart * 6.28))); n.tremble = clamp(.06 + .9 * n.fear ** 1.6 + .4 * n.shock);
