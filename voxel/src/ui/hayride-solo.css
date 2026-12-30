@@ -71,6 +71,9 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bo
 #hint[data-on] { opacity: .85; }
 #halt { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); width: 48px; height: 48px; display: none; place-content: center; grid-auto-flow: column; gap: 6px; background: none; opacity: .45; }
 #halt i { width: 4px; height: 18px; background: var(--bone); border-radius: 1px; box-shadow: 0 0 8px #000; }
+#skip { position: fixed; right: max(24px, env(safe-area-inset-right, 0px)); bottom: max(24px, env(safe-area-inset-bottom, 0px)); min-height: 48px; padding: .6rem 1rem; display: none; background: none; color: #b9caff; font-weight: 600; opacity: 0; animation: later .6s ease 1.4s forwards; }
+@keyframes later { to { opacity: .8; } }
+[data-at="riding"][data-titles] #skip { display: block; }
 [data-at="riding"][data-touch] #halt { display: grid; }
 
 @media (max-width: 640px) and (orientation: portrait) {
@@ -87,4 +90,4 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; bo
   .go { margin-top: 1rem; } .choices { margin-top: 1.1rem; gap: .8rem 1.4rem; } .note { margin-top: 1rem; }
   .main { min-height: 48px; padding-block: .6rem; } #scenes li button { min-height: 44px; font-size: 1.0625rem; }
 }
-@media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition-duration: .01s !important; } }
+@media (prefers-reduced-motion: reduce) { #skip { opacity: .8; } *, *::before { animation: none !important; transition-duration: .01s !important; } }

@@ -30,6 +30,8 @@ export function createLane(level = 0) {
     const p = list[lo], q = list[hi], t = (d - p.distance) / Math.max(1e-6, q.distance - p.distance), dx0 = p.tx + (q.tx - p.tx) * t, dz0 = p.tz + (q.tz - p.tz) * t, n = Math.hypot(dx0, dz0) || 1, dx = dx0 / n, dz = dz0 / n;
     return { x: p.x + (q.x - p.x) * t - dz * side, z: p.z + (q.z - p.z) * t + dx * side, dx, dz, rx: -dz, rz: dx, yaw: Math.atan2(-dx, -dz), along: d };
   }
+  // How hard the lane bends here, in turns of a radian a metre: more than nothing to the left. Taken over a length of it, as a front axle feels it.
+  function bend(along, over = 1.1) { const a = on(along - over).yaw, b = on(along + over).yaw; return Math.atan2(Math.sin(b - a), Math.cos(b - a)) / (2 * over); }
   const flats = [];   // places kept level: { x, z, r, y }
   function height(x, z, p = at(x, z)) {
     const s = Math.abs(p.side), run = p.along;
@@ -40,7 +42,7 @@ export function createLane(level = 0) {
     for (const f of flats) { const d = Math.hypot(x - f.x, z - f.z); if (d < f.r + 1.6) y = f.y + (y - f.y) * smooth(f.r, f.r + 1.6, d) * (1 - 0) + (p.away < 1.9 ? (y - f.y) * (1 - smooth(f.r, f.r + 1.6, d)) : 0); }
     return y;
   }
-  return { profile, length: L, level: profile.level, bounds: b, at, on, height, flats, wrap: (d) => ((d + L / 2) % L + L) % L - L / 2 };
+  return { profile, length: L, level: profile.level, bounds: b, at, on, bend, height, flats, wrap: (d) => ((d + L / 2) % L + L) % L - L / 2 };
 }
 
 // What the ground is made of at a place: mud, leaves, bare earth, and standing water.

@@ -45,12 +45,12 @@ export function buildWagon(materialOf, models) {
   // the tail: a chain across it, hung too low to stop anything
   for (let i = 0; i < 40; i++) { const t = i / 39, x = -1.24 + t * 2.48, y = 1.62 - Math.sin(t * PI) * .34, a = Math.atan2(-Math.cos(t * PI) * PI * .34, 2.48); k.at({ x, y, z: 2.0, roll: a, lean: i % 2 ? PI / 2 : 0 }, () => k.tube("rust", Array.from({ length: 9 }, (_, j) => { const b = j / 8 * PI * 2; return [Math.cos(b) * .04, Math.sin(b) * .021, 0]; }), .0068, { sides: 4, caps: false, tone: .7 })); }
   // the wheels under it
-  for (const s of [-1, 1]) for (const z of [-1.12, 1.12]) k.at({ x: s * 1.2, y: .49, z, roll: -s * PI / 2 }, () => tyre(k, .49, .2, 0));
-  const group = k.build(materialOf, { name: "wagon" });
+  const group = k.build(materialOf, { name: "wagon" }), wheels = [];
+  for (const s of [-1, 1]) for (const z of [-1.12, 1.12]) { const t = createKit({ seed: 60 + wheels.length }); t.at({ roll: -s * PI / 2 }, () => tyre(t, .49, .2, 0)); const wheel = t.build(materialOf, { name: "wagon wheel" }); wheel.position.set(s * 1.2, .49, z); wheel.rotation.order = "YXZ"; wheel.userData.radius = .49; wheels.push(wheel); group.add(wheel); }
   // the lantern swings by itself
   const swing = new THREE.Group(); swing.position.set(.78, 2.585, -1.93); const hook = createKit({ seed: 5 }); hook.tube("rust", [[0, .03, 0], [0, -.02, 0], [0, -.1, 0]], .005, { sides: 5, tone: .6 }); swing.add(hook.build(materialOf, { name: "hook" }));
   const lantern = new THREE.Mesh(models.geometry("lantern", "near"), materialOf("lantern")); lantern.position.y = -.4; lantern.name = "wagon lantern"; swing.add(lantern); group.add(swing);
-  group.userData = { swing, lantern, flame: new THREE.Vector3(0, -.3, 0) };
+  group.userData = { wheels, swing, lantern, flame: new THREE.Vector3(0, -.3, 0) };
   return group;
 }
 
@@ -85,7 +85,7 @@ export function buildTractor(materialOf) {
   k.board("rust", 0, .52, -2.5, 1.3, .1, .1, { tone: .5 });
   for (const x of [-.28, .28]) k.tube("rust", [[x, 1.0, -.72], [x * 1.1, 1.38, -.6]], .012, { sides: 5, tone: .5 });
   const group = k.build(materialOf, { name: "tractor" });
-  for (const [x, z, R, w, lugs] of [[-.84, 0, .72, .32, 17], [.84, 0, .72, .32, 17], [-.72, -2.5, .42, .15, 0], [.72, -2.5, .42, .15, 0]]) { const t = createKit({ seed: 90 + wheels.length }); t.at({ roll: x < 0 ? PI / 2 : -PI / 2 }, () => tyre(t, R, w, lugs)); const wheel = t.build(materialOf, { name: "wheel" }); wheel.position.set(x, R, z); wheel.userData.radius = R; wheels.push(wheel); group.add(wheel); }
+  for (const [x, z, R, w, lugs] of [[-.84, 0, .72, .32, 17], [.84, 0, .72, .32, 17], [-.72, -2.5, .42, .15, 0], [.72, -2.5, .42, .15, 0]]) { const t = createKit({ seed: 90 + wheels.length }); t.at({ roll: x < 0 ? PI / 2 : -PI / 2 }, () => tyre(t, R, w, lugs)); const wheel = t.build(materialOf, { name: "wheel" }); wheel.position.set(x, R, z); wheel.rotation.order = "YXZ"; wheel.userData.radius = R; wheels.push(wheel); group.add(wheel); }
   group.userData = { wheels, head: new THREE.Vector3(0, 1.36, -2.62), stack: new THREE.Vector3(.31, 2.5, -1.9), rear: new THREE.Vector3(-.83, 1.36, .8), seat: new THREE.Vector3(0, 1.3, -.22) };
   return group;
 }

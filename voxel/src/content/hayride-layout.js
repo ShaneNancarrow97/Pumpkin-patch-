@@ -35,7 +35,23 @@ export const HAYRIDE_ROUTE = Object.freeze(points.map(p => Object.freeze(p)));
 const curve = (a,b,c,d,t) => .5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t*t*t);
 // Dense deterministic arc samples keep speed independent of curve parameter.
 const derivative=(a,b,c,d,t)=>.5*((-a+c)+2*(2*a-5*b+4*c-d)*t+3*(-a+3*b-3*c+d)*t*t);
-const samples = []; let length = 0;
+// A tractor cannot turn on the spot. Where the points above ask for a corner,
+// the lane is laid again as one steady bend between the samples i and j: of all
+// the curves that leave and arrive the right way, the one with the widest
+// tightest place. `n` samples replace the ones between.
+function eased(list,i,j,n=48){
+  const a=list[i],b=list[j],unit=p=>{const m=Math.hypot(p.tx,p.tz);return[p.tx/m,p.tz/m];},[ux,uz]=unit(a),[vx,vz]=unit(b),span=Math.hypot(b.x-a.x,b.z-a.z);
+  const lay=(g,h)=>Array.from({length:n+1},(_,k)=>{
+    const t=k/n,q=1-t,x1=a.x+ux*g,z1=a.z+uz*g,x2=b.x-vx*h,z2=b.z-vz*h,w=[q*q*q,3*q*q*t,3*q*t*t,t*t*t],d=[3*q*q,6*q*t,3*t*t];
+    const tx=d[0]*(x1-a.x)+d[1]*(x2-x1)+d[2]*(b.x-x2),tz=d[0]*(z1-a.z)+d[1]*(z2-z1)+d[2]*(b.z-z2),sx=6*q*(x2-2*x1+a.x)+6*t*(b.x-2*x2+x1),sz=6*q*(z2-2*z1+a.z)+6*t*(b.z-2*z2+z1);
+    return{x:w[0]*a.x+w[1]*x1+w[2]*x2+w[3]*b.x,z:w[0]*a.z+w[1]*z1+w[2]*z2+w[3]*b.z,tx,tz,bend:Math.abs(tx*sz-tz*sx)/Math.hypot(tx,tz)**3};
+  });
+  let best=null,least=Infinity;for(let g=.2;g<=1.8;g+=.05)for(let h=.2;h<=1.8;h+=.05){const c=lay(g*span,h*span),m=Math.max(...c.map(p=>p.bend));if(m<least){least=m;best=c;}}
+  return[...list.slice(0,i),...best.map(({x,z,tx,tz})=>({x,z,tx,tz})),...list.slice(j+1)];
+}
+const nearestSample=(list,x,z,from=0)=>{let best=from;for(let i=from;i<list.length;i++)if(Math.hypot(list[i].x-x,list[i].z-z)<Math.hypot(list[best].x-x,list[best].z-z))best=i;return best;};
+const measured=list=>{let total=0;list.forEach((p,i)=>{if(i)total+=Math.hypot(p.x-list[i-1].x,p.z-list[i-1].z);p.distance=total;});return total;};
+let samples = []; let length = 0;
 for (let i=0;i<points.length;i++) for(let j=0;j<24;j++) {
   const a=points[(i+points.length-1)%points.length],b=points[i],c=points[(i+1)%points.length],d=points[(i+2)%points.length],t=j/24;
   const p={x:curve(a[0],b[0],c[0],d[0],t),z:curve(a[1],b[1],c[1],d[1],t),tx:derivative(a[0],b[0],c[0],d[0],t),tz:derivative(a[1],b[1],c[1],d[1],t)};
@@ -44,11 +60,15 @@ for (let i=0;i<points.length;i++) for(let j=0;j<24;j++) {
 }
 length+=Math.hypot(samples[0].x-samples.at(-1).x,samples[0].z-samples.at(-1).z);
 samples.push({...samples[0],distance:length});
+// The corner on the way home, before the station.
+const sharp=samples,before=length;samples=eased(sharp,17*24-6,sharp.length-1);length=measured(samples);
 export const HAYRIDE_ROUTE_LENGTH = length;
+// Written as shares of the lane as first drawn; the sets have not moved since.
+const share=at=>at*before/length;
 export const HAYRIDE_STOPS = Object.freeze([
-  {id:"scarecrows",name:"Scarecrow patch",at:.1}, {id:"spiders",name:"Spider tunnel",at:.28},
-  {id:"bride",name:"The bride’s manor",at:.46}, {id:"pursuit",name:"Spectral pursuit",at:.64},
-  {id:"bus",name:"Zombie prison bus",at:.8},
+  {id:"scarecrows",name:"Scarecrow patch",at:share(.1)}, {id:"spiders",name:"Spider tunnel",at:share(.28)},
+  {id:"bride",name:"The bride’s manor",at:share(.46)}, {id:"pursuit",name:"Spectral pursuit",at:share(.64)},
+  {id:"bus",name:"Zombie prison bus",at:share(.8)},
 ]);
 // The share of the circuit that covers this many units of lane. Timings near a
 // set are written in units, so they keep their pace if the route changes length.
@@ -66,11 +86,14 @@ export function hayrideRouteProfile(value=0){
     const a=detour[Math.max(0,i-1)],b=detour[i],c=detour[i+1],d=detour[Math.min(detour.length-1,i+2)],t=j/24;
     middle.push({x:curve(a[0],b[0],c[0],d[0],t),z:curve(a[1],b[1],c[1],d[1],t),tx:derivative(a[0],b[0],c[0],d[0],t),tz:derivative(a[1],b[1],c[1],d[1],t)});
   }
-  const list=[...samples.slice(0,start),...middle,...samples.slice(end)].map(p=>({...p}));let total=0;
-  list.forEach((p,i)=>{if(i)total+=Math.hypot(p.x-list[i-1].x,p.z-list[i-1].z);p.distance=total;});
+  let list=[...sharp.slice(0,start),...middle,...sharp.slice(end)].map(p=>({...p}));let total=measured(list);
   const begin=list[start].distance,finish=list[start+middle.length].distance,extra=finish-begin;
   const stops=[...HAYRIDE_STOPS.map(stop=>({...stop,at:stop.at*length/total})),{id:"graveyard",name:"The forgotten graveyard",at:(begin+extra*.3)/total,offset:4.8}];
   if(level>1)stops.push({id:"thicket",name:"The crooked thicket",at:(begin+extra*.62)/total,offset:4.5});
+  // The two places where the loop leaves the old lane and comes back to it were corners.
+  const spots=stops.map(stop=>{const p=list.reduce((a,b)=>Math.abs(b.distance-stop.at*total)<Math.abs(a.distance-stop.at*total)?b:a);return[p.x,p.z,stop.at*total-p.distance];});
+  list=eased(list,nearestSample(list,-20,55,start),list.length-1);if(level===1)list=eased(list,nearestSample(list,-39,51),nearestSample(list,-37,64));list=eased(list,17*24+4,nearestSample(list,-28,49),72);total=measured(list);
+  stops.forEach((stop,i)=>{const[x,z,over]=spots[i];stop.at=(list[nearestSample(list,x,z)].distance+over)/total;});
   stops.sort((a,b)=>a.at-b.at);
   const profile={level,samples:list,length:total,bounds:{...HAYRIDE_RIDE_BOUNDS,z1:level===1?69:81},stops};profiles.set(level,profile);return profile;
 }
