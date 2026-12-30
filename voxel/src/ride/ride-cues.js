@@ -23,14 +23,16 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
       on(name, after) { const key = `${name} +${after}`; if (diary.has(key) || !diary.has(name) || stage.time - diary.get(name) < after) return false; diary.set(key, stage.time); return true; },
       // --- places: in the set, on the wagon, yours, the driver's, a player's eyes
       at: (x, y, z) => set.world(x, y, z), under: (x, z) => set.lie.under(set.lie.bend(x, z), z), beside, me: () => set.group.worldToLocal(stage.camera.position.clone()), driver: () => { const v = tractor.localToWorld(V(0, 2.08, -.3)); v.of = company.driver; return v; },
-      eyes(a, up = 0) { a.root.updateWorldMatrix(true, false); const v = a.spot(a.at?.head !== undefined ? "head" : "body", V()); v.y += .05 + up; v.of = a; return v; },
+      eyes(a, up = 0) { a.root.updateWorldMatrix(true, false); const face = a.at?.head !== undefined, v = a.spot(face ? "head" : "body", V()); if (face) v.addScaledVector(a.facing("head", V()), .085); v.y += .05 + up; v.of = a; return v; },
       towards: (p) => Math.atan2(stage.camera.position.x - p.x, stage.camera.position.z - p.z),
       // --- players
       actor(name, key = "") { const a = stage.actor(name, `${id}${key}`); mine.push(a); return a; },
       stand(a, x, y, z, turn = 0) { if (a.root.parent !== wood) wood.add(a.root); a.root.position.copy(set.world(x, y, z)); a.root.rotation.set(0, set.frame.yaw + turn, 0); a.root.updateWorldMatrix(true, false); return a; },
       aboard(a) { wagon.add(a.root); a.root.rotation.set(0, 0, 0); return a; }, arm: (o) => arms.make(o),
       // --- light
-      lamp(o) { const l = desk.lamp({ level: 0, reach: 34, ...o }); lamps.push(l); return l; }, strike: (at, colour, level, seconds) => stage.strike(at, colour, level * (gentle ? .4 : 1), seconds), flash: (power) => stage.bolt(power),
+      lamp(o) { const l = desk.lamp({ level: 0, reach: 34, ...o }); lamps.push(l); return l; }, strike: (at, colour, level, seconds, hold) => stage.strike(at, colour, level * (gentle ? .4 : 1), seconds, hold), flash: (power) => stage.bolt(power),
+      // the tractor's lamp and the wagon's lantern can fail with the rest
+      head: { set mute(v) { stage.power.head = 1 - v; } }, candle: { set mute(v) { stage.power.wagon = 1 - v; } },
       out(list, seconds) { fails.push({ list: list.filter(Boolean), from: stage.time, to: stage.time + seconds }); }, torch(level, seconds) { torchOut = { level, from: stage.time, to: stage.time + seconds }; },
       // --- sound
       say: (name, options = {}) => stage.say(name, options), partner: (line, wait = 0) => company.speak(line, wait), mine: (what, gain = 1) => stage.say(`${what}-${stage.voice}`, { gain, own: true }), bed(name, gain, { at = null } = {}) { if (gain > .004) beds.set(name, { gain, at }); }, hush(v) { quiet = Math.max(quiet, v); },
@@ -39,6 +41,13 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
       // --- the company, and things
       driverAway: (v) => company.away(v),
       carried(name, a, bone, drop = .4, size = 1) { const m = new THREE.Mesh(models.geometry(name, "near"), wardrobe.scan(name)); m.scale.setScalar(size); m.frustumCulled = false; wood.add(m); const p = V(), was = V(), swing = V(), v = V(); hangers.push((dt, t) => { m.visible = a.mesh.visible; if (!m.visible) { was.set(0, 0, 0); return; } a.spot(bone, p); if (was.lengthSq()) { v.copy(p).sub(was).multiplyScalar(-9); swing.addScaledVector(v.sub(swing), 1 - Math.exp(-dt * 5)); } was.copy(p); m.rotation.set(clamp(swing.z, -.5, .5) + .05 * Math.sin(t * 2.3), a.root.rotation.y, clamp(-swing.x, -.5, .5) + .05 * Math.sin(t * 1.9 + 1)); m.position.copy(V(0, -drop * size, 0).applyEuler(m.rotation)).add(p); }); return m; },
+      // A light in each of its eyes, on the eyes' own bones. Returns how bright they are.
+      shine(a, colour = [.84, 1, .90], size = .0054, out = .0150) {
+        const m = wardrobe.glow(`eyes ${a.name}`, { still: true, soft: 3.2 }); undo.push(() => { m.level.value = 0; }); m.level.value = 0; if (a.shining) return m.level; a.shining = true;
+        const g = new THREE.SphereGeometry(size, 12, 8), n = g.attributes.position.count, shade = new Float32Array(n * 4); for (let i = 0; i < n; i++) shade.set([...colour, 1], i * 4); g.setAttribute("shade", new THREE.BufferAttribute(shade, 4)); g.scale(1, 1, .5);
+        for (const [bone, , at] of models.of(a.name).bones) if (/^eye_[lr]$/.test(bone)) { const eye = new THREE.Mesh(g, m); eye.frustumCulled = false; eye.userData.casts = false; wood.add(eye); a.carry(eye, bone, new THREE.Matrix4().makeTranslation(at[0], at[1], at[2] + out)); eye.visible = a.mesh.visible; }
+        return m.level;
+      },
       thread() { const g = kitted(3, (k) => k.tube("linen", [[0, 0, 0], [0, .5, 0], [0, 1, 0]], .0028, { sides: 5, tone: 1.9 }), "thread"); g.visible = false; wagon.add(g); undo.push(() => { g.visible = false; }); return g; },
       saw: (a) => { const g = buildSaw(kitted); wood.add(g); const R = V(), L = V(), way = V(), up = V(), m = new THREE.Matrix4(); hangers.push((dt, t) => { g.visible = a.mesh.visible; if (!g.visible) return; a.spot("hand_r", R); a.spot("hand_l", L); way.copy(L).sub(R).normalize(); a.facing("spine_03", up); way.addScaledVector(up, .22).normalize(); up.set(0, 1, 0).addScaledVector(way, -way.y).normalize(); m.lookAt(V(), way, up); g.quaternion.setFromRotationMatrix(m); const j = .003; g.position.copy(R).addScaledVector(way, .02).add(V(Math.sin(t * 190) * j, Math.sin(t * 170 + 1) * j, 0)); }); return g; },
       drops: () => createDrops(kitted, stage),
@@ -83,6 +92,6 @@ function buildSaw(kitted) {
 function createDrops(kitted, stage) {
   const list = [0, 1].map((i) => { const g = kitted(60 + i, (k) => k.turned("pulp", [[.0008, -.5], [.3, -.38], [.48, -.1], [.46, .12], [.26, .36], [.0008, .5]], { sides: 12, tone: 1 }), "drop"); g.visible = false; stage.wood.add(g); return { g, at: null, x: .052 + .016 * i, y: .012 - .02 * i }; }), p = V(), q = V();
   return { fall(i) { list[i].at = stage.time; list[i].g.visible = true; }, tick() {
-    for (const o of list) { if (o.at === null) continue; const t = stage.time - o.at - .28, hand = stage.body.hands.left; hand.spot(o.x, o.y, .0135, p); if (t < 0) { o.g.position.copy(p); o.g.position.y += -t * (3.4 - t * 3); o.g.scale.set(.007, .02, .007); o.g.quaternion.identity(); continue; } hand.spot(o.x, o.y, .05, q).sub(p).normalize(); const w = Math.min(1, t * 9), slide = smooth(.6, 5, t); o.g.quaternion.setFromUnitVectors(V(0, 1, 0), q); hand.spot(o.x + .004 * slide, o.y - .013 * slide, .0125, p); o.g.position.copy(p); const s = .011 + .005 * w; o.g.scale.set(s * (1 + .5 * w), .010 - .0062 * w, s * (1 + .3 * w + .5 * slide)); if (t > 24) { o.g.visible = false; o.at = null; } }
+    for (const o of list) { if (o.at === null) continue; const t = stage.time - o.at - .28, hand = stage.body.hands.left; hand.spot(o.x, o.y, .0135, p); if (t < 0) { o.g.position.copy(p); o.g.position.y += -t * (3.4 - t * 3); o.g.scale.set(.005, .016, .005); o.g.quaternion.identity(); continue; } hand.spot(o.x, o.y, .05, q).sub(p).normalize(); const w = Math.min(1, t * 9), slide = smooth(.6, 5, t); o.g.quaternion.setFromUnitVectors(V(0, 1, 0), q); hand.spot(o.x + .004 * slide, o.y - .013 * slide, .0125, p); o.g.position.copy(p); const s = .0062 + .0030 * w; o.g.scale.set(s * (1 + .4 * w), .0062 - .0040 * w, s * (1 + .3 * w + .8 * slide)); if (t > 24) { o.g.visible = false; o.at = null; } }
   }, hide() { for (const o of list) { o.g.visible = false; o.at = null; } } };
 }

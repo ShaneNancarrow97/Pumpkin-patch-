@@ -123,11 +123,11 @@ export function scarecrows(shop) {
 
 // ---- 1b. Granny's cottage, further along the same field ------------------------------------
 export function granny(shop) {
-  const k = start(shop, 31), { group, desk, wardrobe, flames } = shop, X = -8.4, W = 5.2, high = 2.35, warm = { value: 1 }; wardrobe.glow("cottage", { level: warm });
+  const k = start(shop, 31), { group, desk, wardrobe } = shop, X = -8.4, W = 5.2, high = 2.35, warm = { value: 1 }; wardrobe.glow("cottage", { level: warm });
   k.at({ x: X, turn: LEFT, roll: .012 }, () => {
     k.board("stone", 0, .16, -1.6, W + .3, .36, 3.6, { worn: .05, tone: .7 }); siding(k, "boards", -W / 2, W / 2, .34, .34 + high, 0, { tone: .62, holes: [[-1.35, -.35, .34, 2.4], [.55, 1.85, .95, 2.2]], missing: .02, slip: .08 }); for (const s of [-1, 1]) { k.board("beam", s * W / 2, .34 + high / 2, .02, .15, high, .15, { tone: .5, along: 1 }); k.at({ x: s * W / 2, turn: s * PI / 2 }, () => siding(k, "boards", s > 0 ? 0 : -3.3, s > 0 ? 3.3 : 0, .34, .34 + high, 0, { tone: .5 })); }
     // a crooked roof of shakes, low over the door, and a chimney that leans
-    const eave = .34 + high; for (const s of [1, -1]) for (let i = 0; i < 9; i++) { const n = 17; for (let j = 0; j < n; j++) if (k.r() > .03) k.board("planks", -W / 2 - .3 + (j + .5) * (W + .6) / n + (i % 2) * .12, eave - .1 + i * .235 + .05 * Math.sin(j * .7), s * (.78 - i * .27) - 1.55 + (s > 0 ? .78 : -.78) + (s > 0 ? .3 : -.3), .34, .42, .03, { lean: s * -.86, tone: .32 + k.r() * .22, loose: 2.4, along: 1 }); } for (const s of [-1, 1]) boarding(k, "planks", -1.6, 1.6, 0, (x) => (1.62 - Math.abs(x)) * 1.18, 0, { wide: .2, tone: .4 }) || 0; void eave;
+    const eave = .34 + high; for (const s of [1, -1]) for (let i = 0; i < 9; i++) { const n = 17; for (let j = 0; j < n; j++) if (k.r() > .03) k.board("planks", -W / 2 - .3 + (j + .5) * (W + .6) / n + (i % 2) * .12, eave - .1 + i * .235 + .05 * Math.sin(j * .7), s * (.78 - i * .27) - 1.55 + (s > 0 ? .78 : -.78) + (s > 0 ? .3 : -.3), .34, .42, .03, { lean: s * -.86, tone: .32 + k.r() * .22, loose: 2.4, along: 1 }); } for (const s of [-1, 1]) boarding(k, "planks", -1.6, 1.6, 0, (x) => (1.62 - Math.abs(x)) * 1.18, 0, { wide: .2, tone: .4 });
     k.at({ x: 1.7, y: eave + .7, z: -1.9, roll: -.09 }, () => { k.board("stone", 0, .8, 0, .62, 2.3, .6, { tone: .7, worn: .05 }); k.board("stone", 0, 1.98, 0, .78, .16, .76, { tone: .6, worn: .04 }); });
     sash(k, 1.2, 1.0, 1.1, 1.1, .02, { glass: "glow cottage", light: toned("candle", 2.4), panes: [2, 2], shade: (u, v) => { const lace = .75 + .25 * Math.sin(u * 60) * Math.sin(v * 50), curtain = Math.min(1, Math.max(.12, (Math.min(u, 1 - u) - .06 - .16 * (1 - v)) * 7)); return lace * curtain * (.6 + .4 * v); } });
     for (const x of [-1.42, -.28]) k.board("beam", x, 1.4, .04, .12, 2.2, .14, { tone: .5, along: 1 }); k.board("beam", -.85, 2.5, .04, 1.4, .14, .16, { tone: .5 }); k.sheet("glow cottage", 6, 8, (u, v) => [-1.35 + u, .36 + v * 2.05, -1.2], { tone: toned("candle", .55), shade: (u, v) => .3 + .7 * v });
@@ -136,9 +136,11 @@ export function granny(shop) {
     for (let i = 0; i < 7; i++) { const x = -1.85 + i * .32; k.stalks(26, () => [[x + span(k, -.03, .03), 2.12 - k.r() * .2, 1.28], [0, -1, .1]], { long: [.12, .3], tone: [.5, .55, .35] }); }
   });
   const door = new THREE.Group(), d = createKit({ seed: 32 }); panelled(d, .98, 2.02, { wood: "boards", tone: .5 }); door.add(d.build(shop.of, { name: "cottage door" })); door.position.set(X, .36, 1.35); door.rotation.y = LEFT + 1.2; group.add(door);
-  for (const [x, z] of [[-6.4, 2.4], [-6.2, -.7]]) { k.board("beam", x, .8, z, .09, 1.7, .09, { tone: .5, along: 1 }); k.at({ x, y: 1.86, z }, () => { const g = shop.models.geometry("lantern", "near"); void g; }); }
+  // where a coach would have let her down: two steps of stone at the side of the lane
+  k.board("stone", -2.22, .25, -2.3, .78, .54, .66, { tone: .62, worn: .06, loose: 1.2 }); k.board("stone", -2.26, .12, -1.76, .72, .28, .46, { tone: .55, worn: .06, loose: 1.6 });
+  for (const [x, z] of [[-6.4, 2.4], [-6.2, -.7]]) k.board("beam", x, .8, z, .09, 1.7, .09, { tone: .5, along: 1 });
   shop.pumpkins([[-6.6, 0, 1.9, 1.1, 1.4], [-6.9, 0, -.3, .9, 1.7], [-5.9, 0, -1.7, 1.3, 1.5]], { level: 1 }); rails(k, -3.3, -4.4, 4.4, { gap: 1.9, high: .85 });
-  group.add(k.build(shop.of, { name: "granny" })); const lamp = desk.lamp({ group, at: [X + .6, 1.7, -1.2], colour: gel("candle", 3.4), flick: "candle", reach: 20 }), hall = desk.beam({ group, at: [X - 1.2, 1.9, .85], look: [-1, .4, .85], colour: gel("candle", 60), wide: 40, soft: .6, shadow: true }), cold = desk.beam({ group, at: [-4, 6.5, 6.5], look: [X + .5, 1.4, 0], colour: gel("moon", 60), wide: 30, soft: .8, leaves: .8 }); void flames;
+  group.add(k.build(shop.of, { name: "granny" })); const lamp = desk.lamp({ group, at: [X + .6, 1.7, -1.2], colour: gel("candle", 3.4), flick: "candle", reach: 20 }), hall = desk.beam({ group, at: [X - 1.2, 1.9, .85], look: [-1, .4, .85], colour: gel("candle", 60), wide: 40, soft: .6, shadow: true }), cold = desk.beam({ group, at: [-4, 6.5, 6.5], look: [X + .5, 1.4, 0], colour: gel("moon", 60), wide: 30, soft: .8, leaves: .8 });
   return { door, lamp, hall, cold, warm, step: V(X + 1.1, .34, .85), triangles: k.triangles };
 }
 
@@ -151,7 +153,7 @@ export function spiders(shop) {
   // orb webs between them, across the corners and flat against the sides
   const web = (a, b, c, d) => { const [A, B, C, D] = [a, b, c, d].map((p) => V(...p)); k.sheet("web", 3, 3, (u, v) => { const p = A.clone().lerp(B, u).lerp(D.clone().lerp(C, u), v); p.y -= Math.sin(u * PI) * Math.sin(v * PI) * .06; return p.toArray(); }, { fit: (u, v) => [u, v] }); };
   for (const [i, z] of [5.2, 3.2, 1.3, -.7, -2.8, -4.9].entries()) for (const s of [-1, 1]) { const h = span(k, 1.1, 1.7), y = span(k, 1.9, 2.4), x = s * 2.95; web([x - s * .1, y - h / 2, z + h * .55], [x - s * .05, y - h / 2, z - h * .55], [x - s * .75, y + h * .62, z - h * .55], [x - s * .75, y + h * .62, z + h * .55]); if (i % 2) web([s * 2.9, 1.7, z - .7], [s * 1.55, 2.2, z - .9], [s * 1.35, 3.6, z - .9], [s * 2.6, 3.4, z - .7]); }
-  web([-2.6, 2.5, -6.0], [2.6, 2.5, -6.0], [1.6, 4.25, -6.0], [-1.6, 4.25, -6.0]); web([-1.9, 2.72, 2.35], [.2, 3.05, 2.35], [.4, 4.2, 2.35], [-1.6, 3.95, 2.35]);
+  web([-2.6, 2.35, -6.0], [2.6, 2.35, -6.0], [1.6, 4.25, -6.0], [-1.6, 4.25, -6.0]); web([-1.9, 2.72, 2.35], [.2, 3.05, 2.35], [.4, 4.2, 2.35], [-1.6, 3.95, 2.35]);
   // sheets of it: hung over the boughs, and closing the sides
   const drape = (x0, x1, y0, y1, z0, z1, n = 10) => k.sheet("silk", n, n, (u, v) => { const x = x0 + (x1 - x0) * v, z = z0 + (z1 - z0) * u, y = y1 + (y0 - y1) * v; return [x + .16 * Math.sin(u * 9 + v * 4), y - .22 * Math.sin(u * PI) * (1 - v) + .05 * Math.sin(u * 14), z + .1 * Math.sin(v * 7)]; }, { fit: (u, v) => [u, v], shade: (u, v) => 1.1 - .35 * v });
   for (const [s, z0, z1] of [[-1, 6.4, 3.6], [1, 5.4, 2.4], [-1, 2.8, -.4], [1, 1.2, -2.2], [-1, -1.4, -4.4], [1, -3, -6.2], [-1, -4.6, -6.6]]) drape(s * 1.5, s * 3.35, .1, 3.9, z0, z1); for (const z of [5.4, 3, .8, -1.4, -3.4, -5.4]) k.sheet("silk", 10, 6, (u, v) => { const x = -2.3 + 4.6 * u; return [x, 4.15 - .5 * Math.sin(u * PI) * v - (x * x) * .12, z + (v - .5) * 1.9]; }, { fit: (u, v) => [u, v] });
@@ -162,7 +164,9 @@ export function spiders(shop) {
   for (const [x, y, z, n] of [[-2.9, 1.0, 1.4, 11], [2.95, .7, -.6, 13], [2.7, 2.9, 3.3, 8], [-2.75, 2.8, -3.6, 9], [-3.0, .3, -5.2, 12]]) for (let i = 0; i < n; i++) { const a = k.r() * 6.28, b = k.r() * 2, r = span(k, .055, .12); k.at({ x: x + Math.cos(a) * .2 * k.r(), y: y + b * .12, z: z + Math.sin(a) * .24 }, () => { k.turned("linen", [[0, -r], [r * .7, -r * .7], [r, 0], [r * .7, r * .7], [0, r]], { sides: 9, tone: [.72, .74, .58] }); }); }
   group.add(k.build(shop.of, { name: "spiders" }));
   const low = [[-2.7, .25, 2.6, [-.9, 3.6, 1.6]], [2.7, .25, -1.2, [.8, 3.7, -2.2]], [-2.7, .25, -4.6, [-.6, 3.6, -5.2]]].map(([x, y, z, look], i) => desk.beam({ group, at: [x, y, z], look, colour: gel(i === 1 ? "sick" : "bile", 26), wide: 46, soft: .8, flick: "breath" })), back = desk.beam({ group, at: [.7, 3.5, -10.6], look: [-.1, 1.9, 2], colour: gel("sick", 210), wide: 30, soft: .7, shadow: true });
-  return { moving, low, back, crowns, kept, triangles: k.triangles };
+  // the web that closes the lane, with its owner in the middle of it (the scene puts it there); it is gone when the light comes back
+  const own = createKit({ seed: 43 }), shut = new THREE.Group(); own.sheet("web", 6, 6, (u, v) => [-2.15 + 4.3 * u, .28 + 3.35 * v - .05 * Math.sin(u * PI), -1.32 + .10 * Math.sin(u * PI) * Math.sin(v * PI)], { fit: (u, v) => [u, v] }); shut.add(own.build(shop.of, { name: "its own web" })); shut.visible = false; group.add(shut);
+  return { moving, low, back, crowns, kept, shut, triangles: k.triangles };
 }
 
 // ---- 3. The bride's manor --------------------------------------------------------------------

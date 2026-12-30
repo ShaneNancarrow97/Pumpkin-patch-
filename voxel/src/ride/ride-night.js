@@ -173,7 +173,7 @@ const SHINE = /* glsl */`
   { vec3 to = uNearAt - vAt; float d2 = dot(to, to); if (d2 < 2.2) sum += lit(to * inversesqrt(d2), uNearColour / (d2 + .1) * smoothstep(2.2, .5, d2)); }
   { vec3 to = uHeadAt - vAt; float d2 = dot(to, to); vec3 L = to * inversesqrt(d2); float c = dot(-L, uHeadAim); if (c > .55) sum += lit(L, uHeadColour * smoothstep(.55, .95, c) / (d2 + 1.)); }
   for (int i = 0; i < uSpots; i++) { vec3 to = uSpotAt[i] - vAt; float d2 = dot(to, to); vec3 L = to * inversesqrt(d2); float s = cone(i, -L); if (s > .002) { if (i == 0) s *= keySees(vAt, normalize(vN), gl_FragCoord.xy, 1.6); sum += lit(L, uSpotColour[i] * s / (d2 + 1.) * mix(dark, 1., .4)); } }
-  for (int i = 0; i < LAMPS; i++) { vec3 to = uLampAt[i] - vAt; float d2 = dot(to, to); if (d2 < 170. && uLampColour[i].x > 0.) sum += lit(to * inversesqrt(d2), uLampColour[i] / (d2 + .06) * smoothstep(170., 60., d2) * mix(dark, 1., .4)); }
+  for (int i = 0; i < LAMPS; i++) { vec3 to = uLampAt[i] - vAt; float d2 = dot(to, to); if (d2 < 170. && uLampColour[i].x > 0.) sum += lit(to * inversesqrt(d2), uLampColour[i] * inversesqrt((d2 + .06) * (d2 + .06) + .13) * smoothstep(170., 60., d2) * mix(dark, 1., .4)); }
 `;
 
 const PLAIN = /* glsl */`
@@ -190,7 +190,7 @@ void main() {
   #ifdef EMBER
   dark = 1.;
   #endif
-  rough = clamp(low.z * uLook.y + uLook.z, .06, 1.); F0 = vec3(.04);
+  rough = clamp(low.z * uLook.y + uLook.z, .06, 1.); F0 = vec3(.04) * clamp(dot(texel.rgb, vec3(90.)), 0., 1.);   // what is painted quite black is a hole: it does not even shine
   #ifdef METAL
   F0 = mix(vec3(.04), body * 1.6, METAL); body *= 1. - METAL;
   #endif
@@ -248,7 +248,7 @@ export function nightMaterial(night, surface, o = {}) {
   const defines = {}; if (o.wet) defines.WET = (+o.wet).toFixed(2); if (o.metal) defines.METAL = (+o.metal).toFixed(2);
   for (const [k, on] of [["SWAY", o.sway], ["THIN", o.thin], ["BOTH", o.both], ["SKIN", o.skin], ["SHADED", o.shaded || o.ember], ["REST", o.rest || o.ember], ["CUT", o.cut], ["EMBER", o.ember], ["EMBERS", o.embers], ["BRUSH", o.brush]]) if (on) defines[k] = 1;
   const uniforms = { ...night.uniforms, map: surface?.map ?? { value: white }, relief: surface?.relief ?? { value: level },
-    uTint: { value: new THREE.Color(o.tint ?? 0xffffff) }, uLook: { value: new THREE.Vector3(o.bump ?? 1, o.rough?.[0] ?? 1, o.rough?.[1] ?? 0) }, uGlow: { value: new THREE.Vector3(...(o.glow ?? [0, 0, 0])) }, uSway: { value: o.sway ?? 0 }, uEmber: { value: new THREE.Vector3(...(o.ember ?? [0, 0, 0])) }, uEmberAt: { value: new THREE.Vector3(...(o.emberAt ?? [0, 0, 0])) }, ...(o.uniforms ?? {}) };
+    uTint: { value: typeof o.tint === "number" && o.tint < 64 ? new THREE.Color().setScalar(o.tint) : new THREE.Color(o.tint ?? 0xffffff) }, uLook: { value: new THREE.Vector3(o.bump ?? 1, o.rough?.[0] ?? 1, o.rough?.[1] ?? 0) }, uGlow: { value: new THREE.Vector3(...(o.glow ?? [0, 0, 0])) }, uSway: { value: o.sway ?? 0 }, uEmber: { value: new THREE.Vector3(...(o.ember ?? [0, 0, 0])) }, uEmberAt: { value: new THREE.Vector3(...(o.emberAt ?? [0, 0, 0])) }, ...(o.uniforms ?? {}) };
   const main = o.ground ? GROUND : PLAIN.replace("PAINT", o.paint ?? "").replace("EXTRA", o.extra ?? "").replace("ALPHA", o.alpha ?? "1.");
   const m = new THREE.ShaderMaterial({ name: o.name ?? "night", glslVersion: THREE.GLSL3, defines, uniforms, vertexShader: VERTEX, fragmentShader: LIGHT_PARS + SURFACE + (o.pars ?? "") + main,
     side: o.both ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.alpha, depthWrite: o.depthWrite ?? !o.alpha, blending: o.blending ?? THREE.NormalBlending });

@@ -196,13 +196,13 @@ def chain(J, n):
 
 
 # ---- how each stuff is worked: (points, normals, picture's colour, weights, bone names) -> height, colour, roughness, gone ----
-def dead_skin(b, tint=(.62, .66, .58), keep=.3, dark=1.0, eyes=True, wet=.42):
+def dead_skin(b, tint=(.62, .66, .58), keep=.3, dark=1.0, eyes=True, wet=.42, veins=1.0):
     """Skin with nothing under it: sunk eyes, veins, blotches, earth in the creases."""
     def work(P, N, c, W, names):
         l = c @ LUMA; g = l[:, None]; c = g + (c - g) * keep; c = c * np.array(tint) * 1.12; H = np.clip((l - l.mean()) * .012, -.0014, .0011)
         e = np.min([np.linalg.norm((P - x) * [.86, 1, .8], axis=1) for x in b.eyes], 0); sock = np.exp(-(e / .021) ** 2); H -= .0045 * np.exp(-((e - .017) / .010) ** 2) * (e > .0125)
         if eyes: c = c * (1 - .86 * dark * sock)[:, None] + np.array([.05, .012, .012]) * .4 * sock[:, None]
-        v = smooth(.93, .985, ridged(P, .021, 5)) * smooth(-.2, .4, fbm(P, .06, 9)); c = c * (1 - .5 * v)[:, None] + np.array([.03, .02, .05]) * .4 * v[:, None]; H += .0007 * v
+        v = smooth(.93, .985, ridged(P, .021, 5)) * smooth(-.2, .4, fbm(P, .06, 9)); v = v * veins; c = c * (1 - .5 * v)[:, None] + np.array([.03, .02, .05]) * .4 * v[:, None]; H += .0007 * v
         blot = smooth(.1, .75, fbm(P, .045, 14)); c = c * (1 - blot[:, None] * [.32, .42, .38]); wr = ridged(P * [1, 2.6, 1], .011, 22); H += .0009 * (wr - .6) * smooth(.35, .8, b_near(P, b)); c *= (1 - .22 * smooth(.75, .55, wr))[:, None]
         earth = smooth(.2, .8, fbm(P, .03, 31) + .35 * smooth(-.2, -.9, N[:, 1])); c = c * (1 - .55 * earth[:, None]) + np.array([.018, .012, .007]) * .55 * earth[:, None]; H += .00025 * noise(P, .0013, 3)
         return H, np.clip(c, 0, 1), np.clip(wet + .22 * earth + .06 * noise(P, .004, 8) - .1 * sock, .16, .9), None

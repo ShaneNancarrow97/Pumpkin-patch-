@@ -24,7 +24,7 @@ export function createWardrobe(night, pictures, models) {
     wood: (name) => keep(`wood ${name}`, () => nightMaterial(night, pictures.surface(name), { name, ...(WOOD[name] ?? { wet: .8 }) })),
     scan: (name) => keep(`scan ${name}`, () => nightMaterial(night, pictures.surface(name), { name, ...(SCANS[name] ?? { wet: .5 }) })),
     // A figure's own: each has one to itself, so that it can be lit from within alone.
-    figure: (name) => nightMaterial(night, pictures.surface(name), { name, ...(name === "spider" ? {} : name === "hollow" ? ember() : CLOTH) }),
+    figure: (name) => nightMaterial(night, pictures.surface(name), { name, ...(name === "spider" ? { tint: 1.05 } : name === "hollow" ? ember() : CLOTH) }),
     lanterns: () => keep("lanterns", () => nightMaterial(night, pictures.surface("hollow"), { name: "lanterns", ...ember({ embers: true }) })),
     ground: () => keep("ground", () => groundMaterial(night, pictures.surface("mud"), pictures.surface("litter"), pictures.surface("earth"))),
     web: () => keep("web", () => webMaterial(night)), silk: () => keep("silk", () => silkMaterial(night)),

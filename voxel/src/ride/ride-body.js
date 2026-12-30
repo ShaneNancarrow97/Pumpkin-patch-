@@ -11,12 +11,12 @@ const wave = (t, s) => Math.sin(t * 1 + s) * .5 + Math.sin(t * 2.3 + s * 1.7) * 
 const mixGrip = (a, b, t) => a.map((f, i) => f.map((v, k) => v + (b[i][k] - v) * t));
 export const EYE = Object.freeze({ x: SEAT.x, y: SEAT.eye, z: SEAT.z - .1 });
 // How long each act lasts, in seconds, for the hands it uses.
-export const ACTS = Object.freeze({ startle: 1.5, cover: 2.6, ward: 1.7, brush: 1.5, slap: 1.5, shake: 1.7, clutch: 3.5, pulled: 1.6, wipe: 1.5, hush: 2.4 });
+export const ACTS = Object.freeze({ startle: 1.5, cover: 2.6, ward: 1.7, brush: 1.5, slap: 1.5, shake: 1.7, clutch: 3.5, pulled: 1.6, wipe: 1.5, hush: 2.4, see: 2.6 });
 
 export function createBody({ models, materialOf, skin, torchMaterial, who = "natalie" }) {
   const hands = createHands({ models, materialOf, skin, who }), { left, right } = hands, torch = new THREE.Mesh(models.geometry("torch", "near"), torchMaterial), turn = new THREE.Quaternion(), head = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, "YXZ");
   torch.name = "torch"; hands.bones.add(torch);
-  const now = { yaw: 0, pitch: 0, torso: 0, lean: V(), leanV: V(), aim: V(0, -.12, -1).normalize(), aimV: V(), roll: 0, rollV: 0, lit: 1 }, acts = new Map(), eye = V(EYE.x, EYE.y, EYE.z), torchAt = V(), torchAim = V(0, 0, -1), first = { done: false };
+  const now = { yaw: 0, pitch: 0, torso: 0, lean: V(), leanV: V(), aim: V(0, -.12, -1).normalize(), aimV: V(), focus: 8, roll: 0, rollV: 0, lit: 1 }, acts = new Map(), eye = V(EYE.x, EYE.y, EYE.z), torchAt = V(), torchAim = V(0, 0, -1), first = { done: false };
   const L = { at: V(), along: V(), across: V(), grip: GRIPS.edge }, R = { at: V(), along: V(), across: V(), grip: GRIPS.torch }, seen = (x, y, z, out = V()) => out.set(x, y, z).applyQuaternion(head).add(eye), way = (x, y, z, out = V()) => out.set(x, y, z).applyQuaternion(head);
   const blend = (hand, to, k) => { hand.at.lerp(to.at, k); hand.along.lerp(to.along, k).normalize(); hand.across.lerp(to.across, k).normalize(); if (to.grip) hand.grip = mixGrip(hand.grip, to.grip, k); };
   const envelope = (t, up, hold, down) => t < up ? smooth(0, up, t) : t < up + hold ? 1 : 1 - smooth(up + hold, up + hold + down, t);
@@ -25,8 +25,9 @@ export function createBody({ models, materialOf, skin, torchMaterial, who = "nat
     // Begin an act: `side` or `at` (in the wagon's space) say where the fright is.
     act(name, options = {}) { if (!ACTS[name]) throw new Error(`no such act: ${name}`); acts.set(name, { t: 0, power: 1, ...options }); if (name === "startle") { for (const k of ["wipe", "hush", "clutch"]) acts.delete(k); } },
     stop(name) { acts.delete(name); },
-    // `look` {yaw, pitch} within the wagon; `nerves` from ride-nerves.js; `jolt` {x, y, z} moves the seat under you; `lift` how high the ride's own boarding still has you.
-    tick(dt, time, { look, nerves, jolt = null, still = false, offset = null, slope = 0 }) {
+    // `look` {yaw, pitch} within the wagon; `nerves` from ride-nerves.js; `jolt` {x, y, z} moves the seat under you; `offset` how far the ride's own boarding still has you from it;
+    // `focus` how far off the thing is that you are looking at: the hand turns the beam in on what is near.
+    tick(dt, time, { look, nerves, jolt = null, still = false, offset = null, focus = 8 }) {
       const fear = nerves.fear, k = (r) => 1 - Math.exp(-dt * r); for (const [n, a] of acts) { a.t += dt; if (a.t > ACTS[n] * (a.long ?? 1)) acts.delete(n); }
       now.yaw = look.yaw; now.pitch = look.pitch; now.torso += (clamp(look.yaw * .62, -1.75, 1.75) - now.torso) * k(2.6);
       const S = acts.get("startle"), jump = S ? envelope(S.t - .05, .07, .3 + .5 * S.power, .75) * S.power : 0, away = S?.at ? V(EYE.x - S.at.x, 0, EYE.z - S.at.z).normalize() : V(0, 0, 1);
@@ -37,10 +38,10 @@ export function createBody({ models, materialOf, skin, torchMaterial, who = "nat
       e.set(look.pitch, look.yaw, 0); head.setFromEuler(e); turn.setFromAxisAngle(V(0, 1, 0), now.torso);
       const shoulder = (s) => V(s * .185, -.235 + .045 * jump + .02 * fear + .008 * nerves.breathing, .07).applyQuaternion(turn).add(eye);
       // --- the torch hand, low on the right, its beam a moment behind the eyes
-      const drop = clamp(-look.pitch, -.6, 1), sway = still ? 0 : 1, hx = .2 + .012 * wave(time * .9, 3) * sway, hy = -.29 + .012 * wave(time * 1.2, 7) * sway + .007 * nerves.breathing; R.at.copy(way(hx, hy - .03 * drop, -.36)).add(eye); R.grip = GRIPS.torch;
-      const aim = way(-.012 + .02 * wave(time * 1.7, 5) * (.4 + fear) * sway, .02 + .02 * wave(time * 1.4, 9) * (.4 + fear) * sway, -1).normalize(); let stiffR = 2.6, ringR = .85;
-      if (jump) { R.at.lerp(seen(.13, -.13, -.27), jump * .8); aim.addScaledVector(way(.32, .42, 0), jump * smooth(.42, .1, S.t)).normalize(); stiffR = 6; ringR = .55; }
-      const C = acts.get("cover"); if (C) { const c = envelope(C.t, .16, 1.3, .8) * C.power; R.at.lerp(seen(.1, -.16, -.2), c * .8); aim.addScaledVector(way(-.1, -.5, 0), c * .6).normalize(); stiffR = Math.max(stiffR, 4); }
+      const drop = clamp(-look.pitch, -.6, 1), sway = still ? 0 : 1, hx = .2 + .012 * wave(time * .9, 3) * sway, hy = -.29 + .012 * wave(time * 1.2, 7) * sway + .007 * nerves.breathing; R.at.copy(way(hx, hy - .03 * drop, -.36)).add(eye); R.grip = GRIPS.torch; const close = smooth(.8, .42, now.focus); if (close) R.at.lerp(seen(.215, -.275, -.125), close * .92);
+      const aim = way(-.012 + .02 * wave(time * 1.7, 5) * (.4 + fear) * sway, .02 + .02 * wave(time * 1.4, 9) * (.4 + fear) * sway, -1).normalize(); now.focus += (focus - now.focus) * k(focus < now.focus ? 9 : 2); aim.multiplyScalar(now.focus).add(eye).sub(first.done ? torchAt : R.at).normalize(); let stiffR = 2.6, ringR = .85;
+      if (jump) { R.at.lerp(seen(.13 + .08 * close, -.13 - .11 * close, -.27 + .15 * close), jump * .8); aim.addScaledVector(way(.32, .42, 0), jump * smooth(.42, .1, S.t)).normalize(); stiffR = 6; ringR = .55; }
+      const C = acts.get("cover"); if (C) { const c = envelope(C.t, .16, 1.3, .8) * C.power; R.at.lerp(seen(.1, -.16, -.2), c * .8); aim.addScaledVector(way(-.06, -.2, 0), c * .6).normalize(); stiffR = Math.max(stiffR, 4); }
       const P = acts.get("slap"); if (P) { const c = envelope(P.t, .3, .8, .35); R.at.lerp(seen(.07, -.17, -.33), c); aim.addScaledVector(way(-.62, .22, 0), c).normalize(); }
       const wa = jump ? 26 : 9.5; for (let i = 0; i < n; i++) { const h = dt / n; now.aimV.addScaledVector(aim.clone().sub(now.aim), wa * wa * h).addScaledVector(now.aimV, -2 * .72 * wa * h); now.aim.addScaledVector(now.aimV, h); }
       const A = V().copy(now.aim).normalize(), up = way(0, 1, 0); up.addScaledVector(A, -up.dot(A)).normalize(); R.along.copy(A).multiplyScalar(.74).addScaledVector(up, -.67); R.across.copy(A).multiplyScalar(.67).addScaledVector(up, .74);
@@ -50,6 +51,8 @@ export function createBody({ models, materialOf, skin, torchMaterial, who = "nat
       const behind = smooth(1.5, 2.3, Math.abs(look.yaw)); if (behind) blend(L, { at: seen(-.2, -.3, -.34), along: way(.35, .1, -1), across: way(.9, .3, .2), grip: GRIPS.claw }, behind);
       const K = acts.get("clutch"); if (K) { const c = envelope(K.t, .35, ACTS.clutch * (K.long ?? 1) - 1.4, .9); blend(L, { at: seen(-.02, -.25, -.2), along: way(.88, .42, -.2), across: way(-.4, .9, .1), grip: GRIPS.clutch }, c); }
       const H = acts.get("hush"); if (H) { const c = envelope(H.t, .3, 1.5, .5); blend(L, { at: seen(-.075, -.2, -.105), along: way(.72, .62, -.25), across: way(-.25, .75, .62), grip: GRIPS.flat }, c); }
+      // held up before your face, its back to you: a place in the wagon, not one that moves with the head, or the head would follow it for ever
+      const Y = acts.get("see"); if (Y) { const c = envelope(Y.t, .5, ACTS.see * (Y.long ?? 1) - 1.4, .9), o = .16 * Math.sin(Y.t * 1.3); blend(L, { at: V(EYE.x - .055, EYE.y - .145, EYE.z - .285), along: V(.30, .84, -.40), across: V(.93, -.30 + o, .10 + o), grip: mixGrip(GRIPS.loose, GRIPS.flat, .6) }, c); }
       const Z = acts.get("wipe"); if (Z) { const t = Z.t / ACTS.wipe, c = envelope(Z.t, .3, .75, .4); blend(L, { at: seen(lerp(.02, -.15, smooth(.25, .75, t)), -.035, -.15), along: way(.75, .62, -.1), across: way(-.55, .72, .42), grip: GRIPS.flat }, c); }
       const B = acts.get("brush"); if (B) { const c = envelope(B.t, .1, 1.05, .3), s = Math.sin(B.t * 13); blend(L, { at: seen(-.02 + .15 * s, -.05 + .07 * Math.cos(B.t * 13 + .6), -.24), along: way(.35 + .55 * s, .85, -.25), across: way(.75, -.4 * s, .4), grip: GRIPS.splay }, c); stiffL = 6; ringL = .7; }
       const W = acts.get("ward"); if (W) { const c = envelope(W.t, .13, .75, .7), to = (W.at ? V().copy(W.at) : seen(0, -.1, -1)).sub(eye).normalize(), side = V().crossVectors(to, V(0, 1, 0)).normalize(), at = V().copy(eye).addScaledVector(to, .47).addScaledVector(side, -.1).add(V(0, -.14, 0)); blend(L, { at, along: V(0, 1, 0).addScaledVector(to, .25).addScaledVector(side, -.12), across: side, grip: GRIPS.splay }, c); stiffL = 5; ringL = .6; }
@@ -57,7 +60,7 @@ export function createBody({ models, materialOf, skin, torchMaterial, who = "nat
       const X = acts.get("shake"); if (X) { const c = envelope(X.t, .12, 1.15, .35), s = Math.sin(X.t * 34); blend(L, { at: seen(-.1 + .05 * s, -.17 + .03 * Math.cos(X.t * 29), -.36), along: way(.2 + .5 * s, .35, -.9), across: way(.9, .4 * s, .2), grip: GRIPS.splay }, c); stiffL = 9; ringL = .6; }
       const G = acts.get("pulled"); if (G) { const c = envelope(G.t, .1, .95, .5), tug = Math.sin(G.t * 17) * .03, to = G.at ?? V(EYE.x - .5, RAIL.y - .2, RAIL.z - .5); blend(L, { at: V().copy(L.at).lerp(to, .42).add(V(0, tug, -tug)), along: V().copy(to).sub(eye).normalize(), across: way(1, .2, 0), grip: GRIPS.splay }, c); stiffL = 6; ringL = .5; }
       if (C) { const c = envelope(C.t, .15, 1.35, .75) * C.power, peek = smooth(.75, 1.25, C.t); blend(L, { at: seen(-.105 - .02 * peek, -.045, -.115), along: way(.95, .26, -.16), across: way(-.24, .95, .1), grip: mixGrip(all4(.22, .3, .2, .02), all4(.16, .26, .16, .42), peek) }, c); stiffL = Math.max(stiffL, 5.5); ringL = .75; }
-      if (jump) { blend(L, { at: seen(-.12, -.12, -.25), along: way(.22, .96, -.1), across: way(.95, -.2, .12), grip: mixGrip(GRIPS.splay, GRIPS.claw, smooth(.3, .9, S.t)) }, jump); stiffL = Math.max(stiffL, 6.5); ringL = .5; }
+      if (jump && S?.left !== false) { blend(L, { at: seen(-.12, -.12, -.25), along: way(.22, .96, -.1), across: way(.95, -.2, .12), grip: mixGrip(GRIPS.splay, GRIPS.claw, smooth(.3, .9, S.t)) }, jump); stiffL = Math.max(stiffL, 6.5); ringL = .5; }
       if (!first.done) { first.done = true; left.jump(L); right.jump(R); }
       const wrist = V().copy(R.at).addScaledVector(R.along, -.045); left.chase(L, dt, stiffL, ringL); right.chase({ ...R, at: wrist }, dt, stiffR, ringR);
       // the shake in them: quick, small, and never quite the same in both

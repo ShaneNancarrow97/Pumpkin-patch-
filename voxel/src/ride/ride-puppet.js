@@ -40,8 +40,8 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
     if (has(`foot_${s}`)) { const a = R(`thigh_${s}`), b = R(`calf_${s}`), c = R(`foot_${s}`), u = b.clone().sub(a), f = c.clone().sub(b); limb[`leg${s.toUpperCase()}`] = { s, x, u, f, up: u.length(), low: f.length(), n: V(1, 0, 0), foot: c.clone() }; }
   }
   // chains: names that end in 1, 2, 3; each knows where its last bone ends
-  const chains = Object.entries(info.bones.reduce((m, [n]) => { const k = /^(hair_\w|veil|hem_\w)(\d)$/.exec(n); if (k) (m[k[1]] ??= [])[k[2] - 1] = at[n]; return m; }, {})).map(([key, ids]) => { const pts = ids.map((i) => rest[i].clone()), d = pts.at(-1).clone().sub(pts.at(-2) ?? pts[0]); pts.push(pts.at(-1).clone().add(d)); return { key, ids, pts, long: pts.slice(1).map((p, i) => p.distanceTo(pts[i])), x: null, old: null, hem: key.startsWith("hem"), hair: key.startsWith("hair"), side: { f: Z, b: Z.clone().negate(), l: X, r: X.clone().negate() }[key.at(-1)] }; });
-  const world = new THREE.Matrix4(), inverse = new THREE.Matrix4(), wind = V(), look = { at: null, eyes: 1, head: 0 }, shoulder = V(), hand = V(), elbow = V(), dir = V(), pole = V(), nq = Q();
+  const chains = Object.entries(info.bones.reduce((m, [n]) => { const k = /^(hair_\w|veil|hem_\w)(\d)$/.exec(n); if (k) (m[k[1]] ??= [])[k[2] - 1] = at[n]; return m; }, {})).map(([key, ids]) => { const pts = ids.map((i) => rest[i].clone()), d = pts.at(-1).clone().sub(pts.at(-2) ?? pts[0]); pts.push(pts.at(-1).clone().add(d)); return { key, ids, pts, long: pts.slice(1).map((p, i) => p.distanceTo(pts[i])), x: null, old: null, hem: key.startsWith("hem"), hair: key.startsWith("hair"), front: { hair_f: 1, hair_g: -1 }[key] ?? 0, side: { f: Z, b: Z.clone().negate(), l: X, r: X.clone().negate() }[key.at(-1)] }; });
+  const world = new THREE.Matrix4(), inverse = new THREE.Matrix4(), wind = V(), look = { at: null, eyes: 1, head: 0, square: 0, tilt: 0 }, shoulder = V(), hand = V(), elbow = V(), dir = V(), pole = V(), nq = Q();
   const twist = (i, p, y, r) => { eul.set(p, y, r, "YXZ"); return G[i].copy(G[parent[i]]).multiply(q1.setFromEuler(eul)); };
 
   function arm(key) {
@@ -58,6 +58,8 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
     pole.set(L.x * .12, 0, 1).applyQuaternion(q1.setFromAxisAngle(UP, now[AT.hips + 4])); pole.addScaledVector(dir, -pole.dot(dir)).normalize().applyAxisAngle(dir, now[o + 5] * L.x); const c = (L.up * L.up - L.low * L.low + d * d) / (2 * d), h = Math.sqrt(Math.max(1e-7, L.up * L.up - c * c)); elbow.copy(P[T]).addScaledVector(dir, c).addScaledVector(pole, h); e3.copy(dir).cross(pole).negate();
     pair(L.u, L.n, e1.copy(elbow).sub(P[T]).clone(), e3, G[T]); P[K].copy(elbow); pair(L.f, L.n, e2.copy(hand).sub(elbow).clone(), e3, G[K]); P[F].copy(hand); eul.set(now[o + 3], now[AT.hips + 4] * .6 + now[o + 4] * L.x, 0, "YXZ"); G[F].setFromEuler(eul); const B = at[`ball_${L.s}`]; if (B !== undefined) { G[B].copy(G[F]).multiply(q1.setFromAxisAngle(X, -clamp(now[o + 3], 0, .7))); place(B); }
   }
+  // A face held square to you, whatever the body under it is doing, and leaning to one side by `tilt`.
+  function facingYou(from) { const z = e1.copy(look.at).applyMatrix4(inverse).sub(from).normalize(), x = e2.set(0, 1, 0).transformDirection(inverse).cross(z).normalize(), y = e3.copy(z).cross(x); return q2.setFromRotationMatrix(m1.makeBasis(x, y, z)).multiply(q1.setFromAxisAngle(Z, look.tilt)); }
   // Hanging things, in the world: they keep their length, are drawn towards how they hang at rest, and are kept off the legs.
   function hang(dt, still) {
     const n = Math.max(1, Math.min(4, Math.ceil(dt / .017))), h = dt / n;
@@ -70,14 +72,20 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
         for (let i = 1; i < c.x.length; i++) { const p = c.x[i], o = c.old[i]; e1.copy(p).sub(o).multiplyScalar(drag); o.copy(p); p.add(e1); p.y -= 9.8 * h * h * (c.hem ? .55 : .8); p.addScaledVector(wind, h * h * (c.hair ? 1.4 : 2.6) * i); p.lerp(real[i], pull[i - 1] ?? pull.at(-1)); e2.copy(p).sub(c.x[i - 1]); const L = c.long[i - 1] * scale; p.copy(c.x[i - 1]).addScaledVector(e2.normalize(), L); }
       }
       const local = c.x.map((p) => p.clone().applyMatrix4(inverse));
+      // The hair over a face, fallen open: out over the temple, and down beside the cheek.
+      if (api.bare > .001 && c.front) { let far = 0; for (let i = 1; i < local.length; i++) { far += c.long[i - 1]; const u = clamp(far / .19); e1.set(c.front * .090 * u ** .8, -.055 * u - Math.max(0, far - .19), -.120 * u).add(c.pts[0]).sub(rest[top]).applyQuaternion(G[top]).add(P[top]); local[i].lerp(e1, api.bare); } }
+      // and what hangs at its sides stays at its sides, however the head lies
+      else if (api.bare > .001 && c.hair && c.side.x) for (let i = 1; i < local.length; i++) { const u = i / (local.length - 1); e1.copy(c.pts[i]); e1.x += c.side.x * .030 * u; e1.z -= .055 * Math.min(1, u * 1.6); e1.sub(rest[top]).applyQuaternion(G[top]).add(P[top]); local[i].lerp(e1, api.bare * .9); }
       if (c.hem) for (let i = 1; i < local.length; i++) { const p = local[i]; let need = -9; const a = e3.copy(c.side).applyQuaternion(G[0]); a.y = 0; a.normalize(); for (const s of ["l", "r"]) for (const [b, f] of [["thigh", "calf"], ["calf", "foot"]]) { const A = P[at[`${b}_${s}`]], B = P[at[`${f}_${s}`]]; if (!A || !B) continue; const lo = Math.min(A.y, B.y), hi = Math.max(A.y, B.y), y = clamp(p.y, lo, hi), t = Math.abs(B.y - A.y) < 1e-4 ? .5 : (y - A.y) / (B.y - A.y); e4.lerpVectors(A, B, t); if (Math.abs(p.y - y) < .12) need = Math.max(need, e4.dot(a) + .085); } const d = p.dot(a); if (d < need) { p.addScaledVector(a, need - d); c.x[i].copy(p).applyMatrix4(root.matrixWorld); } }
       let base = G[top]; c.ids.forEach((b, i) => { P[b].copy(local[i]); e1.copy(c.pts[i + 1]).sub(c.pts[i]).applyQuaternion(base).normalize(); e2.copy(local[i + 1]).sub(local[i]).normalize(); G[b].copy(q1.setFromUnitVectors(e1, e2)).multiply(base); base = G[b]; });
     }
   }
   const api = {
-    name, mesh, root, bones, at, now, goal, look, wind, info,
+    name, mesh, root, bones, at, now, goal, look, wind, info, bare: 0,
     // Make for a pose: `turns` a second, `bounce` under 1 to go too far. `only` names the parts it is for.
     to(pose, turns = 3, bounce = .9, only = null) { const f = flat(pose); for (const [k, m] of PARTS) if ((only ?? Object.keys(pose)).includes(k)) for (let i = AT[k]; i < AT[k] + m; i++) { goal[i] = f[i]; stiff[i] = turns; ring[i] = bounce; } return api; },
+    // Hair and cloth hang where they would have come to rest: for a player who is suddenly somewhere else.
+    settle() { for (const c of chains) c.x = null; return api; },
     // Be in it, now.
     set(pose) { flat(pose, goal); now.set(goal); speed.fill(0); return api; },
     add(key, i, by) { now[AT[key] + i] += by; return api; }, get: (key, i = 0) => now[AT[key] + i],
@@ -90,8 +98,11 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
       for (const n of spine) { const i = at[n], k = 1 / spine.length; twist(i, now[AT.spine] * k, now[AT.spine + 1] * k, now[AT.spine + 2] * k); place(i); }
       const neck = at.neck_01, skull = at.head; let hp = now[AT.head], hy = now[AT.head + 1], hr = now[AT.head + 2];
       if (look.at && look.head > 0 && skull !== undefined) { place(neck); e1.copy(look.at).applyMatrix4(inverse).sub(P[neck]); e1.y -= .1; q1.copy(G[parent[neck]]).invert(); e1.applyQuaternion(q1); const y = Math.atan2(e1.x, e1.z), p = -Math.atan2(e1.y, Math.hypot(e1.x, e1.z)); hy += (clamp(y, -(look.reach ?? 1.3), look.reach ?? 1.3) - hy) * look.head; hp += (clamp(p, -.8, .8) - hp) * look.head; }
-      if (neck !== undefined) { twist(neck, hp * .4, hy * .45, hr * .35); place(neck); twist(skull, hp * .6, hy * .55, hr * .65); place(skull); }
-      if (has("jaw")) { place(at.jaw); G[at.jaw].copy(G[skull]).multiply(q1.setFromAxisAngle(X, now[AT.jaw] * .62)); }
+      if (neck !== undefined) { twist(neck, hp * .4, hy * .45, hr * .35); place(neck); if (look.square > 0 && look.at) G[neck].slerp(facingYou(P[neck]), look.square * .45); twist(skull, hp * .6, hy * .55, hr * .65); place(skull); if (look.square > 0 && look.at) G[skull].slerp(facingYou(P[skull]), look.square); }
+      if (has("jaw")) {
+        // past 1 it comes off its hinge: straight down, and to one side
+        place(at.jaw); const j = now[AT.jaw], off = Math.max(0, j - 1); G[at.jaw].copy(G[skull]).multiply(q1.setFromAxisAngle(X, Math.min(1, j) * .62)); if (off) { P[at.jaw].add(e1.set(.010 * off, -.046 * off, -.004 * off).applyQuaternion(G[skull])); G[at.jaw].multiply(q1.setFromAxisAngle(Z, .13 * off)); }
+      }
       if (has("lids")) { place(at.lids); G[at.lids].copy(G[skull]).multiply(q1.setFromAxisAngle(X, 1.9 * now[AT.lids])); }
       for (const s of ["l", "r"]) { const i = at[`eye_${s}`]; if (i === undefined) continue; place(i); G[i].copy(G[skull]); if (look.at && look.eyes > 0) { e1.copy(look.at).applyMatrix4(inverse).sub(P[i]).applyQuaternion(q1.copy(G[skull]).invert()); const y = clamp(Math.atan2(e1.x, e1.z), -.6, .6) * look.eyes, p = clamp(-Math.atan2(e1.y, Math.hypot(e1.x, e1.z)), -.42, .42) * look.eyes; eul.set(p, y, 0, "YXZ"); G[i].multiply(q2.setFromEuler(eul)); } }
       for (const k of Object.keys(limb)) (k[0] === "a" ? arm : leg)(k);
@@ -122,7 +133,7 @@ export function createSpider({ models, material, size = 1, seed = 1, level = "ne
   const root = new THREE.Group(); root.scale.setScalar(size); const G = bones.map(() => Q()), P = rest.map((p) => p.clone()), body = at.body, legs = []; let r = seed * 7919 % 1000 / 1000;
   for (const s of ["l", "r"]) for (let k = 1; k <= 4; k++) { const [a, b, c] = ["a", "b", "c"].map((x) => at[`${s}${k}${x}`]), hip = rest[a], out = V(hip.x - rest[body].x, 0, hip.z - rest[body].z).normalize(), end = V(...hip.toArray()).addScaledVector(out, (rest[c].clone().sub(hip).setY(0).length()) * 1.32).setY(0); legs.push({ a, b, c, out, home: end, u: rest[b].clone().sub(rest[a]), m: rest[c].clone().sub(rest[b]), t: end.clone().sub(rest[c]), foot: null, from: V(), to: V(), step: 1, order: (k + (s === "l" ? 0 : 1)) % 2 }); }
   const inverse = new THREE.Matrix4(), foot = V(), dir = V(), pole = V(), knee = V(), ankle = V(), want = V();
-  const api = { mesh, root, at, curl: 0, rear: 0, twitch: 0, show(on) { mesh.visible = on; if (!on) for (const l of legs) l.foot = null; },
+  const api = { mesh, root, at, curl: 0, rear: 0, twitch: 0, feel: 0, show(on) { mesh.visible = on; if (!on) for (const l of legs) l.foot = null; },
     // `ground(p)` puts a point of the world on whatever the spider walks on; without it the legs go with the body.
     tick(dt, time, { ground = null, hurry = 1 } = {}) {
       root.updateWorldMatrix(true, false); inverse.copy(root.matrixWorld).invert(); const s = root.scale.x, bob = Math.sin(time * 9 * hurry) * .004; P[body].copy(rest[body]); P[body].y += bob; eul.set(-.75 * api.rear, 0, 0); G[body].setFromEuler(eul); for (const n of ["belly", "fang_l", "fang_r", "palp_l", "palp_r"]) { const i = at[n]; P[i].copy(rest[i]).sub(rest[body]).applyQuaternion(G[body]).add(P[body]); const w = n === "belly" ? .05 * Math.sin(time * 2.1 + r) + .16 * api.rear : n[0] === "f" ? -.12 * Math.max(0, Math.sin(time * 5 + r)) - .8 * api.rear : .25 * Math.sin(time * 11 + (n.endsWith("l") ? 0 : 2.4) + r); G[i].copy(G[body]).multiply(q1.setFromAxisAngle(X, w)); }
@@ -130,7 +141,7 @@ export function createSpider({ models, material, size = 1, seed = 1, level = "ne
         want.copy(l.home).applyMatrix4(root.matrixWorld); if (ground) ground(want); if (!l.foot || !ground) { l.foot = want.clone(); l.step = 1; }
         const away = l.foot.distanceTo(want); if (l.step >= 1 && away > .17 * s && (Math.floor(time * 9 * hurry) % 2 === l.order || away > .4 * s)) { l.from.copy(l.foot); l.to.copy(want).addScaledVector(dir.copy(want).sub(l.foot), .55); if (ground) ground(l.to); l.step = 0; }
         if (l.step < 1) { l.step = Math.min(1, l.step + dt * 9 * hurry); l.foot.lerpVectors(l.from, l.to, l.step); l.foot.addScaledVector(want.set(0, 1, 0).transformDirection(root.matrixWorld), .09 * s * Math.sin(l.step * Math.PI)); }
-        foot.copy(l.foot).applyMatrix4(inverse); const curl = api.curl, up = api.rear * (l.out.z > .5 ? 1 : 0); if (curl) foot.lerp(want.copy(l.out).multiplyScalar(.10).add(P[body]).setY(.0), curl); if (up) foot.lerp(want.copy(l.out).multiplyScalar(.42).add(P[body]).setY(.52 + .05 * Math.sin(time * 14 + l.a)), up); if (api.twitch) foot.y += api.twitch * .05 * Math.max(0, Math.sin(time * 23 + l.a * 3));
+        foot.copy(l.foot).applyMatrix4(inverse); const curl = api.curl, up = api.rear * (l.out.z > .5 ? 1 : 0); if (curl) foot.lerp(want.copy(l.out).multiplyScalar(.10).add(P[body]).setY(.0), curl); if (up) foot.lerp(want.copy(l.out).multiplyScalar(.42).add(P[body]).setY(.52 + .05 * Math.sin(time * 14 + l.a)), up); if (api.twitch) foot.y += api.twitch * .05 * Math.max(0, Math.sin(time * 23 + l.a * 3)); if (api.feel) foot.add(want.set(Math.sin(time * 1.9 + l.a * 2.1) * .07, Math.sin(time * 2.6 + l.a) * .1 + .05 * Math.sin(time * 6.1 + l.a * 1.7), Math.cos(time * 2.2 + l.a * 1.3) * .08).multiplyScalar(api.feel));
         const hip = P[l.a].copy(rest[l.a]).sub(rest[body]).applyQuaternion(G[body]).add(P[body]), A = l.u.length(), B = l.m.length(), C = l.t.length(); ankle.copy(foot).addScaledVector(l.out, -.26 * C).add(e1.set(0, .95 * C, 0)); dir.copy(ankle).sub(hip); const d = clamp(dir.length(), .05, (A + B) * .995); dir.normalize(); ankle.copy(hip).addScaledVector(dir, d); pole.set(0, 1, 0).addScaledVector(dir, -dir.y).normalize(); const c = (A * A - B * B + d * d) / (2 * d), h = Math.sqrt(Math.max(1e-7, A * A - c * c)); knee.copy(hip).addScaledVector(dir, c).addScaledVector(pole, h);
         e1.copy(l.out).cross(UP); e2.copy(e1); pair(l.u, e1.clone(), knee.clone().sub(hip), e2.clone(), G[l.a]); P[l.b].copy(knee); pair(l.m, e1.clone(), ankle.clone().sub(knee), e2.clone(), G[l.b]); P[l.c].copy(ankle); pair(l.t, e1.clone(), foot.clone().sub(ankle), e2.clone(), G[l.c]);
       }
