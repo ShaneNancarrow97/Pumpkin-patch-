@@ -16,6 +16,6 @@ export function billOf(state) {
 }
 export const billKey = (b) => `${b.tier}|${[...b.scares].sort().join(",")}|${Object.entries(b.finishes ?? {}).sort().map((e) => e.join(":")).join(",")}`;
 
-// The way through: every room is reached by the passage, and out of the last of them the passage brings you home.
-const ORDER = [["porch", 1], ["foyer", 1], ["passage-1", 1], ["cellar", 2], ["passage-2", 2], ["parlour", 3], ["passage-3", 3], ["laboratory", 4], ["passage-4", 4], ["crypt", 5], ["garden", 1]];
+// The way through: every room is reached by the passage, and out of the last of them the passage brings you home, on the second try.
+const ORDER = [["porch", 1], ["foyer", 1], ["passage-1", 1], ["cellar", 2], ["passage-2", 2], ["parlour", 3], ["passage-3", 3], ["laboratory", 4], ["passage-4", 1], ["passage-5", 1], ["crypt", 5], ["garden", 1]];
 export const placesFor = (bill) => ORDER.filter(([, tier]) => tier <= bill.tier).map(([id]) => placeOf(id));

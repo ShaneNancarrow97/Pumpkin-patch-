@@ -53,6 +53,7 @@ HOUSE = {
     "tiles": ("long_white_tiles", 768, .9, (.78, .80, .74)),
     "plaster": ("damaged_plaster", 1024, .7, (.74, .70, .64)),
     "velvet": ("velour_velvet", 512, .88, (.36, .16, .20)),
+    "portraits": ("oils", 1024),     # painted beforehand: portraits.py
 }
 TURNED = {"boards", "floor"}     # their planks lie down in the picture; the kit cuts boards from planks that stand
 CONTRAST = {"chequer": 1.75}     # white squares and black ones, not grey and grey
@@ -197,6 +198,7 @@ def pictures(pics, rows, tiles, out):
     data, index = Data(), {}; pics = {k: (fit(c, SMALLER.get(k)), fit(g, SMALLER.get(k), 3)) for k, (c, g) in pics.items()}; bytes_ = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)
     for name, (scan, size, *how) in rows.items():
         if scan in ("paper", "runner"): c, n, rough = (papers.wallpaper if scan == "paper" else papers.carpet)(tiles, size); pics[name] = (bytes_(c), grey3(bytes_(n), bytes_(rough))); continue
+        if scan == "oils": c = np.asarray(Image.open(f"{tiles}/oils/oils.png").convert("RGB")); r = np.asarray(Image.open(f"{tiles}/oils/oils.rough.png").convert("L")); pics[name] = (c, np.stack([np.full_like(r, 128), np.full_like(r, 128), r], -1)); continue
         keep, tint = how
         def read(k):
             for e in ("jpg", "png"):
