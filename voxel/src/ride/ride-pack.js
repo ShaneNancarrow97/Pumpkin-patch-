@@ -55,12 +55,14 @@ export function inflate(from, size) {
 }
 
 // Models: name -> levels of detail -> geometry, unpacked the first time it is asked for (tools/hayride/pack.py packs them).
+// More than one pack may be handed over, as a list: whoever has the name, has it.
+const together = (pack) => { const packs = [pack].flat(); return { index: packs.length > 1 ? Object.assign({}, ...packs.map((p) => p.index)) : packs[0].index, cut: (name, at, size) => (packs.length > 1 ? packs.findLast((p) => name in p.index) : packs[0]).cut(at, size) }; };
 export function rideModels(pack) {
-  const made = new Map(), { index } = pack;
+  const made = new Map(), { index, cut } = together(pack);
   function geometry(name, level = "near") {
     const key = `${name}/${level}`; if (made.has(key)) return made.get(key);
     const l = index[name]?.levels[level]; if (!l) throw new Error(`the hayride has no model ${key}`);
-    const { n, t } = l, raw = inflate(pack.cut(l.z[0], l.z[1]), l.z[2]), P = new Float32Array(n * 3), U = new Float32Array(n * 2), N = new Int8Array(n * 4); let at = 0; const plane = (many = n) => raw.subarray(at, at += many);
+    const { n, t } = l, raw = inflate(cut(name, l.z[0], l.z[1]), l.z[2]), P = new Float32Array(n * 3), U = new Float32Array(n * 2), N = new Int8Array(n * 4); let at = 0; const plane = (many = n) => raw.subarray(at, at += many);
     // every number is kept as its difference from the one before, its sign in the lowest bit, low and high bytes apart
     const steps = (into, wide, k, from, size, top) => { const low = plane(), high = plane(); let v = 0; for (let i = 0; i < n; i++) { const d = low[i] | (high[i] << 8); v += (d >> 1) ^ -(d & 1); into[i * wide + k] = from + v / top * size; } };
     const bytes = (into, wide, kept, added = true) => { for (let k = 0; k < kept; k++) { const from = plane(); let v = 0; for (let i = 0; i < n; i++) into[i * wide + k] = v = added ? (v + from[i]) & 255 : from[i]; } return into; };
@@ -79,15 +81,15 @@ export function rideModels(pack) {
 // wide holding the two slopes of its relief and its roughness. The card puts
 // those three back together, once, into one texture with its own small copies.
 export function ridePictures(pack, { half = false } = {}) {
-  const made = new Map(), waiting = []; let closed = false;
+  const made = new Map(), waiting = [], { index, cut } = together(pack); let closed = false;
   const blank = (r, g, b) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
   const grey = blank(90, 84, 78), flat = blank(128, 128, 210);
   function surface(name) {
     if (made.has(name)) return made.get(name);
-    if (!pack.index[name]) throw new Error(`the hayride has no picture ${name}`);
+    if (!index[name]) throw new Error(`the hayride has no picture ${name}`);
     const s = { name, map: { value: grey }, relief: { value: flat }, ready: false }; made.set(name, s); waiting.push(s); return s;
   }
-  const decode = (at) => createImageBitmap(new Blob([pack.cut(at[0], at[1])], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+  const decode = (name, at) => createImageBitmap(new Blob([cut(name, at[0], at[1])], { type: "image/webp" }), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), stage = new THREE.Scene(); quad.frustumCulled = false; stage.add(quad);
   const joiner = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { three: { value: null }, wide: { value: 1 } },
     vertexShader: "varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }",
@@ -96,7 +98,7 @@ export function ridePictures(pack, { half = false } = {}) {
     fragmentShader: "varying vec2 at; uniform sampler2D three; uniform float wide; void main() { float x = clamp(at.x, .5 / wide, 1. - .5 / wide) / 3., rough = texture2D(three, vec2(x + 2. / 3., at.y)).r; gl_FragColor = vec4(texture2D(three, vec2(x, at.y)).r, texture2D(three, vec2(x + 1. / 3., at.y)).r, min(rough, .92), 1. - step(.962, rough)); }" });
   const settle = (t, anisotropy) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = anisotropy; t.flipY = false; };
   async function load(renderer, s) {
-    const row = pack.index[s.name], [c, n] = await Promise.all([decode(row.c), decode(row.n)]), aniso = Math.min(half ? 2 : 6, renderer.capabilities.getMaxAnisotropy()), size = half ? Math.max(256, row.size / 2) : row.size;
+    const row = index[s.name], [c, n] = await Promise.all([decode(s.name, row.c), decode(s.name, row.n)]), aniso = Math.min(half ? 2 : 6, renderer.capabilities.getMaxAnisotropy()), size = half ? Math.max(256, row.size / 2) : row.size;
     if (closed) { c.close?.(); n.close?.(); return; }
     let picture = c; if (half) { picture = await createImageBitmap(c, { resizeWidth: size, resizeHeight: size, resizeQuality: "high" }); c.close?.(); }
     const map = new THREE.Texture(picture); map.colorSpace = THREE.SRGBColorSpace; settle(map, aniso); map.needsUpdate = true;

@@ -1,4 +1,4 @@
-"""Makes the ride's trees and props from Poly Haven's scans (all CC0).
+"""Makes the trees and props of the hayride and the Hollow House from Poly Haven's scans (all CC0).
 
   python scan.py SCANS_DIR OUT_DIR NAME…
 
@@ -42,6 +42,24 @@ WORK = {
     "shrub": dict(scan="shrub_03", keep=True, size=512, thin=(.26, .07)),
     "nettle": dict(scan="nettle_plant", keep=True, size=512, thin=(.09, .03)),
     "branches": dict(scan="dry_branches_medium_01", keep=True, size=512, thin=(.07, .02)),
+    # --- the Hollow House's furniture (tools/hayride/pack.py puts these into packs of their own)
+    "clock": dict(scan="vintage_grandfather_clock_01", node="vintage_grandfather_clock_01_Body", drop="glass", near=4600, far=900, size=1024, reach=.012),
+    "chair": dict(scan="WoodenChair_01", near=4200, far=800, size=512, reach=.012),
+    "table": dict(scan="round_wooden_table_01", near=2600, far=500, size=512, reach=.012),
+    "cabinet": dict(scan="GothicCabinet_01", near=3600, far=700, size=1024, reach=.012),
+    "commode": dict(scan="GothicCommode_01", near=1900, far=450, size=512, reach=.012),
+    "armchair": dict(scan="ArmChair_01", near=3400, far=700, size=512, reach=.012),
+    "rocker": dict(scan="Rockingchair_01", near=3600, far=700, size=512, reach=.012),
+    "frame-a": dict(scan="fancy_picture_frame_02", drop="canvas", near=2800, far=420, size=512, reach=.008),
+    "frame-b": dict(scan="fancy_picture_frame_01", drop="canvas", near=936, far=200, size=512, reach=.008),
+    "mirror": dict(scan="ornate_mirror_01", near=3000, far=420, size=512, reach=.008),
+    "bust": dict(scan="marble_bust_01", home=True, near=4200, far=800, size=512, reach=.01),
+    "candelabrum": dict(scan="brass_candleholders", node="brass_candleholder_03", drop="flame", home=True, near=5200, far=900, size=512, reach=.006),
+    "candlestick": dict(scan="brass_candleholders", node="brass_candleholder_01", drop="flame", home=True, near=1100, far=260, size=512, reach=.006),
+    "chandelier": dict(scan="Chandelier_03", drop="glass", near=6200, far=1500, size=512, reach=.008),
+    "barrel": dict(scan="wine_barrel_01", near=1800, far=400, size=512, reach=.012),
+    "barber": dict(scan="BarberShopChair_01", near=3800, far=800, size=512, reach=.012),
+    "bookcase": dict(scan="wooden_bookshelf_worn", near=3000, far=600, size=512, reach=.012),
 }
 STRIP = .1      # the share of a tree's picture kept for its twigs' bark, which runs on down the picture
 
@@ -138,6 +156,9 @@ def make(name, scans, out):
     w = WORK[name]; reset(); parts, tex = gltf(f"{scans}/{w['scan']}/{w['scan']}.gltf"); size = w["size"]
     if w.get("node"): parts = [p for p in parts if p["node"] == w["node"]]
     if w.get("drop"): parts = [p for p in parts if w["drop"] not in p["material"]]
+    if w.get("home"):                                          # set out on a table with others: brought to the middle, and stood on the floor
+        A = np.concatenate([p["P"] for p in parts]); c = (A.min(0) + A.max(0)) / 2; c[1] = A[:, 1].min()
+        for p in parts: p["P"] = p["P"] - c
     levels = {}
     if w.get("keep"):
         t = tex[parts[0]["material"]]; pieces = []

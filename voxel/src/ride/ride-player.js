@@ -37,7 +37,13 @@ export function driver(places, length, bend = () => 0) {
   };
 }
 
-export function createRidePlayer({ canvas, packs, touch = false, onEnd = () => {}, onFright = () => {}, onBeat = () => {}, onLost = () => {}, onOpened = () => {} }) {
+// What is on. The hayride, unless it is told of something else (hollow/hollow-show.js): how its stage is put up and what drives you through it, where you can begin, what each scene is, and what comes before and after.
+export const HAYRIDE = Object.freeze({
+  first: "gate", chapters: CHAPTERS, everything: EVERYTHING, key: billKey, scenes: SCENES, also: { gate: SCENES.home }, always: ALWAYS, seat: SEATED, near: 22, over: HOME.over, indoors: false,
+  stage: createRideStage, drive: (s) => driver(s.places, s.lane.length, s.lane.bend), opening: createOpening, openingHeard, photo: takePhoto,
+});
+
+export function createRidePlayer({ canvas, packs, touch = false, show = HAYRIDE, onEnd = () => {}, onFright = () => {}, onBeat = () => {}, onLost = () => {}, onOpened = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", stencil: false }); renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false;
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); running = false; if (!gone) onLost(); });
   const models = rideModels(packs.models), pictures = ridePictures(packs.pictures, { half: touch });
@@ -52,20 +58,20 @@ export function createRidePlayer({ canvas, packs, touch = false, onEnd = () => {
   // Every program the ride will need, begun together and waited for: a browser that can, makes them side by side.
   async function programs(s, tell) {
     const { wood, camera, picture } = s, waiting = new Set(), both = []; const note = (set) => { for (const m of set) waiting.add(m); };
-    note(renderer.compile(wood, camera)); wood.traverse((m) => { const d = m.isMesh && m.material.userData?.depth; if (d) both.push([m, m.material, d]); }); for (const [m, , d] of both) m.material = d; note(renderer.compile(wood, camera)); for (const [m, was] of both) m.material = was; note(renderer.compile(s.opening.wood, s.opening.camera)); note(picture.prepare(renderer));
+    note(renderer.compile(wood, camera)); wood.traverse((m) => { const d = m.isMesh && m.material.userData?.depth; if (d) both.push([m, m.material, d]); }); for (const [m, , d] of both) m.material = d; note(renderer.compile(wood, camera)); for (const [m, was] of both) m.material = was; if (s.opening) note(renderer.compile(s.opening.wood, s.opening.camera)); note(picture.prepare(renderer));
     const all = waiting.size, since = performance.now(); while (waiting.size && !gone && performance.now() - since < 90000) { for (const m of waiting) { const p = renderer.properties.get(m).currentProgram; if (!p || p.isReady()) waiting.delete(m); } tell(1 - waiting.size / all); if (waiting.size) await new Promise((r) => setTimeout(r, 30)); }
   }
   // A rehearsal in an empty wood: each set drawn once, small, with everybody in it, so that nothing is fetched for the first time while you are looking.
   async function rehearse(s, tell) {
     const seen = [...s.actors.values()], was = seen.map((a) => a.mesh.visible); let i = 0; for (const a of seen) a.mesh.visible = true;
-    const { camera } = s; for (const p of s.places) { s.place(p.at + SEATED - 3); s.wagon.updateMatrixWorld(true); for (const set of s.sets.values()) set.group.visible = set.id === p.id; camera.position.set(.13, 2.3, 1.32); s.wagon.localToWorld(camera.position); for (const side of [.9, -.9]) { camera.rotation.set(-.05, s.wagon.rotation.y + side, 0, "YXZ"); camera.updateMatrixWorld(true); s.render(renderer, { width: 96, height: 54 }); } tell(++i / s.places.length); await breathe(); }
+    const { camera } = s; if (s.rehearse) { for (const share of s.rehearse(renderer)) { tell(share); await breathe(); } } else for (const p of s.places) { s.place(p.at + SEATED - 3); s.wagon.updateMatrixWorld(true); for (const set of s.sets.values()) set.group.visible = set.id === p.id; camera.position.set(.13, 2.3, 1.32); s.wagon.localToWorld(camera.position); for (const side of [.9, -.9]) { camera.rotation.set(-.05, s.wagon.rotation.y + side, 0, "YXZ"); camera.updateMatrixWorld(true); s.render(renderer, { width: 96, height: 54 }); } tell(++i / s.places.length); await breathe(); }
     seen.forEach((a, k) => { a.mesh.visible = was[k]; });
   }
-  async function build({ who, gentle, bill = EVERYTHING }, tell) {
-    const key = `${who} ${gentle} ${billKey(bill)}`; if (made === key && !stage.used) return; const old = stage; stage = null; made = ""; await breathe();
-    const s = createRideStage({ models, pictures, who, gentle, show: bill, seed: 5 + Math.floor(Math.random() * 90) }), steps = s.steps(); raising = s; s.picture.choose(step); let n = 0; for (const [name, make] of steps) { tell("make", n++ / steps.length, name); await breathe(); make(); }
-    tell("make", 1, "opening"); await breathe(); try { await document.fonts?.load("600 40px Fraunces"); } catch { /* another face will do */ } await here(); s.opening = createOpening(s).build();
-    tell("paint", 0); await here(pictures.ready(renderer, (v) => tell("paint", v))); tell("light", 0); await here(programs(s, (v) => tell("light", v))); await rehearse(s, (v) => tell("walk", v)); s.opening.rehearse(renderer, { width: 96, height: 54 }); old?.opening?.dispose(); old?.dispose(); stage = s; raising = null; made = key; s.used = false; hear(s); drive = driver(s.places, s.lane.length, s.lane.bend); put(CHAPTERS[0]);
+  async function build({ who, gentle, bill = show.everything }, tell) {
+    const key = `${who} ${gentle} ${show.key(bill)}`; if (made === key && !stage.used) return; const old = stage; stage = null; made = ""; await breathe();
+    const s = show.stage({ models, pictures, who, gentle, show: bill, seed: 5 + Math.floor(Math.random() * 90) }), steps = s.steps(); raising = s; s.picture.choose(step); let n = 0; for (const [name, make] of steps) { tell("make", n++ / steps.length, name); await breathe(); make(); }
+    tell("make", 1, "opening"); await breathe(); try { await document.fonts?.load("600 40px Fraunces"); } catch { /* another face will do */ } await here(); if (show.opening) s.opening = show.opening(s).build();
+    tell("paint", 0); await here(pictures.ready(renderer, (v) => tell("paint", v))); tell("light", 0); await here(programs(s, (v) => tell("light", v))); await rehearse(s, (v) => tell("walk", v)); s.opening?.rehearse(renderer, { width: 96, height: 54 }); old?.opening?.dispose(); old?.dispose(); stage = s; raising = null; made = key; s.used = false; hear(s); drive = show.drive(s); put(show.chapters[0]);
   }
   // The heart and the frights are felt as well as heard, where there is something to feel them with.
   function hear(s) { const heard = s.heard, fright = s.fright; s.heard = () => { const list = heard(); for (const o of list) if (o.name === "heart" && s.nerves.fear > .5) onBeat(o.force); return list; }; s.fright = (power, o) => { onFright(power); return fright(power, o); }; }
@@ -73,25 +79,25 @@ export function createRidePlayer({ canvas, packs, touch = false, onEnd = () => {
   // ---- sound ----------------------------------------------------------------------------------------
   function openSound({ gentle }) {
     if (!context) { const Context = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!Context) return null; context = new Context({ latencyHint: "interactive" }); try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* only some have one */ } }
-    if (!sound) sound = createRideSound({ context, pack: packs.sounds, volume, gentle, seed: 1 + Math.floor(Math.random() * 900) }); sound.setGentle(gentle); return sound;
+    if (!sound) sound = createRideSound({ context, pack: packs.sounds, volume, gentle, indoors: show.indoors, seed: 1 + Math.floor(Math.random() * 900) }); sound.setGentle(gentle); return sound;
   }
-  const needs = (id) => [...soundsOf(packs.sounds, SCENES[id].play), ...(id === "gate" ? soundsOf(packs.sounds, SCENES.home.play) : []), ...(id === "gate" && !stage?.used ? soundsOf(packs.sounds, openingHeard) : [])]; let fetched = "";
+  const needs = (id) => [...soundsOf(packs.sounds, ...[show.scenes[id], show.also[id]].filter(Boolean).map((c) => c.play)), ...(id === show.first && show.openingHeard && !stage?.used ? soundsOf(packs.sounds, show.openingHeard) : [])]; let fetched = "";
   // The scene you are in and the next one are kept unpacked; what is behind you is let go.
-  function fetchSounds(id) { if (!sound || fetched === id) return; fetched = id; const all = stage.places, at = all.findIndex((p) => p.id === id), want = new Set([...ALWAYS, ...needs(id), ...needs(all[(at + 1) % all.length].id)]); sound.forget(Object.keys(packs.sounds.index).filter((n) => !want.has(n))); return sound.warm(want); }
-  const whichScene = () => { let id = "gate"; for (const p of stage.places) if (drive.along - SEATED - p.at > -22) id = p.id; return id; };
+  function fetchSounds(id) { if (!sound || fetched === id) return; fetched = id; const all = stage.places, at = all.findIndex((p) => p.id === id), want = new Set([...show.always, ...needs(id), ...needs(all[(at + 1) % all.length].id)]); sound.forget(Object.keys(packs.sounds.index).filter((n) => !want.has(n))); return sound.warm(want); }
+  const whichScene = () => { let id = show.first; for (const p of stage.places) if (drive.along - show.seat - p.at > -show.near) id = p.id; return id; };
 
   // ---- the ride itself ------------------------------------------------------------------------------
   function put(chapter) {
-    const p = stage.places.find((q) => q.id === chapter.id), at = p.at + chapter.from + SEATED; drive.put(at, chapter.id === "gate"); goal.yaw = goal.pitch = own.yaw = own.pitch = 0; idle = 99; ended = false; stage.seated = false;
+    const p = stage.places.find((q) => q.id === chapter.id), at = p.at + chapter.from + show.seat; drive.put(at, chapter.id === show.first); goal.yaw = goal.pitch = own.yaw = own.pitch = 0; idle = 99; ended = false; stage.seated = false;
     for (let i = 20; i > 0; i--) stage.tick(1 / 30, { along: at - .8 * i / 30, stall: drive.stall, stalled: drive.stalled }); stage.heard();
   }
   // The titles are over, or somebody has had enough of them.
   function opened(cut) { if (!opening) return; opening.close(); opening = null; stage.nerves.shut(.7); if (cut) sound?.stop(context.currentTime); onOpened(cut); }
   function advance(dt) {
     if (opening) { opening.tick(dt); if (sound && context.state === "running") sound.tick(context.currentTime + .012, dt, opening.ear, { engine: false }); else opening.ear.heard(); if (opening.over) opened(false); return; }
-    drive.tick(dt, stage.crawl, stage.leap); idle += dt; const back = idle > 2.4 ? 1 - Math.exp(-dt * 1.3) : 0; goal.yaw = clamp(goal.yaw + held.x * dt * 2.1, -3.05, 3.05); goal.pitch = clamp(goal.pitch + held.y * dt * 1.5, -1.05, 1.3); if (held.x || held.y) idle = 0; goal.yaw -= goal.yaw * back; goal.pitch -= goal.pitch * back; const k = 1 - Math.exp(-dt * 15); own.yaw += (goal.yaw - own.yaw) * k; own.pitch += (goal.pitch - own.pitch) * k;
+    drive.tick(dt, stage.way ?? stage.crawl, stage.leap); idle += dt; const back = idle > 2.4 ? 1 - Math.exp(-dt * 1.3) : 0; goal.yaw = clamp(goal.yaw + held.x * dt * 2.1, -3.05, 3.05); goal.pitch = clamp(goal.pitch + held.y * dt * 1.5, -1.05, 1.3); if (held.x || held.y) idle = 0; goal.yaw -= goal.yaw * back; goal.pitch -= goal.pitch * back; const k = 1 - Math.exp(-dt * 15); own.yaw += (goal.yaw - own.yaw) * k; own.pitch += (goal.pitch - own.pitch) * k;
     stage.tick(dt, { along: drive.along, look: { yaw: own.yaw, pitch: own.pitch }, stall: drive.stall, stalled: drive.stalled }); if (sound && context.state === "running") sound.tick(context.currentTime + .012, dt, stage, { engine: !drive.dead && !stage.dark }); else stage.heard();
-    if (!ended && drive.arrived !== null && drive.arrived > HOME.over) { ended = true; onEnd(); }
+    if (!ended && drive.arrived !== null && drive.arrived > show.over) { ended = true; onEnd(); }
   }
   function draw() { const w = Math.max(16, Math.round(size.w * dpr() * scale)), h = Math.max(9, Math.round(size.h * dpr() * scale)); if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false); if (opening) { renderer.info.reset(); opening.render(renderer, { width: w, height: h }); shown++; return; } const a = w / h; stage.wide = 2 * 57.29578 * Math.atan(a > 1.3 ? Math.min(.7265, 1.303 / a) : Math.max(.7265, Math.min(1.12, .62 / a))) - 72; renderer.info.reset(); stage.render(renderer, { width: w, height: h }); shown++; }
   const dpr = () => Math.min(globalThis.devicePixelRatio || 1, stage?.picture.steps.dpr ?? 1);
@@ -112,10 +118,10 @@ export function createRidePlayer({ canvas, packs, touch = false, onEnd = () => {
   const api = {
     renderer, get stage() { return stage; }, get drive() { return drive; }, get sound() { return sound; }, get context() { return context; }, get running() { return running; }, get ended() { return ended; }, get quality() { return { step, scale: +scale.toFixed(2), ms: +mean.toFixed(1), size: [canvas.width, canvas.height] }; },
     // Everything the ride needs, for this rider. `tell(part, share, name)` hears how far it has got.
-    async prepare(options, tell = () => {}) { api.pause(); await build(options, tell); openSound(options); tell("sound", 0); await here(fetchSounds("gate")); measure(); draw(); tell("ready", 1); },
-    chapter: (id) => (stage?.places.some((p) => p.id === id) ? CHAPTERS.find((c) => c.id === id) : undefined), get at() { return stage ? whichScene() : "gate"; },
+    async prepare(options, tell = () => {}) { api.pause(); await build(options, tell); openSound(options); tell("sound", 0); await here(fetchSounds(show.first)); measure(); draw(); tell("ready", 1); },
+    chapter: (id) => (stage?.places.some((p) => p.id === id) ? show.chapters.find((c) => c.id === id) : undefined), get at() { return stage ? whichScene() : show.first; },
     // Climb on at one of the scenes. A stage that has been ridden is put away and a clean one built.
-    async board(id, options, tell = () => {}) { api.pause(); opening?.close(); opening = null; sound?.stop(context.currentTime); await build(options, tell); openSound(options); const chapter = api.chapter(id) ?? CHAPTERS[0]; put(chapter); fetched = ""; await here(fetchSounds(chapter.id)); draw(); },
+    async board(id, options, tell = () => {}) { api.pause(); opening?.close(); opening = null; sound?.stop(context.currentTime); await build(options, tell); openSound(options); const chapter = api.chapter(id) ?? show.chapters[0]; put(chapter); fetched = ""; await here(fetchSounds(chapter.id)); draw(); },
     // Must be called from a click or a tap the first time: that is what lets a page make a sound.
     wake() { return context?.resume(); },
     ride() { if (running || !stage) return; stage.used = true; running = true; last = performance.now(); mean = 16; shown = 0; context?.resume(); frame = requestAnimationFrame((now) => { last = now; loop(now + .001); }); },
@@ -125,7 +131,7 @@ export function createRidePlayer({ canvas, packs, touch = false, onEnd = () => {
     look(dx, dy) { goal.yaw = clamp(goal.yaw - dx, -3.05, 3.05); goal.pitch = clamp(goal.pitch - dy, -1.05, 1.3); idle = 0; }, hold(x, y) { held.x = x; held.y = y; },
     resize(w, h) { size.w = Math.max(16, w); size.h = Math.max(9, h); if (stage && !running) draw(); }, setVolume(v) { volume = v; sound?.setVolume(v); }, setQuality(name) { chosen = name; if (stage && name !== "auto") { step = name; scale = 1; stage.picture.choose(name); if (!running) draw(); } },
     // What the camera on the front board had of you: { picture, caption, alt }. For when the ride is over, for it leaves the wood as the photo needed it.
-    photograph(size) { if (!stage || running) return null; try { return takePhoto(stage, renderer, size); } catch (e) { console.warn(e); return null; } },
+    photograph(size) { if (!stage || running || !show.photo) return null; try { return show.photo(stage, renderer, size); } catch (e) { console.warn(e); return null; } },
     // For checking it without a clock: so many seconds in one go, unseen.
     advance(seconds, dt = 1 / 30) { stage.used = true; for (let t = 0; t < seconds; t += dt) advance(dt); }, draw,
     // Everything put away, and the graphics card given back at once rather than when the page is next tidied up.

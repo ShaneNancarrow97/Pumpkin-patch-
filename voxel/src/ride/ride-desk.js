@@ -46,5 +46,5 @@ export function createDesk(night, { spots = SPOTS } = {}) {
     },
   };
   function fade(d2, reach) { return clamp((reach * reach - d2) / (reach * reach * .35)); }
-  function step(c, dt, time) { if (c.long) { c.t += dt; const u = clamp(c.t / c.long); c.level = c.from + (c.to - c.from) * u * u * (3 - 2 * u); if (u >= 1) c.long = 0; } const f = c.flick ? (typeof c.flick === "function" ? c.flick(time, c.seed) : FLICKS[c.flick](time, c.seed)) : 1; c.now = c.group && !c.group.visible ? 0 : Math.max(0, c.level * (1 - c.mute) * (calm ? .7 + .3 * f : f)); if (c.shine) c.shine.value = c.now; }
+  function step(c, dt, time) { if (c.long) { c.t += dt; const u = clamp(c.t / c.long); c.level = c.from + (c.to - c.from) * u * u * (3 - 2 * u); if (u >= 1) c.long = 0; } const f = c.flick ? (typeof c.flick === "function" ? c.flick(time, c.seed) : FLICKS[c.flick](time, c.seed)) : 1; c.now = c.group && !c.group.visible ? 0 : Math.max(0, c.level * (1 - c.mute) * (calm ? .7 + .3 * f : f) * (c.group?.userData.lit ?? 1)); if (c.shine) c.shine.value = c.now; }
 }

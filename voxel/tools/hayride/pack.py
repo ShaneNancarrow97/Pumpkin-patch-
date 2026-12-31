@@ -1,16 +1,16 @@
-"""Packs the hayride's models and pictures for the game.
+"""Packs the models and pictures of the hayride, and those the Hollow House has besides, for the game.
 
-  python pack.py PARTS_DIR SCANS_TEXTURES_DIR OUT_DIR
+  python pack.py PARTS_DIR SCANS_TEXTURES_DIR OUT_DIR [ride|hollow]
 
 Two files, both laid out as u32 length, a JSON index, then the data:
 
-  ride-models.pack    every NAME.npz in PARTS_DIR: places as 14-bit steps within a
+  *-models.pack       every NAME.npz in PARTS_DIR: places as 14-bit steps within a
                       box, directions as bytes, texture places as 13-bit steps.
                       The triangles walk over the surface, every number is kept as
                       its difference from the one before, high and low bytes apart,
                       and each level of detail is deflated by itself (src/ride/
                       ride-pack.js puts it all back when somebody asks for it)
-  ride-pictures.pack  for each surface a colour picture and a grey one three times
+  *-pictures.pack     for each surface a colour picture and a grey one three times
                       as wide: the two slopes of its relief, then its roughness.
                       Side by side in grey they keep their full sharpness, which
                       three colours squeezed into one lossy picture would not.
@@ -20,7 +20,7 @@ from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
-import silk
+import papers, silk
 
 # Surfaces that repeat, from Poly Haven: picture size, and how they are tinted for a wet autumn night.
 TILES = {
@@ -43,7 +43,19 @@ TILES = {
     "boards": ("blue_painted_planks", 768, .3, (.9, .92, .96)),
     "iron": ("rusty_corrugated_iron", 512, .7, (1.5, 1.2, 1.1)),
 }
-TURNED = {"boards"}     # its planks lie down in the picture; the kit cuts boards from planks that stand
+# And what the Hollow House is made of, besides.
+HOUSE = {
+    "damask": ("paper", 1024), "carpet": ("runner", 1024),
+    "walnut": ("rosewood_veneer1", 1024, .72, (.36, .30, .27)),
+    "floor": ("old_wooden_floor_02", 1024, .72, (.62, .56, .50)),
+    "chequer": ("floor_tiles_06", 1024, .55, (.82, .80, .76)),
+    "grime": ("worn_tile_floor", 768, .8, (.9, .92, .9)),
+    "tiles": ("long_white_tiles", 768, .9, (.78, .80, .74)),
+    "plaster": ("damaged_plaster", 1024, .7, (.74, .70, .64)),
+    "velvet": ("velour_velvet", 512, .88, (.36, .16, .20)),
+}
+TURNED = {"boards", "floor"}     # their planks lie down in the picture; the kit cuts boards from planks that stand
+CONTRAST = {"chequer": 1.75}     # white squares and black ones, not grey and grey
 
 
 def webp(a, q):
@@ -99,6 +111,8 @@ def pack(path, index, blobs):
 RETINT = {
     "torch": (.05, (.2, .2, .21)), "fern": (.5, (.95, .62, .34)), "shrub": (.45, (.8, .62, .42)), "nettle": (.4, (.7, .6, .4)), "statue": (.25, (1.5, 1.5, 1.45)),
     "bank": (.62, (.75, .72, .7)), "stump-a": (.8, (.9, .9, .9)), "stump-b": (.8, (.9, .9, .9)), "hat": (.5, (.42, .36, .3)), "wheelchair": (.5, (.7, .7, .7)), "rocks": (.35, (.62, .64, .64)),
+    # the house's furniture has all been under the same dust, in the same dark
+    "clock": (.75, (.62, .56, .50)), "chair": (.7, (.60, .54, .48)), "table": (.7, (.62, .55, .48)), "cabinet": (.7, (.62, .56, .50)), "commode": (.7, (.60, .54, .48)), "armchair": (.7, (.62, .55, .50)), "rocker": (.7, (.62, .55, .48)), "bookcase": (.7, (.62, .56, .50)), "bust": (.4, (.86, .84, .78)),
 }
 
 
@@ -176,27 +190,30 @@ def models(parts, out):
             # How far its boughs reach, low down, each way round: the lane is kept clear of them.
             P = d["near.P"]; low = P[P[:, 1] < 1.95]; a = (np.arctan2(low[:, 0], low[:, 2]) / (2 * np.pi) * 24).astype(int) % 24; r = np.hypot(low[:, 0], low[:, 2])
             index[name]["reach"] = [round(float(r[a == i].max()) if (a == i).any() else 0, 2) for i in range(24)]
-    pack(f"{out}/ride-models.pack", index, data.blobs); return pics
+    pack(f"{out}-models.pack", index, data.blobs); return pics
 
 
-def pictures(pics, tiles, out):
-    data, index = Data(), {}; pics = {k: (fit(c, SMALLER.get(k)), fit(g, SMALLER.get(k), 3)) for k, (c, g) in pics.items()}
-    for name, (scan, size, keep, tint) in TILES.items():
+def pictures(pics, rows, tiles, out):
+    data, index = Data(), {}; pics = {k: (fit(c, SMALLER.get(k)), fit(g, SMALLER.get(k), 3)) for k, (c, g) in pics.items()}; bytes_ = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)
+    for name, (scan, size, *how) in rows.items():
+        if scan in ("paper", "runner"): c, n, rough = (papers.wallpaper if scan == "paper" else papers.carpet)(tiles, size); pics[name] = (bytes_(c), grey3(bytes_(n), bytes_(rough))); continue
+        keep, tint = how
         def read(k):
             for e in ("jpg", "png"):
                 if os.path.exists(f"{tiles}/{scan}/{k}.{e}"): return np.asarray(Image.open(f"{tiles}/{scan}/{k}.{e}").convert("RGB").resize((size, size), Image.LANCZOS))
         arm = read("arm"); rough = arm[..., 1] if arm is not None else read("Rough")[..., 0]; c = tone(read("Diffuse"), keep, tint)
         if arm is not None: c = (c * (1 - .5 * (1 - arm[..., :1] / 255.))).astype(np.uint8)
+        if name in CONTRAST: g = c.astype(np.float32).mean(-1, keepdims=True) / 255; c = (c * np.clip((g / np.median(g)) ** (CONTRAST[name] - 1), .2, 1.5)).clip(0, 255).astype(np.uint8)
         normal = read("nor_gl")
         if name in TURNED: c, rough, n = np.rot90(c).copy(), np.rot90(rough).copy(), np.rot90(normal); normal = np.stack([255 - n[..., 1], n[..., 0], n[..., 2]], -1)
         pics[name] = (c, grey3(normal, rough))
-    pics["silk"] = (np.zeros((16, 16, 3), np.uint8), silk.pictures())     # threads, not a surface: three pictures of them in the places of its relief
+    if rows is TILES: pics["silk"] = (np.zeros((16, 16, 3), np.uint8), silk.pictures())     # threads, not a surface: three pictures of them in the places of its relief
     with ThreadPoolExecutor(4) as pool: done = dict(zip(sorted(pics), pool.map(lambda k: (webp(pics[k][0], 66), webp(pics[k][1], 58 if k != "silk" else 72)), sorted(pics))))
     for name, (c, g) in sorted(pics.items()):
         a, b = done[name]; index[name] = {"size": g.shape[0], "c": [data.put(a), len(a)], "n": [data.put(b), len(b)]}
-    pack(f"{out}/ride-pictures.pack", index, data.blobs)
+    pack(f"{out}-pictures.pack", index, data.blobs)
     print(" ".join(f"{k}:{(v['c'][1] + v['n'][1]) // 1000}" for k, v in index.items()))
 
 
 if __name__ == "__main__":
-    parts, tiles, out = sys.argv[1:4]; pictures(models(parts, out), tiles, out)
+    parts, tiles, out = sys.argv[1:4]; whose = sys.argv[4] if len(sys.argv) > 4 else "ride"; pictures(models(parts, f"{out}/{whose}"), HOUSE if whose == "hollow" else TILES, tiles, f"{out}/{whose}")

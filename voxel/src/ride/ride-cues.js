@@ -11,8 +11,9 @@ import { INNER, UNSEEN } from "./ride-screen.js";
 // you have left a set, everything the scene touched is put back.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
-export function createCues(stage, SCENES, { gentle = false } = {}) {
-  const { wagon, tractor, wardrobe, models, desk, wood, body, nerves } = stage, company = createCompany(stage), arms = createDeadArms({ night: stage.night, pictures: stage.pictures, models, wardrobe, scene: wood }), scenes = new Map(), beds = new Map(), hangers = [], fails = []; let dread = 0, quiet = 0, torchOut = null;
+// `company` puts together who is with you, and `more(s, set)` hands every scene whatever else it can ask for: the Hollow House brings its own of both.
+export function createCues(stage, SCENES, { gentle = false, company: gather = createCompany, more = null } = {}) {
+  const { wagon, tractor, wardrobe, models, desk, wood, body, nerves } = stage, company = gather(stage), arms = createDeadArms({ night: stage.night, pictures: stage.pictures, models, wardrobe, scene: wood }), scenes = new Map(), beds = new Map(), hangers = [], fails = []; let dread = 0, quiet = 0, torchOut = null;
   const kitted = (seed, draw, name) => { const k = createKit({ seed }); draw(k); return k.build((n) => wardrobe.of(n), { name }); };
   const beside = (x, y, z, out = V()) => { const v = wagon.localToWorld(out.set(x, y, z)); v.aboard = V(x, y, z); return v; };
 
@@ -71,7 +72,7 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
       drops: () => createDrops(kitted, stage),
       close() { for (const a of mine) a.show(false); for (const l of lamps) l.level = 0; for (const [c, level] of channels) { c.level = level; c.long = 0; c.mute = 0; } for (const f of undo) f(); },
     };
-    return s;
+    if (more) Object.defineProperties(s, Object.getOwnPropertyDescriptors(more(s, set))); return s;
   }
 
   const api = {

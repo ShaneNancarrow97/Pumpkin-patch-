@@ -8,7 +8,9 @@ import * as THREE from "three";
 const dice = (seed) => { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), toneOf = (t, own) => { const k = own ?? 1; return Array.isArray(t) ? t.map((v) => v * k) : [(t ?? 1) * k, (t ?? 1) * k, (t ?? 1) * k]; };
 // How much of a surface's picture covers a metre, and which way its grain runs: boards are cut one from each plank of theirs.
-const GRAIN = { planks: { per: .72, planks: 9, first: .057 }, beam: { per: 1.5 }, rust: { per: 1.6 }, paint: { per: .8 }, straw: { per: 1.5 }, sack: { per: 2.6 }, linen: { per: 2.2 }, denim: { per: 2.2 }, knit: { per: 3.4 }, bark: { per: 1.1 }, earth: { per: .55 }, mud: { per: .5 }, stone: { per: .42 }, slab: { per: .62 }, boards: { per: 1, planks: 6, first: .115 }, iron: { per: .6 }, litter: { per: .7 }, corn: { per: 1.5 } };
+const GRAIN = { planks: { per: .72, planks: 9, first: .057 }, beam: { per: 1.5 }, rust: { per: 1.6 }, paint: { per: .8 }, straw: { per: 1.5 }, sack: { per: 2.6 }, linen: { per: 2.2 }, denim: { per: 2.2 }, knit: { per: 3.4 }, bark: { per: 1.1 }, earth: { per: .55 }, mud: { per: .5 }, stone: { per: .42 }, slab: { per: .62 }, boards: { per: 1, planks: 6, first: .115 }, iron: { per: .6 }, litter: { per: .7 }, corn: { per: 1.5 },
+  // and what the Hollow House is finished in
+  damask: { per: .8333 }, carpet: { per: 1 }, walnut: { per: .95, planks: 6, first: 0 }, floor: { per: .55 }, chequer: { per: .78 }, grime: { per: .9 }, tiles: { per: 1.05 }, plaster: { per: .5 }, velvet: { per: 1.2 }, brass: { per: 1.6 }, wax: { per: 3 }, marble: { per: .9 }, brick: { per: .5 }, scrap: { per: .8333 }, enamel: { per: .7 }, pane: { per: 1 }, canvas: { per: 3 } };
 
 export function createKit({ seed = 9 } = {}) {
   const parts = new Map(), r = dice(seed), stack = [new THREE.Matrix4()], n3 = new THREE.Matrix3(), p = V(), q = V();
