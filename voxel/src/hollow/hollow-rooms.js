@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { picture } from "./hollow-pictures.js";
+import { trunk } from "./hollow-trunk.js";
 import { createKit } from "../ride/ride-kit.js";
 import { rough } from "../ride/ride-lane.js";
 import { DADO, WALL, PROFILES, along, flat, gloom, hung, leafed, papered, peeling, pieces, run, runner, shell, skirted, trimmed, bracket, drape, panelling, raised, lined, pole } from "./hollow-joinery.js";
@@ -40,16 +42,18 @@ export function passage(shop) {
     const leaf = grouped(shop, `dummy ${i}`, 710 + i, (g) => leafed(g, shut.w - .012, shut.h - .012, { tone: .95 })); leaf.position.copy(at).setY(.008); const base = turn + PI; leaf.rotation.y = base; const o = { leaf, base, swing: 0, open(v) { o.swing = v; leaf.rotation.y = base - v * 1.5; }, try(v) { leaf.rotation.y = base - o.swing * 1.5 - v * .014; }, knob: onWall(a, b)(x - shut.w / 2 + .07, .98, .03), wall: w, along: x }; return o;
   });
   // what hangs and stands along it
-  const frames = [[1, L - 5.05 + .0, 1.62, "frame-b", 1.02, .02], [3, 3.35, 1.60, "frame-a", 1.0, -.03], [3, 7.9, 1.62, "frame-b", .92, .03], [1, L - 1.15, 1.60, "frame-a", .8, .05]].map(([w, x, y, name, size, roll]) => ({ name, wall: walls[w], x, y, size, roll }));
+  const frames = [[1, L - 5.05 + .0, 1.62, "frame-b", 1.02, .02], [3, 3.35, 1.60, "frame-a", 1.0, -.03], [3, 7.9, 1.62, "frame-b", .92, .03], [1, L - 1.15, 1.60, "frame-a", .8, .05]].map(([w, x, y, name, size, roll], i) => picture(shop, { name, wall: walls[w], x, y, size, roll, show: ["lawn4", "butler", "lawn4", "chair"][i] }));
   // paper that has let go
   for (const [w, x, y, a, b, long] of [[1, L - 4.55, 2.05, .46, .34, .55], [3, 7.25, 1.95, .36, .42, .5], [0, 1.0, 1.9, .5, .4, .6], [3, 2.35, 2.12, .3, .3, .42], [1, L - 9.6, 1.8, .36, .5, .5]]) along(k, ...walls[w], () => peeling(k, x, y, a, b, { long }));
   // the clock at the end of it, which you are walking towards all the way
   const clock = stood(shop, "clock", .0, 0, -L + .26, { size: 1.0 }), face = grouped(shop, "hands of the clock", 703, (g) => { g.board("rust", 0, .030, 0, .007, .075, .003, { tone: .05, worn: .001, loose: 0 }); g.at({ roll: -2.1 }, () => g.board("rust", 0, .046, .003, .005, .105, .003, { tone: .05, worn: .001, loose: 0 })); }); face.position.set(0, 1.73, -L + .26 + .135);
   // where the corridor turns: a chest, a candle on it, a chair that nobody sits on
-  const chest = stood(shop, "commode", -2.0, 0, -L + .27, { size: .82 }), glim = candles(shop, k, -1.72, .70, -L + .30, [[0, 0, .15, .012]], { level: .34 }); stood(shop, "chair", -1.36, 0, -N - .32, { turn: PI + .12, size: .62 });
-  for (const [a, b, c, s] of [[[W, H - .02, -F - .02], [W - .5, H - .02, -F - .02], [W, H - .6, -F - .06], 1], [[-W, H - .02, -L * .5], [-W + .02, H - .5, -L * .5 - .5], [-W + .36, H - .03, -L * .5 - .1], 1], [[W, H - .03, -L + .02], [W - .55, H - .03, -L + .04], [W - .02, H - .62, -L + .32], 1.1], [[-S, H - .03, -N - .02], [-S + .5, H - .04, -N - .02], [-S + .02, H - .5, -N - .4], 1]]) cobweb(k, a, b, c, { size: s });
+  const chest = stood(shop, "commode", -2.0, 0, -L + .27, { size: .82 }), glim = candles(shop, k, -1.72, .70, -L + .30, [[0, 0, .15, .012]], { level: .34 }), seat = stood(shop, "chair", -1.36, 0, -N - .32, { turn: PI + .12, size: .62 });
+  for (const [a, b, c, s] of [[[W, H - .02, -F - .02], [W - .5, H - .02, -F - .02], [W, H - .6, -F - .06], 1], [[W, H - .03, -L + .02], [W - .55, H - .03, -L + .04], [W - .02, H - .62, -L + .32], 1.1], [[-S, H - .03, -N - .02], [-S + .5, H - .04, -N - .02], [-S + .02, H - .5, -N - .4], 1]]) cobweb(k, a, b, c, { size: s });
   shop.group.add(k.build(shop.of, { name: "passage" }));
-  return { lamps, dummies, frames, clock, face, rug, chest, glim, walls, boxes: [[-W, W, 0, H, -L, -F], [-S, W, 0, H, -L, -N]], back: [1, .74, .58] };
+  // across from it a trunk, which is not always there
+  const toy = trunk(shop, { x: -2.34, z: -N - F - .30, turn: PI - .42 });
+  return { trunk: toy, chair: seat, lamps, dummies, frames, clock, face, rug, chest, glim, walls, boxes: [[-W, W, 0, H, -L, -F], [-S, W, 0, H, -L, -N]], back: [1, .74, .58] };
 }
 
 // ---- the entrance hall ------------------------------------------------------------------------------------------

@@ -24,11 +24,13 @@ export function gaunt(geometry, build, { long = 1.2, thin = .32, nail = .013 } =
 export function createDeadArms({ night, pictures, models, wardrobe, scene }) {
   const model = models.of("hands"), levels = models.levels("hands"), skins = [[.5, .56, .5], [.62, .55, .46], [.42, .47, .5]].map((tint, i) => wardrobe.own(`dead skin ${i}`, () => nightMaterial(night, pictures.surface("hands"), { name: "dead skin", skin: true, tint: new THREE.Color(...tint), rough: [.8, .05], bump: 1.6, wet: .9 }))), all = [];
   const made = new Map(), shapeOf = (build) => { if (!made.has(build)) made.set(build, gaunt(models.geometry("hands", levels.includes(`${build}far`) ? `${build}far` : build), model.builds[build])); return made.get(build); };
+  // ...or not dead at all, but in white gloves a size too big, with a frill at the wrist.
+  const gloves = { shape: (build) => { const id = `gloved ${build}`; if (!made.has(id)) { const g = models.geometry("hands", build).clone(), P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) + N.getX(i) * .0034, P.getY(i) + N.getY(i) * .0034, P.getZ(i) + N.getZ(i) * .0034); made.set(id, { geometry: g, build: model.builds[build] }); } return made.get(id); }, get skin() { return wardrobe.own("white glove", () => nightMaterial(night, pictures.surface("linen"), { name: "white glove", tint: new THREE.Color(2.0, 1.92, 1.78), rough: [.8, .1], bump: .7, wet: 0 })); } };
   return {
     all,
     // `parent` is what the arm is fixed to; `shoulder` its root there. Hold it out with `hold`.
-    make({ parent, shoulder = V(), side = 1, build = "m", skin = 0, tone = [.34, .32, .28], size = 1 }) {
-      const arm = createArm({ side, model, geometry: shapeOf(build).geometry, skin: skins[skin % skins.length], sleeve: "rags", cuff: { tone, band: "rags", bandTone: tone.map((v) => v * .6), ribs: 7, gap: -.02 }, build: shapeOf(build).build, materialOf: (n) => wardrobe.of(n) });
+    make({ parent, shoulder = V(), side = 1, build = "m", skin = 0, tone = [.34, .32, .28], sleeve = "rags", band = tone.map((v) => v * .6), size = 1 }) {
+      const glove = skin === "glove", shape = glove ? gloves.shape(build) : shapeOf(build), arm = createArm({ side, model, geometry: shape.geometry, skin: glove ? gloves.skin : skins[skin % skins.length], sleeve, cuff: { tone, band: sleeve, bandTone: band, ribs: 7, gap: -.02 }, build: shape.build, materialOf: (n) => wardrobe.of(n) });
       const hold = new THREE.Group(); hold.scale.setScalar(size); hold.add(arm.root, arm.wear, arm.high); parent.add(hold); scene.add(arm.mesh); const goal = { at: shoulder.clone(), along: V(0, 0, 1), across: V(side, 0, 0), grip: GRIPS.claw }, one = { arm, hold, goal, shoulder: shoulder.clone(), stiff: 2.4, ring: .6, seed: all.length * 1.7 + 1, wild: 1, on: false,
         show(on) { if (on && !one.on) arm.jump(goal); one.on = on; hold.visible = on; arm.mesh.visible = on; return one; },
         spot: (out = V()) => out.copy(arm.now.at).multiplyScalar(size).applyMatrix4(hold.matrixWorld), dispose() { arm.dispose(); } };
