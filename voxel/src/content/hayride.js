@@ -14,13 +14,13 @@ export const HAYRIDE_TIERS = [
 ];
 // Every landmark exists in the basic circuit; these purchases strengthen its show.
 export const HAYRIDE_SCARES = [
-  { id: "turning-scarecrows", name: "Watching scarecrows", tier: 1, cost: 900, scare: 12, text: "Pumpkin heads turn to watch the wagon pass through the patch." },
-  { id: "spider-drop", name: "The spider descent", tier: 1, cost: 1400, scare: 14, text: "A tunnel spider drops beside the wagon, then rises into the web." },
-  { id: "hollow-man", name: "The Hollow Man", tier: 1, cost: 3600, scare: 20, text: "Deep in the woods the tractor dies and the lamps go out. Something circles the wagon in the dark, until the headlamp catches it." },
-  { id: "bride-procession", name: "The bride's procession", tier: 2, cost: 2200, scare: 17, text: "The manor's bride approaches through a veil of cold mist." },
-  { id: "spectral-burst", name: "Spectral pursuit", tier: 2, cost: 3200, scare: 18, text: "The purple gas ghost surges towards the lane before the investigators repel it." },
-  { id: "bus-breakout", name: "Prison bus breakout", tier: 3, cost: 4500, scare: 20, text: "Zombie passengers lurch from the prison bus at the final bend." },
-  { id: "grannys-last-light", name: "Granny’s last light", tier: 1, cost: 0, scare: 10, requiresVillage: "granny-invited", text: "Earned in Mothlight: Granny steps from her crooked cottage as the watching scarecrows greet the wagon." },
+  { id: "turning-scarecrows", name: "Watching scarecrows", tier: 1, cost: 900, scare: 12, text: "Straw heads turn to follow the wagon. One of the posts is empty." },
+  { id: "spider-drop", name: "The spider descent", tier: 1, cost: 1400, scare: 14, text: "Something lives in the shaft above the tunnel. The silk holds the wagon under it, and it comes down." },
+  { id: "hollow-man", name: "The Hollow Man", tier: 1, cost: 3600, scare: 20, text: "On the way home the tractor dies and the lamps go out. Something is on the wagon already, and it isn't in front of you." },
+  { id: "bride-procession", name: "The bride's procession", tier: 2, cost: 2200, scare: 17, text: "The bride only moves while the light is out. The light keeps going out." },
+  { id: "spectral-burst", name: "Spectral pursuit", tier: 2, cost: 3200, scare: 18, text: "The picture house by the lane shows the wagon you are sitting on, and who is standing behind it." },
+  { id: "bus-breakout", name: "Prison bus breakout", tier: 3, cost: 4500, scare: 20, text: "The prison bus is not empty. They get out at the back, then at the sides." },
+  { id: "grannys-last-light", name: "Granny’s last light", tier: 1, cost: 0, scare: 10, requiresVillage: "granny-invited", text: "Earned in Mothlight: Granny waits at her window with the lamp. When it goes out, she is nearer." },
 ];
 export const HAYRIDE_SCARE_BY_ID = Object.fromEntries(HAYRIDE_SCARES.map(p => [p.id, p]));
 // Extra vehicles run their own paid circuit; quicker loading never skips it.
@@ -29,6 +29,6 @@ export const HAYRIDE_OPERATIONS = Object.freeze([
   Object.freeze({ id: "dispatch", name: "Station crew", level: 11, tier: 1, costs: Object.freeze([1800, 4200]), text: "Two paid crew tiers cut boarding time and the wait before a part-filled wagon leaves." }),
 ]);
 export const HAYRIDE_ROUTE_UPGRADES = Object.freeze([
-  Object.freeze({ level: 1, name: "The forgotten graveyard", patchLevel: 14, tier: 2, cost: 8500, seconds: 20, scare: 8, text: "A new woodland detour passes leaning graves, iron gates and restless mourners." }),
-  Object.freeze({ level: 2, name: "The crooked thicket", patchLevel: 18, tier: 3, cost: 16000, seconds: 20, scare: 12, text: "Extend the lane through webbed old-growth trees and a haunted scarecrow clearing." }),
+  Object.freeze({ level: 1, name: "The forgotten graveyard", patchLevel: 14, tier: 2, cost: 8500, seconds: 20, scare: 8, text: "A longer way home, by the old graveyard. One of the graves has been dug for somebody on the wagon." }),
+  Object.freeze({ level: 2, name: "The crooked thicket", patchLevel: 18, tier: 3, cost: 16000, seconds: 20, scare: 12, text: "The longest way home, through the thicket: the lane where something drags you off the wagon, and the man with the saw." }),
 ]);

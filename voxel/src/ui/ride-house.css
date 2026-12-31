@@ -1,0 +1,135 @@
+/* The hayride's front of house (ride/ride-house.js): the wood behind, one dark
+   card over it, and as few words as will do. Everything hangs on .ride-house,
+   for it is laid over the farm's page as well as its own; sizes are in px,
+   since the two pages do not agree on a rem. */
+.ride-house { --vw: 1vw; --vh: 1vh; --bone: #ece2cd; --ash: #a99f8d; --ember: #ff8b2e; --pitch: #050507; --line: rgba(236, 226, 205, .22);
+  position: fixed; inset: 0; z-index: 92; overflow: hidden; background: var(--pitch); color: var(--bone); color-scheme: dark; text-align: left;
+  font: 400 16px/1.5 "DM Sans", system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+.ride-house * { box-sizing: border-box; margin: 0; }
+.ride-house [hidden] { display: none !important; }
+.ride-house :is(.rh-wood, .rh-dark) { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.ride-house .rh-wood { touch-action: none; outline: 0; background: var(--pitch); }
+.ride-house .rh-dark { background: var(--pitch); pointer-events: none; opacity: 0; transition: opacity .7s ease; }
+.ride-house:is([data-at="loading"], [data-at="over"], [data-at="sorry"], [data-black]) .rh-dark { opacity: 1; }
+.ride-house[data-at="riding"] { cursor: none; }
+
+.ride-house .rh-card { position: absolute; inset: 0; display: grid; align-items: center; overflow: auto; opacity: 1; transition: opacity .6s ease, visibility 0s;
+  padding: max(20px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(clamp(20px, calc(6 * var(--vw)), 96px), env(safe-area-inset-left, 0px)); }
+.ride-house .rh-card::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(4, 4, 6, .94) 0%, rgba(4, 4, 6, .82) 30%, rgba(4, 4, 6, .3) 62%, rgba(4, 4, 6, 0) 100%); }
+.ride-house:is([data-page="stop"], [data-page="scenes"]) .rh-card::before { background: linear-gradient(90deg, rgba(4, 4, 6, .94) 0%, rgba(4, 4, 6, .86) 42%, rgba(4, 4, 6, .5) 100%); }
+.ride-house[data-at="riding"] .rh-card { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .6s ease, visibility 0s .6s; }
+.ride-house .rh-page { position: relative; width: min(544px, 100%); animation: rh-rise .7s cubic-bezier(.2, .7, .2, 1) both; }
+.ride-house .rh-page:is([data-name="front"], [data-name="scenes"]) { width: min(720px, 100%); }
+@keyframes rh-rise { from { opacity: 0; transform: translateY(10px); } }
+
+.ride-house .rh-over { color: var(--ember); font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+.ride-house :is(h1, h2) { font-family: Fraunces, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 600; color: var(--bone); text-wrap: balance; }
+.ride-house h1 { margin: 6px 0 16px -.04em; font-size: clamp(46px, min(19px + calc(6.2 * var(--vw)), calc(12.4 * var(--vh))), 99px); line-height: .92; letter-spacing: -.025em; text-shadow: 0 .02em .5em rgba(255, 120, 30, .28), 0 0 .06em rgba(0, 0, 0, .8); }
+.ride-house h1 span { display: block; }
+.ride-house h1 span:first-child { font-size: .52em; letter-spacing: -.01em; color: #cfc3aa; margin-bottom: .1em; }
+.ride-house h2 { margin: 6px 0 0; font-size: clamp(30px, 19px + calc(2.6 * var(--vw)), 51px); line-height: 1.05; letter-spacing: -.015em; }
+.ride-house .rh-lead { max-width: 432px; color: #cbc1ae; font-size: clamp(16px, 15px + calc(.25 * var(--vw)), 18px); text-wrap: pretty; }
+.ride-house h2 + .rh-lead { margin-top: 16px; }
+.ride-house .rh-tonight { max-width: 432px; margin-top: 10px; color: var(--bone); font-weight: 600; text-wrap: pretty; }
+.ride-house .rh-note { max-width: 432px; margin-top: 28px; color: var(--ash); font-size: 14px; text-wrap: pretty; }
+
+.ride-house .rh-making { display: none; margin-top: 32px; max-width: 352px; }
+.ride-house[data-at="loading"] .rh-making { display: block; }
+.ride-house[data-at="loading"] .rh-ready, .ride-house:not([data-at="loading"]) .rh-wait, .ride-house .rh-wait:empty { display: none; }
+.ride-house .rh-making i { display: block; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.ride-house .rh-making b { display: block; height: 100%; width: 100%; background: var(--ember); transform-origin: 0 50%; transform: scaleX(0); transition: transform .3s ease; }
+.ride-house .rh-making span { display: block; margin-top: 11px; min-height: 23px; color: var(--ash); font-size: 15px; }
+
+.ride-house .rh-go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 28px; }
+.ride-house button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+.ride-house .rh-main { min-height: 56px; padding: 12px 29px; border-radius: 4px; background: var(--ember); color: #180b02; font-weight: 700; font-size: 18px; box-shadow: 0 0 0 1px rgba(255, 190, 120, .5) inset, 0 10px 44px -8px rgba(255, 120, 30, .6); transition: background .18s, transform .18s; }
+.ride-house .rh-main:hover { background: #ffa04f; }
+.ride-house .rh-main:active { transform: translateY(1px); }
+.ride-house .rh-quiet { min-height: 48px; padding: 10px 16px; border-radius: 4px; background: rgba(5, 5, 7, .35); box-shadow: 0 0 0 1px var(--line) inset; font-weight: 600; transition: box-shadow .18s, color .18s; }
+.ride-house .rh-quiet:hover { box-shadow: 0 0 0 1px var(--bone) inset; }
+/* What you are on: by the keys, or by the pad's ring, wherever the page around it draws one. */
+.ride-house :is(button, input):focus-visible, .ride-house [data-pad-focus] { outline: 3px solid var(--ember) !important; outline-offset: 3px !important; }
+
+.ride-house .rh-choices { display: grid; grid-template-columns: repeat(2, max-content); gap: 18px 35px; margin-top: 32px; }
+.ride-house fieldset { border: 0; padding: 0; min-width: 0; display: flex; }
+.ride-house :is(legend, .rh-volume span) { padding: 0; margin-bottom: 7px; color: var(--ash); font-size: 13px; font-weight: 500; }
+.ride-house fieldset label { position: relative; }
+.ride-house fieldset input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; margin: 0; }
+.ride-house fieldset span { display: grid; place-items: center; min-height: 44px; padding: 0 16px; background: rgba(5, 5, 7, .45); box-shadow: 0 0 0 1px var(--line) inset; font-weight: 600; font-size: 15px; transition: background .18s, color .18s; }
+.ride-house fieldset label + label { margin-left: -1px; }
+.ride-house fieldset label:first-of-type span { border-radius: 4px 0 0 4px; }
+.ride-house fieldset label:last-of-type span { border-radius: 0 4px 4px 0; }
+.ride-house fieldset input:checked + span { background: var(--bone); color: #14100a; }
+.ride-house fieldset input:not(:checked):hover + span { box-shadow: 0 0 0 1px var(--ash) inset; }
+.ride-house fieldset input:is(:focus-visible, [data-pad-focus]) + span { outline: 3px solid var(--ember); outline-offset: 3px; z-index: 1; }
+.ride-house .rh-volume { display: grid; align-content: start; min-width: 176px; }
+.ride-house .rh-volume span { margin-bottom: -4px; }
+.ride-house input[type="range"] { appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: transparent; cursor: pointer; }
+.ride-house input[type="range"]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--ember) var(--at, 85%), var(--line) var(--at, 85%)); }
+.ride-house input[type="range"]::-moz-range-track { height: 3px; border-radius: 2px; background: var(--line); }
+.ride-house input[type="range"]::-moz-range-progress { height: 3px; border-radius: 2px; background: var(--ember); }
+.ride-house input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8.5px; border-radius: 50%; background: var(--bone); }
+.ride-house input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--bone); }
+
+.ride-house ol { list-style: none; padding: 0; margin-top: 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+.ride-house :is(li button, li div) { display: flex; align-items: baseline; gap: 13px; width: 100%; min-height: 56px; padding: 10px 3px; background: none; border-bottom: 1px solid var(--line); text-align: left; font: 400 19px/1.35 Fraunces, Georgia, serif; }
+.ride-house li button { transition: color .18s, border-color .18s; }
+.ride-house li button:hover { color: var(--ember); border-color: var(--ember); }
+.ride-house li b { min-width: 22px; color: var(--ash); font: 500 13px/1 "DM Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.ride-house li small { display: block; margin-top: 1px; color: var(--ash); font: 400 13px/1.4 "DM Sans", system-ui, sans-serif; }
+.ride-house li div { color: #837a6b; }
+
+/* The end, and the photo that goes with it: it comes up out of the dark by itself, as such photos do. */
+.ride-house .rh-page[data-name="over"]:has(.rh-photo:not([hidden])) { width: min(1240px, 100%); display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); align-items: center; gap: clamp(28px, calc(6 * var(--vw)), 96px); }
+.ride-house .rh-photo { justify-self: center; width: min(100%, 560px, calc(78 * var(--vh))); padding: clamp(10px, calc(1.1 * var(--vw)), 16px) clamp(10px, calc(1.1 * var(--vw)), 16px) 0; background: #e9e1d0; box-shadow: 0 30px 80px -10px #000, 0 0 0 1px rgba(0, 0, 0, .3) inset; transform: rotate(1.8deg); animation: rh-hand 1s cubic-bezier(.2, .7, .2, 1) both; }
+.ride-house .rh-photo img { display: block; width: 100%; height: auto; background: #0c0b0a; animation: rh-develop 5.5s ease-out .5s both; }
+.ride-house .rh-photo figcaption { padding: 11px 2px 13px; color: #2b241a; font: 400 17px/1.3 Fraunces, Georgia, serif; }
+@keyframes rh-hand { from { opacity: 0; transform: translateY(26px) rotate(5deg); } }
+@keyframes rh-develop { from { filter: brightness(.03) contrast(.7) sepia(1); } 45% { filter: brightness(.45) contrast(.85) sepia(.7); } to { filter: none; } }
+
+.ride-house .rh-hint { position: absolute; left: 50%; bottom: max(28px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 40px); text-align: center; color: var(--bone); text-shadow: 0 0 12px #000, 0 0 4px #000; opacity: 0; transition: opacity .8s; pointer-events: none; }
+.ride-house[data-at="riding"] .rh-hint[data-on] { opacity: .85; }
+.ride-house .rh-halt { position: absolute; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); width: 48px; height: 48px; display: none; place-content: center; grid-auto-flow: column; gap: 6px; background: none; opacity: .45; }
+.ride-house .rh-halt i { width: 4px; height: 18px; background: var(--bone); border-radius: 1px; box-shadow: 0 0 8px #000; }
+.ride-house .rh-skip { position: absolute; right: max(24px, env(safe-area-inset-right, 0px)); bottom: max(24px, env(safe-area-inset-bottom, 0px)); min-height: 48px; padding: 10px 16px; display: none; background: none; color: #b9caff; font-weight: 600; opacity: 0; animation: rh-later .6s ease 1.4s forwards; }
+@keyframes rh-later { to { opacity: .8; } }
+.ride-house[data-at="riding"][data-titles] .rh-skip { display: block; }
+.ride-house[data-at="riding"][data-touch] .rh-halt { display: grid; }
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .ride-house .rh-card { align-items: end; padding-left: max(20px, env(safe-area-inset-left, 0px)); }
+  .ride-house .rh-card::before, .ride-house:is([data-page="stop"], [data-page="scenes"]) .rh-card::before { background: linear-gradient(0deg, rgba(4, 4, 6, .96) 0%, rgba(4, 4, 6, .88) 52%, rgba(4, 4, 6, .4) 86%, rgba(4, 4, 6, .2) 100%); }
+  .ride-house .rh-choices { grid-template-columns: 1fr; gap: 16px; }
+  .ride-house fieldset label { flex: 1; }
+  .ride-house .rh-main { width: 100%; }
+  .ride-house .rh-quiet { flex: 1 1 auto; }
+  .ride-house ol { grid-template-columns: 1fr; }
+  .ride-house .rh-page[data-name="over"]:has(.rh-photo:not([hidden])) { display: flex; flex-direction: column-reverse; align-items: stretch; gap: 26px; }
+  .ride-house .rh-photo { align-self: center; width: min(100%, calc(44 * var(--vh))); }
+}
+/* A phone on its side: what you choose stands beside what you read. */
+@media (max-height: 520px) {
+  .ride-house .rh-card { align-items: safe center; padding-block: max(14px, env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-bottom, 0px)); padding-left: max(clamp(20px, calc(4 * var(--vw)), 60px), env(safe-area-inset-left, 0px)); }
+  .ride-house h1 { font-size: clamp(38px, calc(13 * var(--vh)), 54px); margin-bottom: 8px; }
+  .ride-house h2 { font-size: clamp(26px, calc(8 * var(--vh)), 34px); }
+  .ride-house :is(.rh-lead, .rh-tonight) { font-size: 15px; line-height: 1.4; }
+  .ride-house .rh-tonight { margin-top: 6px; }
+  .ride-house .rh-go { margin-top: 14px; gap: 9px 10px; }
+  .ride-house .rh-choices { margin-top: 18px; gap: 10px 22px; }
+  .ride-house .rh-note { margin-top: 12px; font-size: 13px; }
+  .ride-house .rh-making { margin-top: 18px; }
+  .ride-house .rh-main { min-height: 46px; padding-block: 9px; font-size: 16px; }
+  .ride-house .rh-quiet { min-height: 44px; padding: 8px 13px; font-size: 15px; }
+  .ride-house fieldset span { min-height: 40px; padding: 0 12px; font-size: 14px; }
+  .ride-house :is(li button, li div) { min-height: 44px; padding-block: 6px; font-size: 17px; }
+}
+@media (max-height: 520px) and (min-width: 700px) {
+  .ride-house .rh-page[data-name="front"] { width: 100%; display: grid; grid-template: "say choices" auto "note choices" auto / minmax(0, 1fr) max-content; align-items: center; column-gap: clamp(20px, calc(4 * var(--vw)), 56px); }
+  .ride-house .rh-page[data-name="front"] .rh-say { grid-area: say; }
+  .ride-house .rh-page[data-name="front"] .rh-note { grid-area: note; }
+  .ride-house .rh-page[data-name="front"] .rh-choices { grid-area: choices; grid-template-columns: 1fr; margin: 0; }
+  .ride-house .rh-page[data-name="scenes"] { width: min(1000px, 100%); }
+  .ride-house ol { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 20px; margin-top: 8px; }
+  .ride-house[data-page="front"] .rh-card::before { background: linear-gradient(90deg, rgba(4, 4, 6, .92) 0%, rgba(4, 4, 6, .6) 46%, rgba(4, 4, 6, .82) 100%); }
+}
+@media (prefers-reduced-motion: reduce) { .ride-house .rh-skip { opacity: .8; } .ride-house *, .ride-house *::before { animation: none !important; transition-duration: .01s !important; } }

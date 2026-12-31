@@ -1,6 +1,8 @@
 /* The wagon keeps the whole playfield; only the owner controls sit at an edge. */
 body.hayride-ride-active { --dock-h:0px; --rail-w:0px; }
 body.hayride-ride-active :is(#hud,#paused,#notice,#bubble,#dialogue,#place-bar,#piece-bar,#actions,#dock,#sheet,#level-celebration,#stock-popover,#fx,.building-context,.foyer-build-tools,.foyer-controls,.guest-card,.float-text,.paused) { display:none !important; }
+/* The new ride (ride-house.css) covers the farm altogether; only the pad's prompts come up over its cards. */
+body.hayride-ride-active .pad-hints { z-index:93; }
 .hayride-ride-ui { position:fixed; z-index:92; inset:0; pointer-events:none; color:var(--ink,#f4e6d1); font-size:14px; }
 .hayride-ride-ui[hidden] { display:none; }
 .hayride-ride-ui button { min-height:44px; min-width:44px; border:1px solid transparent; border-radius:11px; background:transparent; color:inherit; font:inherit; cursor:pointer; pointer-events:auto; }

@@ -37,11 +37,7 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
       actor(name, key = "") { const a = stage.actor(name, `${id}${key}`); mine.push(a); return a; },
       stand(a, x, y, z, turn = 0) { if (a.root.parent !== wood) wood.add(a.root); a.root.position.copy(set.world(x, y, z)); a.root.rotation.set(0, set.frame.yaw + turn, 0); a.root.updateWorldMatrix(true, false); return a; },
       aboard(a) { wagon.add(a.root); a.root.rotation.set(0, 0, 0); return a; }, arm: (o) => arms.make(o),
-      // Shift the whole of a player so that the middle of its face is at a place in the world, whatever the rest of it is doing.
-      face(a, place) {
-        a.root.updateWorldMatrix(true, false); const [up, out] = FACES[a.name] ?? FACES.any, v = a.spot("head", V()), crown = v.clone().sub(a.spot("neck_01", V())).normalize(), size = a.root.scale.x; v.addScaledVector(crown, up * size).addScaledVector(a.facing("head", V()), out * size);
-        const to = a.root.parent; a.root.position.add(to.worldToLocal(place.clone()).sub(to.worldToLocal(v))); a.root.updateWorldMatrix(true, false); return a;
-      },
+      face: faceAt,
       // Send a hand to a place in the world. `hand` is the rest of an arm's pose: elbow, wrist, tilt, twist, curl, spread, thumb.
       reach(a, arm, place, hand = [.35, .1, 0, 0, .75, .15, .4], turns = 3, bounce = .9) { a.to({ [arm]: [...reaching(a, arm, place), ...hand] }, turns, bounce, [arm]); },
       // Only a camera sees it (ride-screen.js), or everybody.
@@ -101,6 +97,11 @@ export function createCues(stage, SCENES, { gentle = false } = {}) {
 
 // From the top of the neck to the middle of the face: how far up, and how far out.
 const FACES = { hollow: [.13, .06], hood: [.085, .085], any: [.06, .085] };
+// Shift the whole of a player so that the middle of its face is at a place in the world, whatever the rest of it is doing.
+export function faceAt(a, place) {
+  a.root.updateWorldMatrix(true, false); const [up, out] = FACES[a.name] ?? FACES.any, v = a.spot("head", V()), crown = v.clone().sub(a.spot("neck_01", V())).normalize(), size = a.root.scale.x; v.addScaledVector(crown, up * size).addScaledVector(a.facing("head", V()), out * size);
+  const to = a.root.parent; a.root.position.add(to.worldToLocal(place.clone()).sub(to.worldToLocal(v))); a.root.updateWorldMatrix(true, false); return a;
+}
 
 // Where there is no figure for the one beside you, there is nobody to be told anything.
 const NOBODY = (stage) => ({ feel() {}, watch() {}, take() {}, say() {}, gape() {}, startle() {}, get face() { return stage.wagon.localToWorld(V(-.62, 2.28, 1.34)); } });

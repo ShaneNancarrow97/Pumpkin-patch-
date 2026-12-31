@@ -13,7 +13,7 @@ const FOCUSABLE = 'button:not(:disabled),a[href],input:not(:disabled):not([type=
 // Menus that sit over everything else, then the hub while Options has the
 // ring there, then the panels.
 const MODALS = [".letter-page:not([hidden])", ".house-goal-modal:not([hidden])", "#level-celebration:not([hidden])", "#intro:not([hidden])"];
-const PANELS = ["#hayride-ride-ui:not([hidden]) .hayride-ride-panel", "#stock-popover:not([hidden])", "#upgrade-menu:not([hidden])", "#sheet:not([hidden])"];
+const PANELS = ['.ride-house:not([data-at="riding"]) .rh-page:not([hidden])', "#hayride-ride-ui:not([hidden]) .hayride-ride-panel", "#stock-popover:not([hidden])", "#upgrade-menu:not([hidden])", "#sheet:not([hidden])"];
 const HUB = ["#dock", "#actions", "#hud", "#place-bar", ".home-journey-chip", "#play-toggle", "#guide", "#away-note", ".guest-card", ".chat-card", ".hollow-context", ".hayride-context", "#dialogue"];
 const FARM_BARS = ["#guide", "#hud", "#actions", "#dock"];
 const FIRST_REPEAT = 380, REPEAT = 140, STICK = .5;

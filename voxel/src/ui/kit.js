@@ -9,7 +9,7 @@ import { PREMIUM_FURNITURE_THUMBS } from "../premium-furniture-thumbs.js";
 import { SHELF_CATALOG } from "../content/shelf-catalog.js";
 import shelfSheet from "../../assets/shelf-thumbs/shelves.webp";
 
-export const money = (n) => "£" + Math.floor(n).toLocaleString("en-GB");
+export { money } from "./money.js";
 export const $ = (id) => document.getElementById(id);
 
 // A row of tabs inside a sheet. `name` keys the buttons: data-<name>="value"; an option may name an icon (icons.css).

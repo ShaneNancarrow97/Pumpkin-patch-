@@ -1,7 +1,8 @@
 import { createIdleBreakClock, idlePadInUse } from '../idle-break.js';
 
 // A quiet countdown over every scene. No idle state is stored in the save.
-export function createIdleBreak({ state, onPause, onResume, now, target = window, doc = document, getPads = () => navigator.getGamepads?.() ?? [] }) {
+// `inUse` says that somebody is here although they touch nothing: a ride of several minutes only wants watching.
+export function createIdleBreak({ state, onPause, onResume, now, inUse = () => false, target = window, doc = document, getPads = () => navigator.getGamepads?.() ?? [] }) {
   const clock = createIdleBreakClock(now), element = doc.getElementById('idle-break');
   const title = doc.getElementById('idle-break-title'), timer = doc.getElementById('idle-break-time'), copy = doc.getElementById('idle-break-copy'), resume = doc.getElementById('idle-break-resume'), announcement = doc.getElementById('idle-break-announcement');
   const pointers = new Set(), keys = new Set(), listeners = [];
@@ -41,7 +42,7 @@ export function createIdleBreak({ state, onPause, onResume, now, target = window
   return {
     get status() { return clock.status; },
     tick() {
-      const busy = !doc.hidden && (pointers.size > 0 || keys.size > 0 || idlePadInUse(getPads()));
+      const busy = !doc.hidden && (pointers.size > 0 || keys.size > 0 || inUse() || idlePadInUse(getPads()));
       const result = clock.tick(state().paused, busy);
       if (result.resume) { state().paused = false; onResume?.(); }
       if (result.pause) { state().paused = true; onPause?.(); }

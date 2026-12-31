@@ -1,5 +1,5 @@
 // "While you were away": one or two plain sentences when you come home from
-// Mothlight, and only if something happened. It sits under the guide card for
+// Mothlight or get off the hayride, and only if something happened. It sits under the guide card for
 // a while, or until it's pressed.
 import { barnBlocked, openPlots } from "../rules/farm.js";
 

@@ -6,50 +6,10 @@
 <meta name="theme-color" content="#050507">
 <meta name="mobile-web-app-capable" content="yes">
 <title>The Haunted Hayride</title>
-<style>/* @build:style */</style>
+<style>/* @build:style */
+html, body { margin: 0; height: 100%; background: #050507; overflow: hidden; }</style>
 </head>
-<body data-at="loading">
-<canvas id="wood" aria-label="The view from the hay wagon" tabindex="-1"></canvas>
-<div id="dark" aria-hidden="true"></div>
-<main id="card">
-  <section class="page" id="front">
-    <p class="over">The Pumpkin Patch, after dark</p>
-    <h1><span>The Haunted</span> <span>Hayride</span></h1>
-    <p class="lead">One tractor, one torch, and a long way home. Keep your hands inside the wagon.</p>
-    <div class="making" role="status"><i><b></b></i><span>Lighting the lanterns</span></div>
-    <div class="ready">
-      <div class="go"><button type="button" class="main" data-do="board">Climb aboard</button><button type="button" class="quiet" data-do="scenes">Choose a scene</button></div>
-      <div class="choices">
-        <fieldset><legend>Riding as</legend><label><input type="radio" name="who" value="natalie" checked><span>Natalie</span></label><label><input type="radio" name="who" value="shane"><span>Shane</span></label></fieldset>
-        <fieldset><legend>Fright</legend><label><input type="radio" name="fright" value="full" checked><span>Full</span></label><label><input type="radio" name="fright" value="gentle"><span>Gentle</span></label></fieldset>
-        <fieldset><legend>Built so far</legend><label><input type="radio" name="built" value="new"><span>Just opened</span></label><label><input type="radio" name="built" value="half"><span>Halfway</span></label><label><input type="radio" name="built" value="all" checked><span>Everything</span></label></fieldset>
-        <fieldset><legend>Picture</legend><label><input type="radio" name="picture" value="auto" checked><span>Auto</span></label><label><input type="radio" name="picture" value="high"><span>High</span></label><label><input type="radio" name="picture" value="low"><span>Light</span></label></fieldset>
-        <label class="volume"><span>Volume</span><input type="range" min="0" max="100" value="85" data-set="volume"></label>
-      </div>
-    </div>
-    <p class="note">Loud noises, sudden frights and flickering light. Best in the dark, with headphones on.</p>
-  </section>
-  <section class="page" id="stop">
-    <p class="over">Hold tight</p>
-    <h2>The wagon waits.</h2>
-    <div class="go"><button type="button" class="main" data-do="on">Ride on</button><button type="button" class="quiet" data-do="scenes">Choose a scene</button><button type="button" class="quiet" data-do="home">Leave the ride</button></div>
-    <div class="choices"><label class="volume"><span>Volume</span><input type="range" min="0" max="100" value="85" data-set="volume"></label></div>
-  </section>
-  <section class="page" id="over">
-    <p class="over">Home again</p>
-    <h2>The driver still counts one more.</h2>
-    <div class="go"><button type="button" class="main" data-do="board">Ride again</button><button type="button" class="quiet" data-do="scenes">Choose a scene</button><button type="button" class="quiet" data-do="home">Leave</button></div>
-  </section>
-  <section class="page" id="scenes">
-    <p class="over">Where would you like to get on?</p>
-    <ol></ol>
-    <div class="go"><button type="button" class="quiet" data-do="back">Back</button></div>
-  </section>
-  <section class="page" id="sorry"><p class="over">The wagon won't start</p><h2></h2><p class="lead"></p><div class="go"><button type="button" class="main" data-do="reload">Try again</button></div></section>
-</main>
-<p id="hint" aria-live="polite"></p>
-<button type="button" id="skip" data-do="skip">Skip the titles</button>
-<button type="button" id="halt" data-do="halt" aria-label="Stop the wagon"><i></i><i></i></button>
+<body>
 <script>/* @build:script */</script>
 </body>
 </html>

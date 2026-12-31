@@ -26,6 +26,8 @@ export function createMate(stage, name, key, { x = SEAT.partner, side = 1 } = {}
   const me = { a, mood: "rest", until: 0, turn: 0, fear: 0, jump: 0, talk: null, look: null, hold: null, wrong: null, seed: name.length * 1.7 + x * 3, nod: 0, clear: 0, scan: 0, back: 0, backTo: 0 }; a.set(seat(MOODS.rest)); a.look.at = gaze; a.look.head = .8; a.look.reach = 1.35; gaze.set(0, 2, -40);
   return Object.defineProperties(me, Object.getOwnPropertyDescriptors({
     show: (on) => a.show(on), get shown() { return a.mesh.visible; },
+    // Held just so, on the bale: for a photo.
+    still(pose) { a.set(seat({ ...MOODS.rest, ...pose })); a.settle(); },
     // For a while: be this, look there, take hold of that. Without a word from the scene they see to themselves.
     get face() { return a.spot("head", V()).addScaledVector(a.facing("head", V()), .08); }, gape(seconds) { me.agape = stage.time + seconds; },
     // Up on the bale and leaning out over the tail, for somebody who is not on the wagon any more.

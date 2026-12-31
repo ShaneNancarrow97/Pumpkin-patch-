@@ -70,6 +70,7 @@
 .hayride-scare p { margin:4px 0; }
 .hayride-scare small { color:var(--gold); }
 .hayride-scare .button { min-width:64px; padding:0 10px; }
+.hayride-scare .hayride-ride-now { grid-column:1 / -1; justify-self:start; min-width:0; padding:0 16px; }
 .hayride-scare .button[aria-pressed="true"] { color:#d2e4bb; background:#a8c18e12; border-color:#a8c18e33; }
 .hayride-accounts { margin:0 0 10px; }
 .hayride-accounts > div { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:7px 0; font-size:12px; }

@@ -4,14 +4,19 @@
 
 Two files, both laid out as u32 length, a JSON index, then the data:
 
-  ride-models.pack    every NAME.npz in PARTS_DIR: places as 16-bit steps within a
-                      box, directions as bytes, texture places as 16-bit steps
+  ride-models.pack    every NAME.npz in PARTS_DIR: places as 14-bit steps within a
+                      box, directions as bytes, texture places as 13-bit steps.
+                      The triangles walk over the surface, every number is kept as
+                      its difference from the one before, high and low bytes apart,
+                      and each level of detail is deflated by itself (src/ride/
+                      ride-pack.js puts it all back when somebody asks for it)
   ride-pictures.pack  for each surface a colour picture and a grey one three times
                       as wide: the two slopes of its relief, then its roughness.
                       Side by side in grey they keep their full sharpness, which
                       three colours squeezed into one lossy picture would not.
 """
-import hashlib, io, json, os, struct, sys
+import hashlib, io, json, os, struct, sys, zlib
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
@@ -97,6 +102,43 @@ RETINT = {
 }
 
 
+# Made, and then never put out.
+SPARE = {"gasmask", "tyre", "hatchet"}
+
+
+def walk(F):
+    """The triangles in an order that goes from neighbour to neighbour, each starting where the walk came in."""
+    F = F.tolist(); edge = {}
+    for i, (a, b, c) in enumerate(F):
+        for e in ((a, b), (b, c), (c, a)): edge.setdefault(e, []).append(i)
+    done, out, start = bytearray(len(F)), [], 0
+    while True:
+        while start < len(F) and done[start]: start += 1
+        if start >= len(F): return np.array(out, np.int64)
+        a, b, c = F[start]; done[start] = 1; out.append((a, b, c)); q = deque([(b, a), (c, b), (a, c)])
+        while q:
+            u, v = q.popleft() if len(q) > 64 else q.pop()
+            for t in edge.get((u, v), ()):
+                if done[t]: continue
+                done[t] = 1; x, y, w = F[t]
+                while (x, y) != (u, v): x, y, w = y, w, x
+                out.append((x, y, w)); q.append((u, w)); q.append((w, v)); break
+
+
+def planes(a, size):
+    """Whole numbers (rows, columns), none below nought, column by column: all the low bytes, then all the next."""
+    return b"".join(((a[:, i] >> 8 * k) & 255).astype(np.uint8).tobytes() for i in range(a.shape[1]) for k in range(size))
+
+
+def steps(a):
+    """Each row as its difference from the one before, the sign in the lowest bit: fits two bytes for numbers up to 32767."""
+    d = np.diff(a.astype(np.int64), axis=0, prepend=0); z = (d << 1) ^ (d >> 63); assert z.max(initial=0) < 65536, "steps too long for two bytes"; return z
+
+
+def deflated(b):
+    c = zlib.compressobj(9, zlib.DEFLATED, -15, 9); return c.compress(b) + c.flush()
+
+
 class Data:
     def __init__(self): self.blobs, self.at = [], 0
     def put(self, b):
@@ -107,18 +149,22 @@ def models(parts, out):
     data, index = Data(), {}; pics = {}
     for f in sorted(os.listdir(parts)):
         if not f.endswith(".npz"): continue
-        name = f[:-4]; d = np.load(f"{parts}/{f}", allow_pickle=False); levels = {}
+        name = f[:-4]
+        if name in SPARE: continue
+        d = np.load(f"{parts}/{f}", allow_pickle=False); levels = {}
         for k in d.files:
             if not k.endswith(".P"): continue
             l = k[:-2]; P, N, U, F = d[k], d[l + ".N"], d[l + ".U"], d[l + ".F"]
             # vertices in the order the triangles ask for them: a smaller, quicker mesh
-            order = np.unique(F.ravel(), return_index=True); rank = np.argsort(order[1]); used = order[0][rank]; m = np.empty(len(P), np.int64); m[used] = np.arange(len(used)); P, N, U, F = P[used], N[used], U[used], m[F]
-            lo, hi = P.min(0), P.max(0); s = np.maximum(hi - lo, 1e-6); ulo, uhi = U.min(0), U.max(0); us = np.maximum(uhi - ulo, 1e-6)
-            row = {"n": len(P), "t": len(F), "lo": np.round(lo, 5).tolist(), "size": np.round(s, 5).tolist(), "ulo": np.round(ulo, 5).tolist(), "usize": np.round(us, 5).tolist(),
-                   "p": data.put(np.round((P - lo) / s * 65535).astype(np.uint16).tobytes()), "d": data.put(np.c_[np.round(np.clip(N, -1, 1) * 127), np.zeros(len(N))].astype(np.int8).tobytes()),
-                   "u": data.put(np.round((U - ulo) / us * 65535).astype(np.uint16).tobytes()), "f": data.put(F.astype(np.uint16 if len(P) < 65536 else np.uint32).tobytes())}
-            for extra, key, kind in (("C", "c", np.uint8), ("J", "j", np.uint8), ("W", "w", np.uint8)):
-                if f"{l}.{extra}" in d.files: row[key] = data.put(d[f"{l}.{extra}"][used].astype(kind).tobytes()); row[key + "n"] = int(d[f"{l}.{extra}"].shape[1])
+            F = walk(F); order = np.unique(F.ravel(), return_index=True); rank = np.argsort(order[1]); used = order[0][rank]; m = np.empty(len(P), np.int64); m[used] = np.arange(len(used)); P, N, U, F = P[used], N[used], U[used], m[F]
+            lo, hi = P.min(0), P.max(0); s = np.maximum(hi - lo, 1e-6); ulo, uhi = U.min(0), U.max(0); us = np.maximum(uhi - ulo, 1e-6); fine = 8191 if us.max() <= 1.05 else 32767; wide = 4 if len(P) > 65535 else 2
+            row = {"n": len(P), "t": len(F), "lo": np.round(lo, 5).tolist(), "size": np.round(s, 5).tolist(), "ulo": np.round(ulo, 5).tolist(), "usize": np.round(us, 5).tolist(), "fine": fine}
+            body = planes(steps(np.round((P - lo) / s * 16383)), 2) + planes(steps(np.round((U - ulo) / us * fine)), 2) + planes(np.diff(np.round(np.clip(N, -1, 1) * 127).astype(np.int64), axis=0, prepend=0) & 255, 1)
+            for extra, key in (("C", "cn"), ("J", "jn"), ("W", "wn")):
+                if f"{l}.{extra}" not in d.files: continue
+                a = d[f"{l}.{extra}"][used].astype(np.int64); row[key] = int(a.shape[1]); body += planes(a if extra == "J" else np.diff(a, axis=0, prepend=0) & 255, 1)
+            # a corner is told by how far back it was last new
+            f = F.ravel(); newest = np.maximum.accumulate(np.concatenate([[-1], f]))[:-1]; body += planes((newest + 1 - f)[:, None], wide); squeezed = deflated(body); row["z"] = [data.put(squeezed), len(squeezed), len(body)]
             levels[l] = row
         index[name] = {"levels": levels}
         if "meta" in d.files: index[name].update(json.loads(str(d["meta"])))

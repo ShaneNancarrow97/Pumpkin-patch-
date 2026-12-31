@@ -671,7 +671,7 @@ export function createScene(canvas, state, hooks) {
   }
   // A new size starts Automatic detail from the top again.
   let sizedFor = "";
-  const resized = () => { const key = `${canvas.clientWidth}x${canvas.clientHeight}@${window.devicePixelRatio}`; if (key !== sizedFor) { sizedFor = key; governors.village.restart(); governors.other.restart(); } resize(); };
+  const resized = () => { if (resting) return; const key = `${canvas.clientWidth}x${canvas.clientHeight}@${window.devicePixelRatio}`; if (key !== sizedFor) { sizedFor = key; governors.village.restart(); governors.other.restart(); } resize(); };
   window.addEventListener("resize", resized);
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(resized).observe(canvas);
   resize();
@@ -874,7 +874,7 @@ export function createScene(canvas, state, hooks) {
   // How often to draw (frame-pacing.js): a frame the pacer passes over does
   // nothing at all, and the next one runs the rules for the whole time since.
   const pacer = createPacer();
-  let drawnFrames = 0;
+  let drawnFrames = 0, resting = null, owed = 0;
   // Frames that reached the screen: WebGL's drawn frames, or WebGPU's finished ones while it shows the village.
   let shownFrames = 0, gpuShown = null;
   function countShown(gpu) {
@@ -894,6 +894,12 @@ export function createScene(canvas, state, hooks) {
     // The first frame's timestamp can come before the scene finished building, and
     // a negative time would pick a walk frame that doesn't exist.
     const dt = THREE.MathUtils.clamp((now - last) / 1000, 0, 0.1); last = now; time += dt;
+    // Something else has the whole screen (the owners' hayride): the farm is not drawn, but its day goes on, in tenths of a second while that is busy itself.
+    if (resting) {
+      owed = Math.min(.2, owed + dt);
+      if (!resting() || owed >= .1) { hooks.onTick(Math.min(owed, .1)); owed = Math.max(0, owed - .1); }
+      requestAnimationFrame(tick); return;
+    }
     hooks.onTick(dt);
     applyShadowMode(view.place === "village" ? villageGraphics.villageShadows : shadowsOn);
     // The saved village shares this renderer and clock. Its own scene replaces
@@ -1260,6 +1266,14 @@ export function createScene(canvas, state, hooks) {
     advanceHayrideRide(seconds) { return hayrideView.advanceForTest(seconds); },
     holdHayrideRide(on) { return hayrideView.holdForTest(on); },
     get foyerStatus() { return foyerView.status; },
+    // Rest while something else has the whole screen: nothing is drawn, and the pictures it was drawn into are given back. `busy` says when that something
+    // needs the time itself; null wakes the farm up again.
+    rest(busy) {
+      const on = !!busy; if (on === !!resting) { resting = busy || null; return; }
+      resting = busy || null; owed = 0; canvas.style.visibility = on ? "hidden" : "";
+      if (on) { renderer.setSize(1, 1, false); composer.setSize(1, 1); } else { last = performance.now(); resized(); }
+    },
+    get resting() { return !!resting; },
     // For profiling tools: the farm's three.js objects (tools/perf).
     get debug() { return { scene, renderer, camera, composer, active, activeScene }; },
     get world() { return scene; },

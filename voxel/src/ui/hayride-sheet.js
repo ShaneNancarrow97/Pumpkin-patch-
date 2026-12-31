@@ -4,7 +4,7 @@ import * as M from "../model.js";
 import * as H from "../rules/hayride.js";
 import { HAYRIDE_PROPERTY, HAYRIDE_TIERS, HAYRIDE_SCARES } from "../content/hayride.js";
 import { money } from "./kit.js";
-import { hayrideRouteLength, hayrideStops } from "../content/hayride-layout.js";
+import { CHAPTERS, OPENING_NIGHT, billOf, setsFor } from "../ride/ride-bill.js";
 import { premiumIcon } from "./premium-icon-markup.js";
 
 const number = value => Math.max(0, Math.floor(Number(value) || 0));
@@ -44,7 +44,7 @@ export function hayrideSheets(ui) {
 
   function locked(s) {
     const canBuy = editable(s) && H.hayrideUnlocked(s) && s.coins >= HAYRIDE_PROPERTY.price;
-    return `<div class="hayride-sheet" data-hayride-state="locked"><article class="hayride-welcome purchase-card${canBuy ? " purchase-available" : ""}"><span class="hayride-mark" aria-hidden="true">${premiumIcon("attractions")}</span><div><p class="hayride-kicker">Your next scare attraction</p><h3>A trail into the dark</h3><p>Rear boarding, a lantern-lit queue and a tractor ride through the haunted woods.</p></div><button class="button purchase-button wide" data-hayride-action="purchase" ${disabled(canBuy)}>Open the hayride · ${money(HAYRIDE_PROPERTY.price)}</button></article><p class="hayride-note" data-hayride-gate>${purchaseReason(s)}</p><div class="hayride-preview"><span>4 seats</span><span>5 scare scenes</span><span>Tickets on boarding</span></div></div>`;
+    return `<div class="hayride-sheet" data-hayride-state="locked"><article class="hayride-welcome purchase-card${canBuy ? " purchase-available" : ""}"><span class="hayride-mark" aria-hidden="true">${premiumIcon("attractions")}</span><div><p class="hayride-kicker">Your next scare attraction</p><h3>A trail into the dark</h3><p>Rear boarding, a lantern-lit queue and a tractor ride through the haunted woods.</p></div><button class="button purchase-button wide" data-hayride-action="purchase" ${disabled(canBuy)}>Open the hayride · ${money(HAYRIDE_PROPERTY.price)}</button></article><p class="hayride-note" data-hayride-gate>${purchaseReason(s)}</p><div class="hayride-preview"><span>4 seats</span><span>${setsFor(OPENING_NIGHT).length} scenes</span><span>Tickets on boarding</span></div></div>`;
   }
 
   function reputation(s) {
@@ -63,13 +63,13 @@ export function hayrideSheets(ui) {
     return `<details class="hayride-disclosure" data-hayride-disclosure="scares" ${scaresOpen ? "open" : ""}><summary><span>Scares & scenery<small>Purchase and switch woodland effects</small></span><span class="hayride-disclosure-count">${active.size}/${HAYRIDE_SCARES.length}</span></summary><div class="hayride-scare-list">${HAYRIDE_SCARES.map(p => {
       const bought = owned.has(p.id), on = bought && active.has(p.id), locked = h.tier < p.tier, storyLocked=!!p.requiresVillage&&!s.village?.expansion?.effects?.includes(p.requiresVillage);
       const canBuy = !locked && !storyLocked && editable(s) && s.coins >= p.cost;
-      return `<article class="hayride-scare${on ? " is-active" : ""}"><div><h4>${p.name}</h4><p>${p.text}</p><small>+${p.scare} scare${locked ? ` · Tier ${p.tier}` : ""}</small></div>${bought ? `<button class="button" data-hayride-scare-toggle="${p.id}" aria-pressed="${on}" ${disabled(editable(s))}>${on ? "On" : "Off"}</button>` : `<button class="button${!locked ? " purchase-button" : ""}" data-hayride-scare-buy="${p.id}" ${disabled(canBuy)}>${storyLocked ? "Granny’s story" : locked ? `Tier ${p.tier}` : p.cost===0 ? "Claim scene" : money(p.cost)}</button>`}</article>`;
-    }).join("")}</div><p class="hayride-note">Buy once, then switch each improvement on or off. Every base scene stays on the route.</p></details>`;
+      return `<article class="hayride-scare${on ? " is-active" : ""}"><div><h4>${p.name}</h4><p>${p.text}</p><small>+${p.scare} scare${locked ? ` · Tier ${p.tier}` : ""}</small></div>${bought ? `<button class="button" data-hayride-scare-toggle="${p.id}" aria-pressed="${on}" ${disabled(editable(s))}>${on ? "On" : "Off"}</button>${on && ui.openHayrideRide ? `<button class="button gold hayride-ride-now" data-hayride-ride-now="${CHAPTERS.find(c => c.by === p.id)?.id}">Ride it now</button>` : ""}` : `<button class="button${!locked ? " purchase-button" : ""}" data-hayride-scare-buy="${p.id}" ${disabled(canBuy)}>${storyLocked ? "Granny’s story" : locked ? `Tier ${p.tier}` : p.cost===0 ? "Claim scene" : money(p.cost)}</button>`}</article>`;
+    }).join("")}</div><p class="hayride-note">Buy once, then switch each scare on or off. Without its scare a scene is only half awake.</p></details>`;
   }
 
   function routeUpgrades(s){
     const h=ride(s),level=M.patchLevel(s).level,next=H.HAYRIDE_ROUTE_UPGRADES[h.routeLevel??0],locked=next&&(level<next.patchLevel||h.tier<next.tier);
-    return `<section class="hayride-upgrade service-upgrade-block" aria-label="Route length and scenery"><div class="hayride-section-title"><h3>Route & scenery</h3><span>${Math.round(hayrideRouteLength(s))}m · ${hayrideStops(s).length} scenes</span></div><p class="hayride-note">${config(s).circuitSeconds}s paid circuit. Each extension adds a new physical woodland lane and scene; a ride-along follows the complete route.</p>${next?`<div class="hayride-next"><div><h4>${next.name}</h4><p>${next.text}</p><small>+${next.seconds}s · +${next.scare} scare${level<next.patchLevel?` · Patch level ${next.patchLevel}`:h.tier<next.tier?` · Attraction tier ${next.tier}`:""}</small></div><button class="button${!locked?" purchase-button":""}" data-hayride-route ${disabled(editable(s)&&!locked&&s.coins>=next.cost)}>${locked?level<next.patchLevel?`Level ${next.patchLevel}`:`Tier ${next.tier}`:money(next.cost)}</button></div>`:'<p class="hayride-note">The graveyard and crooked thicket are part of your complete woodland circuit.</p>'}</section>`;
+    return `<section class="hayride-upgrade service-upgrade-block" aria-label="Route length and scenery"><div class="hayride-section-title"><h3>Route & scenery</h3><span>${setsFor(billOf(s)).length} of ${CHAPTERS.length} scenes</span></div><p class="hayride-note">${config(s).circuitSeconds}s paid circuit. Each extension sends the wagon home a longer way, past something new. Ride along and see for yourself.</p>${next?`<div class="hayride-next"><div><h4>${next.name}</h4><p>${next.text}</p><small>+${next.seconds}s · +${next.scare} scare${level<next.patchLevel?` · Patch level ${next.patchLevel}`:h.tier<next.tier?` · Attraction tier ${next.tier}`:""}</small></div><button class="button${!locked?" purchase-button":""}" data-hayride-route ${disabled(editable(s)&&!locked&&s.coins>=next.cost)}>${locked?level<next.patchLevel?`Level ${next.patchLevel}`:`Tier ${next.tier}`:money(next.cost)}</button></div>`:'<p class="hayride-note">The graveyard and crooked thicket are part of your complete woodland circuit.</p>'}</section>`;
   }
 
   function operations(s) {
@@ -109,6 +109,7 @@ export function hayrideSheets(ui) {
     host.querySelectorAll("[data-hayride-operation]").forEach(button=>button.onclick=()=>{if(H.buyHayrideOperation(ui.state,button.dataset.hayrideOperation))changed(button.dataset.hayrideOperation==="fleet"?"A second tractor is ready at its own boarding bay.":"The station crew are ready to load more quickly.",true);});
     host.querySelectorAll("[data-hayride-scare-buy]").forEach(button => button.onclick = () => { if (H.buyHayrideScare(ui.state, button.dataset.hayrideScareBuy)) changed("A new fright is waiting in the woods.", true); });
     host.querySelectorAll("[data-hayride-scare-toggle]").forEach(button => button.onclick = () => { const id = button.dataset.hayrideScareToggle, on = !(ride(ui.state).haunts?.active ?? []).includes(id); if (H.setHayrideScareActive(ui.state, id, on)) changed("", true); });
+    host.querySelectorAll("[data-hayride-ride-now]").forEach(button => button.onclick = () => ui.openHayrideRide({ at: button.dataset.hayrideRideNow }));
     host.querySelectorAll("[data-hayride-action]").forEach(button => button.onclick = () => {
       const action = button.dataset.hayrideAction;
       if (action === "visit") return visit();

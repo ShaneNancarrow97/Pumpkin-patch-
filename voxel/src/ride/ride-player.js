@@ -1,23 +1,18 @@
 import * as THREE from "three";
 import { rideModels, ridePictures } from "./ride-pack.js";
 import { createRideStage, SEATED } from "./ride-stage.js";
-import { EVERYTHING, billKey, setsFor } from "./ride-bill.js";
+import { EVERYTHING, CHAPTERS, billKey, chaptersFor } from "./ride-bill.js";
 import { SCENES, HOME } from "./ride-scenes.js";
 import { createRideSound, soundsOf, ALWAYS } from "./ride-sound.js";
+import { takePhoto } from "./ride-photo.js";
 import { createOpening, heard as openingHeard } from "./ride-intro.js";
 
 // The hayride by itself, from climbing aboard to the lights going out: it keeps
 // the clock, drives the tractor, listens to where you look, fetches each
 // scene's sounds before you get there, and sees that the picture keeps up.
-// It draws no buttons; hayride-solo.js does that.
+// It draws no buttons; ride-house.js does that.
+export { CHAPTERS, chaptersFor };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-
-// Where you can climb on, where the set is there at all. `from` is how far short of it you are, in metres along the lane.
-export const CHAPTERS = Object.freeze([
-  { id: "gate", title: "The gate", from: -14.8 }, { id: "scarecrows", title: "The scarecrows", from: -15 }, { id: "granny", title: "Granny's lantern", from: -11 }, { id: "spiders", title: "The spider tunnel", from: -17.4 }, { id: "bride", title: "The bride", from: -13 },
-  { id: "pursuit", title: "The picture show", from: -14.8 }, { id: "bus", title: "Prison transport", from: -14 }, { id: "taken", title: "Dragged off", from: -12 }, { id: "graveyard", title: "The graveyard", from: -15 }, { id: "thicket", title: "The thicket", from: -14 }, { id: "clearing", title: "The breakdown", from: -7.5 },
-]);
-export const chaptersFor = (bill = EVERYTHING, gentle = false) => { const there = setsFor(bill, gentle); return CHAPTERS.filter((c) => there.includes(c.id)); };
 
 // How fast the tractor goes: slower past each set, to a stand at the breakdown, away from there as fast as it can, and quietly up to the gate again.
 // It has weight: it gathers way and loses it, and it eases off for a bend before it is in it. `bend(along)` is how hard the lane turns.
@@ -44,20 +39,21 @@ export function driver(places, length, bend = () => 0) {
 
 export function createRidePlayer({ canvas, packs, touch = false, onEnd = () => {}, onFright = () => {}, onBeat = () => {}, onLost = () => {}, onOpened = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", stencil: false }); renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false;
-  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); running = false; onLost(); });
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); running = false; if (!gone) onLost(); });
   const models = rideModels(packs.models), pictures = ridePictures(packs.pictures, { half: touch });
-  let opening = null, stage = null, made = "", drive = null, running = false, last = 0, frame = 0, ended = false, sound = null, context = null, volume = .85, chosen = "auto", step = "high", scale = 1, best = 1, slowFor = 0, fastFor = 0, mean = 16, shown = 0;
+  let opening = null, stage = null, made = "", drive = null, running = false, last = 0, frame = 0, ended = false, sound = null, context = null, volume = .85, chosen = "auto", step = "high", scale = 1, best = 1, slowFor = 0, fastFor = 0, mean = 16, shown = 0, gone = false, raising = null;
   // your own look: where you have pushed it, where your head has got to, and how long since you last moved it
   const goal = { yaw: 0, pitch: 0 }, own = { yaw: 0, pitch: 0 }, held = { x: 0, y: 0 }; let idle = 99;
   const size = { w: 16, h: 9 };
 
   // ---- getting ready ------------------------------------------------------------------------------
-  const breathe = () => new Promise((done) => { const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0); });
+  // Somebody may have walked away while it was still being put up: then the work stops at the next breath.
+  const here = async (waited) => { const got = await waited; if (gone) throw new Error("nobody is waiting for the wagon any more"); return got; }, breathe = () => here(new Promise((done) => { const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0); }));
   // Every program the ride will need, begun together and waited for: a browser that can, makes them side by side.
   async function programs(s, tell) {
     const { wood, camera, picture } = s, waiting = new Set(), both = []; const note = (set) => { for (const m of set) waiting.add(m); };
     note(renderer.compile(wood, camera)); wood.traverse((m) => { const d = m.isMesh && m.material.userData?.depth; if (d) both.push([m, m.material, d]); }); for (const [m, , d] of both) m.material = d; note(renderer.compile(wood, camera)); for (const [m, was] of both) m.material = was; note(renderer.compile(s.opening.wood, s.opening.camera)); note(picture.prepare(renderer));
-    const all = waiting.size, since = performance.now(); while (waiting.size && performance.now() - since < 90000) { for (const m of waiting) { const p = renderer.properties.get(m).currentProgram; if (!p || p.isReady()) waiting.delete(m); } tell(1 - waiting.size / all); if (waiting.size) await new Promise((r) => setTimeout(r, 30)); }
+    const all = waiting.size, since = performance.now(); while (waiting.size && !gone && performance.now() - since < 90000) { for (const m of waiting) { const p = renderer.properties.get(m).currentProgram; if (!p || p.isReady()) waiting.delete(m); } tell(1 - waiting.size / all); if (waiting.size) await new Promise((r) => setTimeout(r, 30)); }
   }
   // A rehearsal in an empty wood: each set drawn once, small, with everybody in it, so that nothing is fetched for the first time while you are looking.
   async function rehearse(s, tell) {
@@ -67,9 +63,9 @@ export function createRidePlayer({ canvas, packs, touch = false, onEnd = () => {
   }
   async function build({ who, gentle, bill = EVERYTHING }, tell) {
     const key = `${who} ${gentle} ${billKey(bill)}`; if (made === key && !stage.used) return; const old = stage; stage = null; made = ""; await breathe();
-    const s = createRideStage({ models, pictures, who, gentle, show: bill, seed: 5 + Math.floor(Math.random() * 90) }), steps = s.steps(); s.picture.choose(step); let n = 0; for (const [name, make] of steps) { tell("make", n++ / steps.length, name); await breathe(); make(); }
-    tell("make", 1, "opening"); await breathe(); try { await document.fonts?.load("600 40px Fraunces"); } catch { /* another face will do */ } s.opening = createOpening(s).build();
-    tell("paint", 0); await pictures.ready(renderer, (v) => tell("paint", v)); tell("light", 0); await programs(s, (v) => tell("light", v)); await rehearse(s, (v) => tell("walk", v)); s.opening.rehearse(renderer, { width: 96, height: 54 }); old?.opening?.dispose(); old?.dispose(); stage = s; made = key; s.used = false; hear(s); drive = driver(s.places, s.lane.length, s.lane.bend); put(CHAPTERS[0]);
+    const s = createRideStage({ models, pictures, who, gentle, show: bill, seed: 5 + Math.floor(Math.random() * 90) }), steps = s.steps(); raising = s; s.picture.choose(step); let n = 0; for (const [name, make] of steps) { tell("make", n++ / steps.length, name); await breathe(); make(); }
+    tell("make", 1, "opening"); await breathe(); try { await document.fonts?.load("600 40px Fraunces"); } catch { /* another face will do */ } await here(); s.opening = createOpening(s).build();
+    tell("paint", 0); await here(pictures.ready(renderer, (v) => tell("paint", v))); tell("light", 0); await here(programs(s, (v) => tell("light", v))); await rehearse(s, (v) => tell("walk", v)); s.opening.rehearse(renderer, { width: 96, height: 54 }); old?.opening?.dispose(); old?.dispose(); stage = s; raising = null; made = key; s.used = false; hear(s); drive = driver(s.places, s.lane.length, s.lane.bend); put(CHAPTERS[0]);
   }
   // The heart and the frights are felt as well as heard, where there is something to feel them with.
   function hear(s) { const heard = s.heard, fright = s.fright; s.heard = () => { const list = heard(); for (const o of list) if (o.name === "heart" && s.nerves.fear > .5) onBeat(o.force); return list; }; s.fright = (power, o) => { onFright(power); return fright(power, o); }; }
@@ -111,15 +107,15 @@ export function createRidePlayer({ canvas, packs, touch = false, onEnd = () => {
     if (chosen !== "auto") { step = chosen; scale = 1; stage.picture.choose(step); return; } step = touch ? "middle" : "high"; scale = 1; best = 1; stage.picture.choose(step); time(1); let ms = time(3);
     for (const next of touch ? ["low"] : ["middle", "low"]) { if (ms < 15) break; step = next; stage.picture.choose(step); time(1); ms = time(3); } while (ms > 17 && scale > .5) { scale *= .84; ms = time(2); } best = Math.max(scale, .5);
   }
-  function loop(now) { if (!running) return; frame = requestAnimationFrame(loop); const ms = Math.min(400, now - last); last = now; if (ms <= 0) return; const dt = Math.min(.18, ms / 1000), n = Math.max(1, Math.ceil(dt / .05)); for (let i = 0; i < n; i++) advance(dt / n); draw(); pace(ms); if ((shown & 31) === 0) fetchSounds(whichScene()); }
+  function loop(now) { if (!running) return; frame = requestAnimationFrame(loop); const ms = Math.min(400, now - last); last = now; if (ms <= 0) return; const dt = Math.min(.18, ms / 1000), n = Math.max(1, Math.ceil(dt / .05)); for (let i = 0; i < n; i++) advance(dt / n); draw(); pace(ms); if ((shown & 31) === 0) fetchSounds(whichScene())?.catch(() => {}); }
 
   const api = {
     renderer, get stage() { return stage; }, get drive() { return drive; }, get sound() { return sound; }, get context() { return context; }, get running() { return running; }, get ended() { return ended; }, get quality() { return { step, scale: +scale.toFixed(2), ms: +mean.toFixed(1), size: [canvas.width, canvas.height] }; },
     // Everything the ride needs, for this rider. `tell(part, share, name)` hears how far it has got.
-    async prepare(options, tell = () => {}) { api.pause(); await build(options, tell); openSound(options); tell("sound", 0); await fetchSounds("gate"); measure(); draw(); tell("ready", 1); },
+    async prepare(options, tell = () => {}) { api.pause(); await build(options, tell); openSound(options); tell("sound", 0); await here(fetchSounds("gate")); measure(); draw(); tell("ready", 1); },
     chapter: (id) => (stage?.places.some((p) => p.id === id) ? CHAPTERS.find((c) => c.id === id) : undefined), get at() { return stage ? whichScene() : "gate"; },
     // Climb on at one of the scenes. A stage that has been ridden is put away and a clean one built.
-    async board(id, options, tell = () => {}) { api.pause(); opening?.close(); opening = null; sound?.stop(context.currentTime); await build(options, tell); openSound(options); const chapter = api.chapter(id) ?? CHAPTERS[0]; put(chapter); fetched = ""; await fetchSounds(chapter.id); draw(); },
+    async board(id, options, tell = () => {}) { api.pause(); opening?.close(); opening = null; sound?.stop(context.currentTime); await build(options, tell); openSound(options); const chapter = api.chapter(id) ?? CHAPTERS[0]; put(chapter); fetched = ""; await here(fetchSounds(chapter.id)); draw(); },
     // Must be called from a click or a tap the first time: that is what lets a page make a sound.
     wake() { return context?.resume(); },
     ride() { if (running || !stage) return; stage.used = true; running = true; last = performance.now(); mean = 16; shown = 0; context?.resume(); frame = requestAnimationFrame((now) => { last = now; loop(now + .001); }); },
@@ -128,9 +124,12 @@ export function createRidePlayer({ canvas, packs, touch = false, onEnd = () => {
     pause() { if (!running) return; running = false; cancelAnimationFrame(frame); context?.suspend(); },
     look(dx, dy) { goal.yaw = clamp(goal.yaw - dx, -3.05, 3.05); goal.pitch = clamp(goal.pitch - dy, -1.05, 1.3); idle = 0; }, hold(x, y) { held.x = x; held.y = y; },
     resize(w, h) { size.w = Math.max(16, w); size.h = Math.max(9, h); if (stage && !running) draw(); }, setVolume(v) { volume = v; sound?.setVolume(v); }, setQuality(name) { chosen = name; if (stage && name !== "auto") { step = name; scale = 1; stage.picture.choose(name); if (!running) draw(); } },
+    // What the camera on the front board had of you: { picture, caption, alt }. For when the ride is over, for it leaves the wood as the photo needed it.
+    photograph(size) { if (!stage || running) return null; try { return takePhoto(stage, renderer, size); } catch (e) { console.warn(e); return null; } },
     // For checking it without a clock: so many seconds in one go, unseen.
     advance(seconds, dt = 1 / 30) { stage.used = true; for (let t = 0; t < seconds; t += dt) advance(dt); }, draw,
-    dispose() { api.pause(); sound?.dispose(); context?.close(); stage?.dispose(); pictures.dispose(); models.dispose(); renderer.dispose(); },
+    // Everything put away, and the graphics card given back at once rather than when the page is next tidied up.
+    dispose() { if (gone) return; gone = true; api.pause(); sound?.dispose(); context?.close().catch(() => {}); for (const s of new Set([stage, raising])) { s?.opening?.dispose(); s?.dispose(); } stage = raising = null; pictures.dispose(); models.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
   };
   return api;
 }

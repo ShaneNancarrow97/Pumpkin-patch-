@@ -33,6 +33,8 @@ import { createMazeAudio } from "./ui/maze-audio.js";
 import { createHayrideAudio } from "./ui/hayride-audio.js";
 import { createCarvingAudio } from "./ui/carving-audio.js";
 import { createHayrideRideUI } from "./ui/hayride-ride-ui.js";
+import { createHayrideNight } from "./ui/hayride-night.js";
+import { openRide } from "./ride/ride-assets.js";
 import { buildMazeRideConfig } from "./rules/maze-ride.js";
 import { farmSheets } from "./ui/farm-sheets.js";
 import { homeSheets } from "./ui/home-sheets.js";
@@ -115,7 +117,9 @@ const mazeUI = createMazeRideUI({ prefs, savePrefs,
   onGentle: on => { mazeAudio.setGentle(on); scene.setMazeOptions({ gentle: on }); },
   onFullscreen: () => $("fullscreen").click(),
 });
-const hayrideUI = createHayrideRideUI({ prefs, savePrefs,
+// The owners' own hayride (ui/hayride-night.js) is a house of its own, laid over the farm. The wagon it had before runs
+// through the farm's scene instead (hayride-view.js), and still goes for a phone or a browser that cannot draw the new one.
+const oldWagon = createHayrideRideUI({ prefs, savePrefs,
   onStart: startHayrideRide, onPause: pauseHayrideRide, onExit: exitHayrideRide, onReplay: replayHayrideRide,
   onSound: on => hayrideAudio.setMuted(!on),
   onGentle: on => { hayrideAudio.setGentle(on); scene.setHayrideOptions({ gentle: on }); },
@@ -123,6 +127,10 @@ const hayrideUI = createHayrideRideUI({ prefs, savePrefs,
   onFullscreen: () => $("fullscreen").click(),
   onLook: (x, y) => scene.setHayrideLook(x, y),
 });
+const hayrideNight = createHayrideNight({ prefs, savePrefs, state: () => state, who: () => (scene.player?.enabled ? farmOwner() : null), packs: openRide,
+  leave: exitHayrideRide, shop: tab => { exitHayrideRide(); openHayrideSheet(tab); }, other: openOldWagon,
+});
+const hayrideUI = { get active() { return hayrideNight.active || oldWagon.active; } };
 
 // Shane and Natalie's own words from the main game.
 const PEOPLE = { natalie: ["Natalie", "Co-owner & pumpkin whisperer"], shane: ["Shane", "Co-owner & chief pumpkin lifter"] };
@@ -200,8 +208,8 @@ const scene = createScene($("world"), state, {
   onMazeState: status => mazeUI.update(status),
   onMazeComplete: status => { mazeAudio.pause(true); mazeUI.update(status); },
   onHayrideCue: cue => { hayrideAudio.cue(cue); rideRumble(cue); },
-  onHayrideState: status => hayrideUI.update(status),
-  onHayrideComplete: status => { hayrideAudio.pause(true); hayrideUI.update(status); },
+  onHayrideState: status => oldWagon.update(status),
+  onHayrideComplete: status => { hayrideAudio.pause(true); oldWagon.update(status); },
   canRotatePiece: () => !!home.tools.selected && M.footprint(state.house.placed.find((p) => p.instance === home.tools.selected)?.id ?? "f01").layer !== "wall",
   foyerEditing: () => foyerTools.active || openTab === "foyer",
   estateEditing: () => estateTools.active,
@@ -276,7 +284,7 @@ const scene = createScene($("world"), state, {
 
 // Resume only the ride that this automatic break stopped, never a manual pause.
 let idleRide = null;
-const idleBreak = createIdleBreak({ state: () => state,
+const idleBreak = createIdleBreak({ state: () => state, inUse: () => hayrideNight.riding,
   onPause() {
     idleRide = scene.place?.kind === 'maze' && !scene.mazeStatus.paused && !scene.mazeStatus.completed ? 'maze' : scene.place?.kind === 'hayride' && !scene.hayrideRideStatus.paused && !scene.hayrideRideStatus.completed ? 'hayride' : null;
     if (idleRide === 'maze') pauseMazeRide(true);
@@ -442,12 +450,13 @@ function litterHint() {
 // in view. notice() is for the replies to what the player just did.
 const deferredFarmNews = createDeferredFarmNews();
 function farmNews(text, milestone) {
+  if (hayrideNight.active) { whisper(text, "farm"); return; }
   if (!villageGame?.active) { notice(text); return; }
   if (milestone) villageGame.onEvent({ type: "farm-milestone", id: milestone, title: text });
   else whisper(text, "farm");
 }
 function whisper(text, kind = "") {
-  if (villageGame?.active) { deferredFarmNews.add(text, kind); return; }
+  if (villageGame?.active || hayrideNight.active) { deferredFarmNews.add(text, kind); return; }
   const box = $("whispers"), line = document.createElement("p");
   line.className = "whisper" + (kind ? " " + kind : ""); line.textContent = text; box.append(line);
   while (box.children.length > 3) box.firstElementChild.remove();
@@ -599,20 +608,29 @@ function enterKitchen({ tab = "recipes", noOpen = false } = {}) {
   return true;
 }
 function focusHayride() { if (scene.place) leavePlace(); closeSheet(); scene.focusHayride(); }
-// The free owner camera has no seat, receipt or visitor in the live convoy.
-function openHayrideRide() {
+// The owners' ride has no seat, receipt or visitor in the live convoy. The farm goes on underneath it, undrawn and unheard, and is just as it was
+// when they get off. `at` is a scene to get on at, for somebody who has just paid for it.
+let beforeRide = null;
+function openHayrideRide({ at = null } = {}) {
   if (hayrideUI.active) return true;
   if (!M.hayrideReady(state)) { openHayrideSheet(); return false; }
-  if (mazeUI.active) exitMazeRide();
-  foyerTools.cancel(); estateTools.cancel(); home.tools.select(null); hollowContext.close(); hayrideContext.close(); guestCard.clear(); closeSheet();
-  scene.enter("hayride", { ...hayrideUI.options, paused: true });
-  hayrideUI.open(M.hayrideConfig(state)); audio.setSceneGain(.12); renderPlace(); return true;
+  clearForRide(); beforeRide = awayFrom(state); scene.rest(() => hayrideNight.riding); audio.setSceneGain(0); return hayrideNight.open({ at });
 }
-function startHayrideRide(options = hayrideUI.options) { if (scene.place?.kind !== "hayride" || !hayrideUI.active) return false; scene.setHayrideOptions(options); hayrideAudio.start(options); scene.pauseHayrideRide(false); hayrideUI.update(scene.hayrideRideStatus); return true; }
-function pauseHayrideRide(on = true) { if (scene.place?.kind !== "hayride") return false; scene.pauseHayrideRide(on); hayrideAudio.pause(on); hayrideUI.update(scene.hayrideRideStatus); return true; }
-function replayHayrideRide(options = hayrideUI.options) { if (scene.place?.kind !== "hayride") return false; hayrideAudio.start(options); scene.restartHayrideRide(options); hayrideUI.update(scene.hayrideRideStatus); return true; }
-function stopHayridePresentation() { hayrideUI.close(); hayrideAudio.stop(); audio.setSceneGain(1); }
-function exitHayrideRide() { if (!hayrideUI.active && scene.place?.kind !== "hayride") return false; stopHayridePresentation(); scene.leavePlace(); renderPlace(); return true; }
+function clearForRide() { if (mazeUI.active) exitMazeRide(); lifeActivity?.cancel(); foyerTools.cancel(); estateTools.cancel(); home.tools.select(null); hollowContext.close(); hayrideContext.close(); guestCard.clear(); closeSheet(); }
+function openOldWagon() {
+  if (oldWagon.active) return true;
+  if (!M.hayrideReady(state)) { openHayrideSheet(); return false; }
+  stopHayridePresentation(); clearForRide(); scene.enter("hayride", { ...oldWagon.options, paused: true });
+  oldWagon.open(M.hayrideConfig(state)); audio.setSceneGain(.12); renderPlace(); return true;
+}
+function startHayrideRide(options = oldWagon.options) { if (scene.place?.kind !== "hayride" || !oldWagon.active) return false; scene.setHayrideOptions(options); hayrideAudio.start(options); scene.pauseHayrideRide(false); oldWagon.update(scene.hayrideRideStatus); return true; }
+function pauseHayrideRide(on = true) { if (scene.place?.kind !== "hayride") return false; scene.pauseHayrideRide(on); hayrideAudio.pause(on); oldWagon.update(scene.hayrideRideStatus); return true; }
+function replayHayrideRide(options = oldWagon.options) { if (scene.place?.kind !== "hayride") return false; hayrideAudio.start(options); scene.restartHayrideRide(options); oldWagon.update(scene.hayrideRideStatus); return true; }
+function stopHayridePresentation() {
+  hayrideNight.close(); oldWagon.close(); hayrideAudio.stop(); scene.rest(null); audio.setSceneGain(1);
+  if (beforeRide) { awayNote.show(awayNews(beforeRide, state)); beforeRide = null; for (const row of deferredFarmNews.take()) whisper(row.text, row.kind); }
+}
+function exitHayrideRide() { if (!hayrideUI.active && scene.place?.kind !== "hayride") return false; stopHayridePresentation(); if (scene.place?.kind === "hayride") scene.leavePlace(); renderPlace(); return true; }
 // Up or down the stairs, or through a doorway, to the next room.
 function goTo(id) {
   const name = M.houseRooms.find((r) => r.id === id)?.name.toLowerCase() ?? id, layout = M.roomLayout(state, scene.place?.id);
@@ -669,7 +687,7 @@ function render() {
   fishingUI?.update();
   playControls?.tick(controlsBlocked); homeJourney?.tick();
   if (mazeUI.active) mazeUI.update(scene.mazeStatus);
-  if (hayrideUI.active) { const ride = scene.hayrideRideStatus; hayrideUI.update(ride); hayrideAudio.setTension(ride.tension ?? 0, ride.heart ?? 0); hayrideAudio.setEngine(ride.engine, ride.pace); }
+  if (oldWagon.active) { const ride = scene.hayrideRideStatus; oldWagon.update(ride); hayrideAudio.setTension(ride.tension ?? 0, ride.heart ?? 0); hayrideAudio.setEngine(ride.engine, ride.pace); }
   if (M.awardLevels(state).length) save();
   text("coins", money(state.coins));
   text("stock", `${M.available(state)}/${M.barnCapacity(state)}`);
@@ -1031,7 +1049,7 @@ function playHomeInstrument(instance) {
 // The ride on a pad: a knock at each root, a jolt at each scene, the breakdown's
 // cough, roar and chase, and the Hollow Man hardest of all. Phones buzz at the scenes only.
 function rideRumble(cue){
-  if(prefs.haptics===false||hayrideUI.options.gentle)return;
+  if(prefs.haptics===false||oldWagon.options.gentle)return;
   const fx={bump:[70,.12,.32],stall:[260,.35,.12],ignition:[620,.12,.3],crank:[900,.12,.3],climb:[380,.7,.3],stretch:[900,.25,.5],jump:[320,.95,.8],roar:[700,.55,.35],lunge:[650,.8,.5],chase:[1300,.3,.55],thunder:[520,.4,.25],sputter:[320,.14,.38],tunnel:[1400,.18,.12]}[cue.sound];
   const [duration,strong,weak]=cue.type==="encounter"?(cue.stop==="hollow"?[850,1,1]:[420,.85,1]):fx??[];if(!duration)return;
   const pad=Array.from(navigator.getGamepads?.()??[]).find(g=>g?.connected);
@@ -1114,7 +1132,7 @@ const padArrange=createPadArrange({scene,house:home.tools,estate:()=>estateTools
 playControls=createPlayControls({feel:playFeel,holdToBuy,farmAction,arrange:padArrange,quick:{
   // Create or the touchpad in play mode: what's useful where the owner stands.
   label:()=>scene.place?.kind==='room'?'Furnish':scene.place?.kind==='estate'?'Garden':!scene.place?'Stock':'',
-  open(){const k=scene.place?.kind;if(k==='room'){sheets.home.setTab('decorate');openSheet('home');}else if(k==='estate')openEstateSheet('garden');else if(!scene.place)$('open-stock').click();}},placement:createPadPlacement({scene,state:()=>state,house:home.tools,estate:()=>estateTools,foyer:()=>foyerTools,feel:playFeel,placed:(id)=>padArrange.focus(id)}),hubAllowed:()=>!carvingUI?.isOpen&&!mazeUI.active&&!hayrideUI.active&&!homeJourney?.active,getActivity:()=>lifeActivity.state(),scene,state:()=>state,tools:home.tools,action:interactAsPlayer,openHome,openManage:()=>{closeSheet();upgradeMenu.toggle();},editNearby(){const t=scene.player.state().target;scene.player.stand();if(t?.instance)home.tools.select(t.instance);else {notice("Walk close to a piece of furniture to move it.");}},openWardrobe(){if(scene.place?.kind==='room')M.recordHomeActivity?.(state,'wardrobe');save();openSheet('wardrobe');},decorate(){scene.player.stand();if(scene.place?.kind!=='room')enterRoom(state.house.activeRoom);sheets.home.setTab('decorate');openSheet('home');},portrait:who=>scene.portrait(state.wardrobe.equipped[who]),notice,back(){if(letterPage.isOpen){letterPage.close();return;}if(fishingUI?.isOpen){queueMicrotask(()=>fishingUI.close());return;}if(carvingUI?.isOpen){queueMicrotask(closeCarving);return;}if(lifeActivity.state().active){lifeActivity.cancel();return;}if(intro.active)intro.skip();else if(homeJourney?.active)homeJourney.close();else if(celebration.active)document.querySelector(".level-continue")?.click();else if(hayrideUI.active){if(hayrideUI.stage==="running")hayrideUI.pause(true);else if(hayrideUI.stage==="pause")hayrideUI.pause(false);else exitHayrideRide();}else if(stockPopover.open)stockPopover.close(true);else if(upgradeMenu.open)upgradeMenu.close();else if(openTab)closeSheet();else if(home.tools.selected)home.tools.act("done");else if(scene.player.state().pose)scene.player.stand();else if(scene.place)leavePlace();else scene.player.setEnabled(false);}});
+  open(){const k=scene.place?.kind;if(k==='room'){sheets.home.setTab('decorate');openSheet('home');}else if(k==='estate')openEstateSheet('garden');else if(!scene.place)$('open-stock').click();}},placement:createPadPlacement({scene,state:()=>state,house:home.tools,estate:()=>estateTools,foyer:()=>foyerTools,feel:playFeel,placed:(id)=>padArrange.focus(id)}),hubAllowed:()=>!carvingUI?.isOpen&&!mazeUI.active&&!hayrideUI.active&&!homeJourney?.active,getActivity:()=>lifeActivity.state(),scene,state:()=>state,tools:home.tools,action:interactAsPlayer,openHome,openManage:()=>{closeSheet();upgradeMenu.toggle();},editNearby(){const t=scene.player.state().target;scene.player.stand();if(t?.instance)home.tools.select(t.instance);else {notice("Walk close to a piece of furniture to move it.");}},openWardrobe(){if(scene.place?.kind==='room')M.recordHomeActivity?.(state,'wardrobe');save();openSheet('wardrobe');},decorate(){scene.player.stand();if(scene.place?.kind!=='room')enterRoom(state.house.activeRoom);sheets.home.setTab('decorate');openSheet('home');},portrait:who=>scene.portrait(state.wardrobe.equipped[who]),notice,back(){if(letterPage.isOpen){letterPage.close();return;}if(fishingUI?.isOpen){queueMicrotask(()=>fishingUI.close());return;}if(carvingUI?.isOpen){queueMicrotask(closeCarving);return;}if(lifeActivity.state().active){lifeActivity.cancel();return;}if(intro.active)intro.skip();else if(homeJourney?.active)homeJourney.close();else if(celebration.active)document.querySelector(".level-continue")?.click();else if(hayrideNight.active)hayrideNight.back();else if(oldWagon.active){if(oldWagon.stage==="running")oldWagon.pause(true);else if(oldWagon.stage==="pause")oldWagon.pause(false);else exitHayrideRide();}else if(stockPopover.open)stockPopover.close(true);else if(upgradeMenu.open)upgradeMenu.close();else if(openTab)closeSheet();else if(home.tools.selected)home.tools.act("done");else if(scene.player.state().pose)scene.player.stand();else if(scene.place)leavePlace();else scene.player.setEnabled(false);}});
 homeJourney=createHomeJourney({state:()=>state,blocked:()=>!!openTab||celebration.active||intro.active||mazeUI.active||hayrideUI.active||!!home.tools.selected||!!playControls.radial||state.paused,follow:followHomeGoal,open:()=>openSheet('homelife')});
 scene.setRenderQuality(prefs.renderQuality); scene.setTvProfile(!!prefs.tvMode); scene.setFramePacing({ mode: prefs.frameRate, tv: !!prefs.tvMode }); scene.setBloom(prefs.glow); scene.setAmbience({ mist: prefs.mist, lake: prefs.lakeLights }); if (!prefs.shadows) scene.setShadows(false); scene.setVoxelCharacters(prefs.voxelCharacters);
 scene.setVillageGraphics(prefs);
@@ -1127,8 +1145,10 @@ const mazeDiagnostics = {
   advance(seconds) { const status = scene.advanceMazeRide(seconds); mazeUI.update(status); return { ...status, audio: mazeAudio.status }; },
   get config() { return scene.mazeConfig; }, get status() { return { ...scene.mazeStatus, phase: mazeUI.phase, audio: mazeAudio.status }; },
 };
-const hayrideDiagnostics = { open: openHayrideRide, start: startHayrideRide, pause: pauseHayrideRide, close: exitHayrideRide, restart: replayHayrideRide, advance: seconds => scene.advanceHayrideRide(seconds), hold: on => scene.holdHayrideRide(on), get status() { return scene.hayrideRideStatus; } };
-window.PumpkinVoxel = { idleBreak, village: villageGame, openVillage, lifeActivity, playControls, interactAsPlayer, followHomeGoal, openCarving, closeCarving, get carvingUI() { return carvingUI; }, tendGardenBed, get fishingUI() { return fishingUI; }, get padArrange() { return padArrange; }, startFishing, emptyLakeTraps, maze: mazeDiagnostics, hayride: hayrideDiagnostics, state: () => state, scene, intro, notice, openSheet, closeSheet, enterRoom, enterShop, enterEstate, enterFoyer, leavePlace, openEstateSheet, openHollowSheet, openFoyerSheet, openHayrideSheet, focusHayride, openCookingSheet, openShopSheet, enterKitchen, estateTools, foyerTools, tools: home.tools, audio, narration, levelCelebration: celebration, advance, rules: M, save };
+// The owners' ride: the house itself, as its own page has it (hayride-solo.js), and the wagon it had before.
+const hayrideDiagnostics = { open: openHayrideRide, close: exitHayrideRide, back: () => hayrideNight.back(), night: hayrideNight, get house() { return hayrideNight.house; }, get status() { return hayrideNight.house.state; } };
+const oldWagonDiagnostics = { open: openOldWagon, start: startHayrideRide, pause: pauseHayrideRide, close: exitHayrideRide, restart: replayHayrideRide, advance: seconds => scene.advanceHayrideRide(seconds), hold: on => scene.holdHayrideRide(on), get status() { return scene.hayrideRideStatus; } };
+window.PumpkinVoxel = { idleBreak, village: villageGame, openVillage, lifeActivity, playControls, interactAsPlayer, followHomeGoal, openCarving, closeCarving, get carvingUI() { return carvingUI; }, tendGardenBed, get fishingUI() { return fishingUI; }, get padArrange() { return padArrange; }, startFishing, emptyLakeTraps, maze: mazeDiagnostics, hayride: hayrideDiagnostics, oldHayride: oldWagonDiagnostics, state: () => state, scene, intro, notice, openSheet, closeSheet, enterRoom, enterShop, enterEstate, enterFoyer, leavePlace, openEstateSheet, openHollowSheet, openFoyerSheet, openHayrideSheet, focusHayride, openCookingSheet, openShopSheet, enterKitchen, estateTools, foyerTools, tools: home.tools, audio, narration, levelCelebration: celebration, advance, rules: M, save };
 installPremiumIcons().then(loaded=>{document.body.dataset.premiumIcons=String(loaded);});
 $("place-decorate").innerHTML=premiumIcon("exterior")+"Decorate";
 document.body.dataset.ready = "true";
