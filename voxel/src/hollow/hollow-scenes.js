@@ -1,3 +1,5 @@
+import { PORCH, GARDEN } from "./hollow-front.js";
+import { FOYER } from "./hollow-foyer.js";
 import { GAP } from "./hollow-gap.js";
 import { TORCH } from "./hollow-torch.js";
 import { CHASE } from "./hollow-chase.js";
@@ -6,4 +8,4 @@ import { CHASE } from "./hollow-chase.js";
 // by the same prompt corner as the hayride's (ride/ride-cues.js), with what the
 // house adds to it (hollow-company.js). `from` and `to` are metres past the
 // threshold.
-export const SCENES = { servants: GAP, "passage-4": TORCH, "passage-5": CHASE };
+export const SCENES = { porch: PORCH, foyer: FOYER, servants: GAP, "passage-4": TORCH, "passage-5": CHASE, garden: GARDEN };

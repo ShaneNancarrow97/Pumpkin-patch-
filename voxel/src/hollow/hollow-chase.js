@@ -48,7 +48,7 @@ export const CHASE = {
 
       // --- run
       if (D < 0) {
-        const R = B - RUN; if (s.first("go", true)) { s.partner("go"); s.mine("shriek", .9); } s.run(3.05, 3); s.rattle(.10); const mine = -d; z = here().z; const gap = Math.max(0, d < 9.6 ? z - mine : 3), v = clamp(2.7 + (gap - 2.1) * 1.5, 1.6, 4.6);
+        const R = B - RUN; if (s.first("go", true)) { s.partner("go"); s.mine("yelp", 1); } s.run(3.05, 3); s.rattle(.10); const mine = -d; z = here().z; const gap = Math.max(0, d < 9.6 ? z - mine : 3), v = clamp(2.7 + (gap - 2.1) * 1.5, 1.6, 4.6);
         if (z > -7.6) it.run(dt, v, { heading: back, half: .95, low: .25 }); else { it.letGo(); }
         for (let i = 0; i < 5; i++) if (lit[i] && i !== 4 && z < zs[i] + .35) bursts(i);
         // over your shoulder, once and once more: it does the whole of the passage on its hands
