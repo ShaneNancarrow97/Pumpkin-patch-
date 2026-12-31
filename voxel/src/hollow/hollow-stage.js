@@ -43,6 +43,8 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
       // Not by your hand: somebody else throws it open, or something shuts it in your face.
       push(quick = 1.6) { if (door.phase !== "shut" && door.phase !== "reach") return; door.phase = "opening"; door.t = 0; door.quick = quick; door.hold = false; bring(sets.get(door.id).place); api.say("latch", { at: door.knob }); api.say("door-creak", { at: door.knob, gain: .7 }); },
       slam(quick = 5) { if (door.phase !== "open" && door.phase !== "opening") return; door.phase = "closing"; door.t = 0; door.quick = quick; door.keep = false; },
+      // So far, and so fast, whatever it was doing: thrown open again behind you, or drawn to by an inch.
+      force(to, quick = 4) { door.phase = "forced"; door.t = 0; door.quick = quick; door.from = door.open; door.to = to; },
     }; set.door = door; doors.push(door); g.group.visible = false;
   }
   // Doors: you stop, your hand goes to the knob, it swings away from you, and it shuts itself when you are through.
@@ -54,6 +56,7 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
       else if (d.phase === "opening") { d.open = smooth(0, 1.5 / d.quick, d.t); if (d.open >= 1) { d.phase = "open"; d.t = 0; } }
       else if (d.phase === "open" && !d.keep && gap < -1.25 && (api.tail ?? api.along) > d.at + .42) { d.phase = "closing"; d.t = 0; }
       else if (d.phase === "closing") { d.open = 1 - smooth(0, 1.1 / d.quick, d.t) ** 1.5; if (d.t > 1.1 / d.quick) { d.phase = "done"; d.open = 0; d.t = 0; say("door-shut"); } }
+      else if (d.phase === "forced") { const u = smooth(0, 1.5 / d.quick, d.t); d.open = lerp(d.from, d.to, u); if (u >= 1 && d.to < .01) { d.phase = d.at < api.along ? "done" : "shut"; d.t = 0; } }
       d.hands.lay(d.open, d.latch); d.latch *= Math.exp(-dt * 6);
     }
   }

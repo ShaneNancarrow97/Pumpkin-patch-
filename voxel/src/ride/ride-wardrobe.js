@@ -15,7 +15,7 @@ const KIT = {
   velvet: { both: true, rough: [.4, .55], paint: "body *= mix(.55, 2.4, pow(1. - abs(dot(N, V)), 1.6)); F0 *= .3;" }, brass: { surface: "rust", tint: new THREE.Color(2.3, 1.75, .78), metal: .9, wet: .1, rough: [.42, .12], bump: .5 }, wax: { surface: "linen", tint: new THREE.Color(1.15, .98, .70), skin: true, rough: [.3, .22], bump: .3 }, marble: { surface: "plaster", tint: new THREE.Color(1.1, 1.08, 1.02), rough: [.4, .1], bump: .4 },
   scrap: { surface: "damask", both: true, thin: true, wet: .1 }, enamel: { surface: "plaster", tint: new THREE.Color(1.0, 1.12, 1.04), rough: [.45, .08], bump: .35, wet: .4 }, pane: { surface: "linen", tint: 0x20262a, rough: [.02, .05], bump: .02 }, canvas: { surface: "linen", tint: 0x3a2c1e, rough: [.35, .1] },
 };
-const WOOD = { fern: LEAF, shrub: LEAF, nettle: LEAF }, SCANS = { hat: { both: true }, statue: { wet: .5 }, "gate-l": { metal: .4, wet: .4, both: true }, "gate-r": { metal: .4, wet: .4, both: true }, wheelchair: { metal: .25, both: true }, lantern: { metal: .3 }, torch: { metal: .5 }, hands: { skin: true, rough: [.95, -.02], bump: 1.2 }, rat: { wet: .3 } };
+const WOOD = { fern: LEAF, shrub: LEAF, nettle: LEAF }, SCANS = { hat: { both: true }, statue: { wet: .5 }, "gate-l": { metal: .4, wet: .4, both: true }, "gate-r": { metal: .4, wet: .4, both: true }, wheelchair: { metal: .25, both: true }, lantern: { metal: .3 }, clock: { rough: [.6, .42] }, torch: { metal: .5 }, hands: { skin: true, rough: [.95, -.02], bump: 1.2 }, rat: { wet: .3 } };
 // The flame in the Hollow Man's head, and where in him it burns.
 export const EMBER = Object.freeze({ colour: [1.5, 1.5, 1.5], at: [0, -.02, .02] });
 const CLOTH = { cut: true, both: true };

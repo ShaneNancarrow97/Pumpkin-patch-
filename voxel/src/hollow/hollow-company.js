@@ -119,6 +119,7 @@ export function houseHelpers(s, set) {
     get past() { return stage.along - set.along; },
     halt(name, at, done) { let h = halts.get(name); const d = stage.along - set.along; if (!h) { h = { from: null, over: false }; halts.set(name, h); if (d > at + .35) { h.over = true; h.from = stage.time - 999; } } if (!h.over) stage.way.stand = Math.min(stage.way.stand ?? Infinity, set.along + at); if (h.from === null && d > at - .03) h.from = stage.time; const T = h.from === null ? -1 : stage.time - h.from; if (!h.over && T >= 0 && (typeof done === "function" ? done(T) : T >= done)) h.over = true; return T; },
     walk(v, quick = 1) { stage.way.pace = Math.min(stage.way.pace ?? Infinity, v); stage.way.quick = Math.max(stage.way.quick, quick); }, run(v, quick = 2) { stage.way.pace = v; stage.way.quick = quick; },
-    door: (id) => stage.door(id), crouch(v, dt, speed = 2.4) { stage.crouch += (v - stage.crouch) * (1 - Math.exp(-dt * speed)); },
+    // How often you have pressed, all told; and the asking for it.
+    get taps() { return stage.taps; }, ask(what) { stage.ask = what; }, door: (id) => stage.door(id), crouch(v, dt, speed = 2.4) { stage.crouch += (v - stage.crouch) * (1 - Math.exp(-dt * speed)); },
   };
 }

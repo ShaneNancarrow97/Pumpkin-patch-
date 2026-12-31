@@ -44,15 +44,18 @@ export function createCaller(stage, key = "caller") {
   function pin(arm, place, rest) { const o = reaching(a, arm, p.copy(place).sub(at).add(last)); a.to({ [arm]: [...o, ...rest] }, 9, 1, [arm]); for (let i = 0; i < 3; i++) a.add(arm, i, o[i] - a.get(arm, i)); }
 
   const me = {
-    a, hat, at, hands, size: FOLDED, yaw: 0, pace: 0, phase: 0, wearing: true, glint: 0, tone: .5, onSlap: null,
+    a, hat, at, hands, size: FOLDED, yaw: 0, /* and over, for when it is not on the floor */ tip: 0, pace: 0, phase: 0, wearing: true, glint: 0, tone: .5, onSlap: null,
     show(on) { a.show(on); hat.visible = on; if (on) a.settle(); }, get shown() { return a.mesh.visible; },
     // Here, facing so, as it stood when you last looked.
-    put(place, yaw, pose = AS_A_STAND, size = FOLDED) { at.copy(place); last.copy(place); me.yaw = yaw; me.size = size; me.pace = 0; for (const h of Object.values(hands)) h.at = null; a.root.position.copy(at); a.root.rotation.set(0, yaw, 0); a.root.scale.setScalar(size); a.look.head = a.look.square = a.look.tilt = 0; a.wind.set(0, 0, 0); a.set(pose); a.settle(); return me; },
-    // Where its face is.
-    face(out = V()) { return a.spot("head", out).addScaledVector(a.facing("head", q), .10 * me.size).add(q.set(0, .05 * me.size, 0)); },
+    put(place, yaw, pose = AS_A_STAND, size = FOLDED) { at.copy(place); last.copy(place); me.yaw = yaw; me.tip = 0; me.size = size; me.pace = 0; for (const h of Object.values(hands)) h.at = null; a.root.position.copy(at); a.root.rotation.set(0, yaw, 0); a.root.scale.setScalar(size); a.look.head = a.look.square = a.look.tilt = 0; a.wind.set(0, 0, 0); a.set(pose); a.settle(); return me; },
+    // Where its face is, whichever way up.
+    face(out = V()) { return a.spot("head", out).add(q.set(0, .055, .095).applyQuaternion(a.turned("head", turn)).multiplyScalar(me.size)); },
+    // All of it shifted, so that its face is at this place, whatever the rest of it is doing.
+    faceTo(place) { const now = me.face(V()); at.add(place).sub(now); a.root.position.copy(at); a.root.updateWorldMatrix(true, false); return me; },
     // The hat comes off, goes over once, and rocks on its brim. Or it is on the floor already, for when you come upon it.
     hatOff(v = V(0, .7, 0), floor = at.y) { if (!me.wearing) return; me.wearing = false; const from = V().setFromMatrixPosition(hat.matrixWorld), high = Math.max(.1, from.y - floor); drop = { from, v: v.clone(), floor, on: stage.time, long: (v.y + Math.sqrt(v.y * v.y + 19.6 * high)) / 9.8, yaw: me.yaw }; },
-    hatAt(place, yaw = 0) { me.wearing = false; drop = { from: place.clone(), v: V(), floor: place.y, on: -99, long: .01, yaw }; }, hatOn() { me.wearing = true; drop = null; },
+    // (`now`: it has come down there this moment, and is rocking still)
+    hatAt(place, yaw = 0, now = false) { me.wearing = false; drop = { from: place.clone(), v: V(), floor: place.y, on: now ? stage.time : -99, long: .01, yaw }; }, hatOn() { me.wearing = true; drop = null; },
     // Get up. `u` from nothing to all of it: the hooks open, the arms come down, it lifts its head, and then it goes on getting up.
     rise(u, stoop = 1) {
       const down = smooth(.08, .34, u), head = smooth(.26, .50, u), tall = smooth(.34, .86, u), bend = smooth(.72, 1, u) * stoop, pose = {};
@@ -74,7 +77,7 @@ export function createCaller(stage, key = "caller") {
     // It lets go of the walls, and is on its feet.
     letGo() { me.pace = 0; for (const h of Object.values(hands)) h.at = null; a.wind.set(0, 0, 0); a.look.tilt = 0; },
     tick() {
-      a.root.position.copy(at); a.root.rotation.set(0, me.yaw, 0); a.root.scale.setScalar(me.size); tint.setScalar(me.tone); a.root.updateWorldMatrix(true, false);
+      a.root.position.copy(at); a.root.rotation.set(me.tip, me.yaw, 0, "YXZ"); a.root.scale.setScalar(me.size); tint.setScalar(me.tone); a.root.updateWorldMatrix(true, false);
       for (const [arm, h] of Object.entries(hands)) if (h.at) pin(arm, h.at, h.t >= 1 ? [.35, -1.15, 0, .2, .10, 1.1, .2] : [.2, -.2, 0, 0, .45, .5, .3]); last.copy(at);
     },
     // Once it has moved: the hat, and the light in its eyes.

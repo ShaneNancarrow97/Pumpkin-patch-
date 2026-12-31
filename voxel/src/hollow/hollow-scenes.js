@@ -1,7 +1,9 @@
 import { GAP } from "./hollow-gap.js";
+import { TORCH } from "./hollow-torch.js";
+import { CHASE } from "./hollow-chase.js";
 
 // What happens where: a scene for each place in the house (hollow-plan.js), run
 // by the same prompt corner as the hayride's (ride/ride-cues.js), with what the
 // house adds to it (hollow-company.js). `from` and `to` are metres past the
 // threshold.
-export const SCENES = { servants: GAP };
+export const SCENES = { servants: GAP, "passage-4": TORCH, "passage-5": CHASE };

@@ -43,11 +43,11 @@ export const HAYRIDE = Object.freeze({
   stage: createRideStage, drive: (s) => driver(s.places, s.lane.length, s.lane.bend), opening: createOpening, openingHeard, photo: takePhoto,
 });
 
-export function createRidePlayer({ canvas, packs, touch = false, show = HAYRIDE, onEnd = () => {}, onFright = () => {}, onBeat = () => {}, onLost = () => {}, onOpened = () => {} }) {
+export function createRidePlayer({ canvas, packs, touch = false, show = HAYRIDE, onEnd = () => {}, onFright = () => {}, onBeat = () => {}, onLost = () => {}, onOpened = () => {}, onAsk = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", stencil: false }); renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false;
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); running = false; if (!gone) onLost(); });
   const models = rideModels(packs.models), pictures = ridePictures(packs.pictures, { half: touch });
-  let opening = null, stage = null, made = "", drive = null, running = false, last = 0, frame = 0, ended = false, sound = null, context = null, volume = .85, chosen = "auto", step = "high", scale = 1, best = 1, slowFor = 0, fastFor = 0, mean = 16, shown = 0, gone = false, raising = null;
+  let opening = null, stage = null, made = "", drive = null, running = false, last = 0, frame = 0, ended = false, sound = null, context = null, volume = .85, chosen = "auto", step = "high", scale = 1, best = 1, slowFor = 0, fastFor = 0, mean = 16, shown = 0, gone = false, raising = null, asked = null;
   // your own look: where you have pushed it, where your head has got to, and how long since you last moved it
   const goal = { yaw: 0, pitch: 0 }, own = { yaw: 0, pitch: 0 }, held = { x: 0, y: 0 }; let idle = 99;
   const size = { w: 16, h: 9 };
@@ -97,6 +97,7 @@ export function createRidePlayer({ canvas, packs, touch = false, show = HAYRIDE,
     if (opening) { opening.tick(dt); if (sound && context.state === "running") sound.tick(context.currentTime + .012, dt, opening.ear, { engine: false }); else opening.ear.heard(); if (opening.over) opened(false); return; }
     drive.tick(dt, stage.way ?? stage.crawl, stage.leap); idle += dt; const back = idle > 2.4 ? 1 - Math.exp(-dt * 1.3) : 0; goal.yaw = clamp(goal.yaw + held.x * dt * 2.1, -3.05, 3.05); goal.pitch = clamp(goal.pitch + held.y * dt * 1.5, -1.05, 1.3); if (held.x || held.y) idle = 0; goal.yaw -= goal.yaw * back; goal.pitch -= goal.pitch * back; const k = 1 - Math.exp(-dt * 15); own.yaw += (goal.yaw - own.yaw) * k; own.pitch += (goal.pitch - own.pitch) * k;
     stage.tick(dt, { along: drive.along, look: { yaw: own.yaw, pitch: own.pitch }, stall: drive.stall, stalled: drive.stalled }); if (sound && context.state === "running") sound.tick(context.currentTime + .012, dt, stage, { engine: !drive.dead && !stage.dark }); else stage.heard();
+    if ((stage.ask ?? null) !== asked) onAsk(asked = stage.ask ?? null);
     if (!ended && drive.arrived !== null && drive.arrived > show.over) { ended = true; onEnd(); }
   }
   function draw() { const w = Math.max(16, Math.round(size.w * dpr() * scale)), h = Math.max(9, Math.round(size.h * dpr() * scale)); if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false); if (opening) { renderer.info.reset(); opening.render(renderer, { width: w, height: h }); shown++; return; } const a = w / h; stage.wide = 2 * 57.29578 * Math.atan(a > 1.3 ? Math.min(.7265, 1.303 / a) : Math.max(.7265, Math.min(1.12, .62 / a))) - 72; renderer.info.reset(); stage.render(renderer, { width: w, height: h }); shown++; }
@@ -129,6 +130,8 @@ export function createRidePlayer({ canvas, packs, touch = false, show = HAYRIDE,
     titles() { if (!stage?.opening || stage.used) return false; opening = stage.opening; opening.start(); opening.tick(1e-3); draw(); return true; }, skip() { opened(true); }, get opening() { return opening; },
     pause() { if (!running) return; running = false; cancelAnimationFrame(frame); context?.suspend(); },
     look(dx, dy) { goal.yaw = clamp(goal.yaw - dx, -3.05, 3.05); goal.pitch = clamp(goal.pitch - dy, -1.05, 1.3); idle = 0; }, hold(x, y) { held.x = x; held.y = y; },
+    // A press that is not a look: for whatever the scene has asked of you, if it has.
+    get ask() { return stage?.ask ?? null; }, tap() { if (running && !opening) stage?.tap?.(); },
     resize(w, h) { size.w = Math.max(16, w); size.h = Math.max(9, h); if (stage && !running) draw(); }, setVolume(v) { volume = v; sound?.setVolume(v); }, setQuality(name) { chosen = name; if (stage && name !== "auto") { step = name; scale = 1; stage.picture.choose(name); if (!running) draw(); } },
     // What the camera on the front board had of you: { picture, caption, alt }. For when the ride is over, for it leaves the wood as the photo needed it.
     photograph(size) { if (!stage || running || !show.photo) return null; try { return show.photo(stage, renderer, size); } catch (e) { console.warn(e); return null; } },

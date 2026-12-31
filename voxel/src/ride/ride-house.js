@@ -66,7 +66,7 @@ export function createRideHouse({
     show("loading", "front"); tell("open"); say(); point("front");
     const test = document.createElement("canvas").getContext("webgl2"); if (!test) return sorry(w.need, "It needs WebGL 2. A recent Chrome, Edge, Firefox or Safari has it, with hardware acceleration switched on."); test.getExtension("WEBGL_lose_context")?.loseContext();
     const got = await packs(); if (!same()) return;
-    player = makePlayer({ canvas, packs: got, touch, onEnd: over, onFright: shake, onBeat: beat, onOpened: opened, onLost: () => sorry("The picture went out.", "The graphics card dropped it. Try again, with the picture set to Light if it keeps happening.") });
+    player = makePlayer({ canvas, packs: got, touch, onEnd: over, onFright: shake, onBeat: beat, onOpened: opened, onAsk: asked, onLost: () => sorry("The picture went out.", "The graphics card dropped it. Try again, with the picture set to Light if it keeps happening.") });
     player.resize(innerWidth, innerHeight); player.setVolume(choice.volume); player.setQuality(choice.picture); await player.prepare(options(), tell); if (!same()) return;
     ridden = key(); player.stage.steady = steady.matches; show("ready", "front"); say(); point("front");
   });
@@ -89,6 +89,8 @@ export function createRideHouse({
   });
   function opened() { if (!root) return; delete root.dataset.titles; sayHow(); }
   const sayHow = () => { if (hinted++ < 2) hint(pad() ? w.hints.pad : touch ? w.hints.touch : w.hints.mouse); };
+  // Something is wanted of you: said once, and there until you have done it.
+  function asked(what) { const h = $(".rh-hint"), text = what && w.asks?.[what]; if (!text) { if (h.dataset.ask) { delete h.dataset.ask; delete h.dataset.on; } return; } clearTimeout(hush); h.textContent = pad() ? text.pad : touch ? text.touch : text.mouse; h.dataset.ask = what; setTimeout(() => { if (at === "riding" && h.dataset.ask) h.dataset.on = ""; }, 700); }
   function halt() { if (at !== "riding") return false; halted = performance.now(); keys.clear(); player.pause(); player.hold(0, 0); show("paused", "stop"); free(); point("stop"); return true; }
   function on() { if (at !== "paused") return false; held = down(); if (!touch) grab(); show("riding", "stop"); player.ride(); awake(); return true; }
   function over() { const mine = visit; free(); root.dataset.black = ""; setTimeout(() => { if (mine !== visit) return; player.pause(); say(); develop(); show("over", "over"); delete root.dataset.black; point("over"); }, 900); }
@@ -114,7 +116,7 @@ export function createRideHouse({
   function padTick() {
     const p = pad(); if (!p) return; const now = down(), hit = (i) => now.has(i) && !held.has(i), menu = hit(9) || hit(17), own = pads === "own";
     if (at === "riding" && player.opening && hit(0)) player.skip();
-    else if (at === "riding") { const dead = (v = 0) => (Math.abs(v) < .16 ? 0 : v), x = dead(p.axes[2]) || dead(p.axes[0]), y = dead(p.axes[3]) || dead(p.axes[1]); if (x || y || stick) player.hold(-x * 1.15, -y); stick = !!(x || y); if (menu || hit(1)) halt(); }
+    else if (at === "riding") { if (hit(0) || hit(2) || hit(7)) player.tap(); const dead = (v = 0) => (Math.abs(v) < .16 ? 0 : v), x = dead(p.axes[2]) || dead(p.axes[0]), y = dead(p.axes[3]) || dead(p.axes[1]); if (x || y || stick) player.hold(-x * 1.15, -y); stick = !!(x || y); if (menu || hit(1)) halt(); }
     else if (at === "paused" && menu) on();
     else if (own) { if (hit(1)) back(); else if (hit(0)) (controls().includes(document.activeElement) ? document.activeElement : controls()[0])?.click(); else if (hit(12) || hit(14)) walk(-1); else if (hit(13) || hit(15)) walk(1); }
     held = now;
@@ -130,14 +132,14 @@ export function createRideHouse({
     hear(root, "click", (e) => { const b = e.target.closest("[data-do], [data-scene]"); if (!b) return; e.stopPropagation(); if (b.dataset.scene) board(b.dataset.scene); else DO[b.dataset.do]?.(); });
     for (const i of all("fieldset input")) { const name = i.name.slice(5); i.checked = name === "fright" ? (i.value === "gentle") === !!choice.gentle : i.value === choice[name]; hear(i, "change", () => { if (name === "fright") choice.gentle = i.value === "gentle"; else choice[name] = i.value; if (name === "picture") player?.setQuality(i.value); keep(); say(); }); }
     const volumes = all('[data-set="volume"]'), level = () => { for (const v of volumes) { v.value = Math.round(choice.volume * 100); v.style.setProperty("--at", `${v.value}%`); } }; for (const v of volumes) hear(v, "input", () => { choice.volume = v.value / 100; level(); player?.setVolume(choice.volume); keep(); }); level();
-    hear(canvas, "pointerdown", (e) => { if (at !== "riding") return; if (player.opening) { player.skip(); return; } if (e.pointerType === "mouse") { if (!document.pointerLockElement) grab(); return; } finger = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+    hear(canvas, "pointerdown", (e) => { if (at !== "riding") return; if (player.opening) { player.skip(); return; } if (e.pointerType === "mouse") { if (!document.pointerLockElement) grab(); player.tap(); return; } if (player.ask) player.tap(); if (finger) return; finger = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
     hear(canvas, "pointerup", (e) => { if (finger?.id === e.pointerId) finger = null; }); hear(canvas, "pointercancel", () => { finger = null; });
     hear(document, "pointermove", (e) => { if (at !== "riding") return; if (e.pointerType === "mouse") { const big = Math.abs(e.movementX) + Math.abs(e.movementY) > 400; if (!big) player.look(e.movementX * .0021, e.movementY * .0018); } else if (finger?.id === e.pointerId) { const k = 2.2 / Math.min(innerWidth, innerHeight); player.look((finger.x - e.clientX) * k, (finger.y - e.clientY) * k * .8); finger.x = e.clientX; finger.y = e.clientY; } });
     hear(document, "pointerlockchange", () => { if (!document.pointerLockElement && at === "riding" && !player.ended) halt(); });
     // Heard before the page hears them, so that nothing underneath answers to the same key.
     hear(document, "keydown", (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return; const mine = () => { e.preventDefault(); e.stopImmediatePropagation(); }, step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.code];
-      if (at === "riding") { if (player.opening && ["Space", "Enter"].includes(e.code)) { mine(); if (!e.repeat) player.skip(); } else if (LOOK[e.code]) { mine(); keys.add(e.code); press(); } else if (["Escape", "KeyP", "Space"].includes(e.code)) { mine(); halt(); } else if (e.code === "Tab") mine(); }
+      if (at === "riding") { if (player.opening && ["Space", "Enter"].includes(e.code)) { mine(); if (!e.repeat) player.skip(); } else if (player.ask && ["Space", "Enter", "KeyE"].includes(e.code)) { mine(); if (!e.repeat) player.tap(); } else if (LOOK[e.code]) { mine(); keys.add(e.code); press(); } else if (["Escape", "KeyP", "Space"].includes(e.code)) { mine(); halt(); } else if (e.code === "Tab") mine(); }
       else if (e.code === "Escape" || (e.code === "KeyP" && at === "paused")) { mine(); if (!e.repeat) back(); }
       else if (e.code === "Tab") { const can = controls(), i = can.indexOf(document.activeElement); if (i < 0 || i === (e.shiftKey ? 0 : can.length - 1)) { mine(); (e.shiftKey ? can.at(-1) : can[0])?.focus(); } }
       else if (step && !document.activeElement?.matches("input") && root.contains(document.activeElement)) { mine(); walk(step); }
