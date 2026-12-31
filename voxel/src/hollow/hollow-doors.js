@@ -9,10 +9,10 @@ import { trimmed, lined, leafed, drape, pole, run, PROFILES, WALL, TRIM } from "
 // from both sides.
 const PI = Math.PI, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const WIDE = .92, HIGH = 2.1, KNOB = Object.freeze([-(WIDE / 2 - .066), .98, .055]);
-const FULL = 1.78;          // how far it swings
+const FULL = 1.78;          // how far it swings, where there is room for it
 
 // `kind` is what it is made of (hollow-plan.js); `finish` the way in to the attraction that the farm has chosen.
-export function hangDoor(shop, kind, { finish = "gothic-door", seed = 1, out = false } = {}) {
+export function hangDoor(shop, kind, { finish = "gothic-door", seed = 1, out = false, full = FULL } = {}) {
   const { group } = shop, k = createKit({ seed: 900 + seed }), leaf = new THREE.Group(), l = createKit({ seed: 950 + seed }), W = WIDE, H = HIGH; let cloth = null; const wood = kind === "ward" ? "enamel" : "walnut", tone = kind === "ward" ? .9 : 1;
   // the frame, on both sides, and through the wall
   if (kind !== "iron") { lined(k, W, H, { m: wood, tone }); for (const s of [0, PI]) k.at({ turn: s, z: s ? -WALL / 2 : WALL / 2 }, () => trimmed(k, W, H, { m: wood, tone, head: kind === "entrance" || kind === "front" ? .8 : 0 })); }
@@ -30,10 +30,11 @@ export function hangDoor(shop, kind, { finish = "gothic-door", seed = 1, out = f
   if (kind === "entrance" && finish === "briar-arch") for (const s of [-1, 1]) for (let j = 0; j < 5; j++) { const P = [], turnings = k.r() * 6; for (let i = 0; i <= 22; i++) { const t = i / 22, a = t * PI * .5, up = Math.min(1, t * 1.5); P.push([s * (W / 2 + .10 + .05 * Math.sin(t * 9 + turnings) - .62 * smooth(.62, 1, t)), up * (H + .14) + .05 * Math.sin(t * 7 + j), WALL / 2 + .06 + .045 * Math.cos(t * 11 + turnings) + .02 * j]); if (i > 1 && k.r() < .8) { const q = P[i]; k.tube("bark", [q, [q[0] + (k.r() - .5) * .06, q[1] + (k.r() - .5) * .06, q[2] + .035 + .03 * k.r()]], (u) => .005 * (1 - .9 * u), { sides: 4, caps: false, tone: .5 }); } } k.tube("bark", P, (t) => .017 * (1 - .55 * t), { sides: 6, tone: .42 }); }
   const frame = k.build(shop.of, { name: "door frame" }); group.add(frame); if (l.parts.size) leaf.add(l.build(shop.of, { name: "door leaf" }));
   if (cloth) leaf.position.set(0, 0, 0); else { leaf.position.set(W / 2 - .004, .008, -.012); leaf.rotation.y = PI; } group.add(leaf);
-  let open = 0, shake = 0; const door = {
+  const grip = new THREE.Vector3(); return {
     kind, group, leaf, cloth: !!cloth, knob: KNOB,
-    get open() { return open; }, set open(v) { open = v; door.lay(); }, get shake() { return shake; }, set shake(v) { shake = v; door.lay(); },
-    // swung so far round, or drawn so far apart; and how it stands in its frame when somebody tries it
-    lay() { if (cloth) { for (const { g, s } of cloth) { const w = 1 - .74 * open; g.scale.x = w; g.position.x = s * (W / 2 + .06) * (1 - w); g.rotation.y = 0; g.position.z = .02 * s + .05 * shake * s; } return; } leaf.rotation.y = PI - open * FULL - shake * .012; },
-  }; return door;
+    // Where its knob is just now, in the world, on the side you come from.
+    held(out = grip) { leaf.updateWorldMatrix(true, false); return leaf.localToWorld(cloth ? out.set(-.02, 1.1, .05) : out.set(W - .066, .975, -.055)); },
+    // Swung so far round, or drawn so far apart; and how it stands in its frame when somebody tries it. (Told, and not set: what a stage has of a door is a copy.)
+    lay(open = 0, shake = 0) { if (cloth) { for (const { g, s } of cloth) { const w = 1 - .74 * open; g.scale.x = w; g.position.x = s * (W / 2 + .06) * (1 - w); g.rotation.y = 0; g.position.z = .02 * s + .05 * shake * s; } return; } leaf.rotation.y = PI - open * full - shake * .012; },
+  };
 }

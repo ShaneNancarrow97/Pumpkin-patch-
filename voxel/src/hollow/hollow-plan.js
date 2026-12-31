@@ -27,5 +27,5 @@ export const PLACES = Object.freeze({
 const PASSAGE = { path: [[0, 0], [0, -10], [-3.2, -10]], round: .85, floor: "runner", sky: [.0070, .0056, .0052], ground: [.0076, .0056, .0048] };
 export const placeOf = (id) => ({ id, fog: .55, wet: .12, out: 0, visit: 1, echo: [0, .06, .55], ...(PLACES[id]?.set === "passage" ? PASSAGE : null), ...PLACES[id] });
 // What the door is that each is come into by: they are all one size (hollow-doors.js), for the passage has only the one hole for them. `out` opens into the night.
-export const DOORS = Object.freeze({ foyer: { kind: "front" }, "passage-1": { kind: "entrance" }, servants: { kind: "planks" }, cellar: { kind: "planks" }, laboratory: { kind: "ward" }, crypt: { kind: "iron" }, garden: { kind: "front", out: true }, any: { kind: "panel" } });
+export const DOORS = Object.freeze({ foyer: { kind: "front" }, "passage-1": { kind: "entrance" }, servants: { kind: "planks", full: 1.55 }, cellar: { kind: "planks" }, laboratory: { kind: "ward" }, crypt: { kind: "iron" }, garden: { kind: "front", out: true }, any: { kind: "panel" } });
 export const doorOf = (id) => id === "porch" ? null : DOORS[id] ?? DOORS.any;

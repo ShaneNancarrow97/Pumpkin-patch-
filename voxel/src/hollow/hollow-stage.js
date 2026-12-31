@@ -37,7 +37,7 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
   function build(p) {
     let s = shared.get(kin(p)); if (!s && SETS[p.set]) { const f = framed(p), m = api.mount({ id: `the ${kin(p)}`, at: p.at, frame: f }, SETS[p.set], null, { show, visit: p.visit, lettering: (lines, o) => lettering(api.night, lines, o), water: () => water(api.night), board: () => board(api.night), glass: (o) => glass(api.night, o), cotton: () => nightMaterial(api.night, pictures.surface("linen"), { name: "cotton", shaded: true, both: true, thin: true, rough: [.6, .3] }), cloth: (name, nu, nv, o) => cloth(wardrobe.of(name), nu, nv, o) }); sets.delete(`the ${kin(p)}`); s = { group: m.group, hands: m, for: p.id }; shared.set(kin(p), s); s.group.visible = false; s.hands.dress?.(p.visit, p); } if (!s) s = { group: new THREE.Group(), hands: {}, for: p.id };
     const frame = framed(p), set = { ...s.hands, id: p.id, along: p.at, stop: undefined, group: s.group, frame, place: p, world: (x, y, z, o = V()) => walk.world(frame, x, y, z, o) }; sets.set(p.id, set);
-    const d = doorOf(p.id); if (!d) return; const g = api.mount({ id: `door ${p.id}`, at: p.at, frame: p.frame }, (shop) => hangDoor(shop, d.kind, { finish: show.finishes?.entrance, seed: doors.length, out: d.out }), null, { show }); sets.delete(`door ${p.id}`);
+    const d = doorOf(p.id); if (!d) return; const g = api.mount({ id: `door ${p.id}`, at: p.at, frame: p.frame }, (shop) => hangDoor(shop, d.kind, { finish: show.finishes?.entrance, seed: doors.length, out: d.out, full: d.full }), null, { show }); sets.delete(`door ${p.id}`);
     const door = {
       id: p.id, at: p.at, hands: g, group: g.group, phase: "shut", t: 0, open: 0, hold: false, keep: false, quick: 1, knob: walk.world(p.frame, ...g.knob), out: !!d.out, latch: 0,
       // Not by your hand: somebody else throws it open, or something shuts it in your face.
@@ -47,14 +47,14 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
   }
   // Doors: you stop, your hand goes to the knob, it swings away from you, and it shuts itself when you are through.
   function doorsTick(dt) {
-    for (const d of doors) {
+    const g = V(); for (const d of doors) {
       const gap = d.at - api.along; d.t += dt; const say = (n, o) => api.say(n, { at: d.knob, ...o });
-      if (d.phase === "shut" && !d.hold && gap < REACH + .05 && gap > -.5) { d.phase = "reach"; d.t = 0; body.act("reach", { to: () => api.seat.worldToLocal(d.knob.clone()), far: .82, long: 1.15 }); }
+      if (d.phase === "shut" && !d.hold && gap < REACH + .05 && gap > -.5) { d.phase = "reach"; d.t = 0; body.act("reach", { to: () => api.seat.worldToLocal(g.copy(d.hands.held())), far: .82, long: .86 }); }
       else if (d.phase === "reach") { api.look(d.knob, .5, .9); if (d.t > .46) { d.phase = "opening"; d.t = 0; bring(sets.get(d.id).place); say("latch"); say("door-creak", { gain: .8 }); } }
       else if (d.phase === "opening") { d.open = smooth(0, 1.5 / d.quick, d.t); if (d.open >= 1) { d.phase = "open"; d.t = 0; } }
       else if (d.phase === "open" && !d.keep && gap < -1.25 && (api.tail ?? api.along) > d.at + .42) { d.phase = "closing"; d.t = 0; }
       else if (d.phase === "closing") { d.open = 1 - smooth(0, 1.1 / d.quick, d.t) ** 1.5; if (d.t > 1.1 / d.quick) { d.phase = "done"; d.open = 0; d.t = 0; say("door-shut"); } }
-      d.hands.open = d.open; d.hands.shake = d.latch; d.latch *= Math.exp(-dt * 6);
+      d.hands.lay(d.open, d.latch); d.latch *= Math.exp(-dt * 6);
     }
   }
   const nextDoor = () => doors.find((d) => d.at > api.along - .2 && d.phase !== "done" && !(d.phase === "open" && api.along > d.at));
@@ -74,7 +74,7 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
 
   const { dispose } = api; let phase = 0, foot = 0, bob = 0, swayed = 0, groan = 7;
   Object.defineProperties(api, Object.getOwnPropertyDescriptors({
-    walk, places, show, doors, wicks: [], SEATED: 0, wagon: feet, tractor: far, lane: { wrap: (d) => d, on: walk.on, length: walk.length }, crawl: null, leap: 0, strain: 0, out, /* over to something, with your whole body: { at: where your eyes are, yaw, weight } */ lean: null, way: { pace: null, stand: null, quick: 1 }, crouch: 0, hurry: 0, bounce,
+    walk, places, show, doors, wicks: [], SEATED: 0, wagon: feet, tractor: far, lane: { wrap: (d) => d, on: walk.on, length: walk.length }, crawl: null, leap: 0, strain: 0, out, /* over to something, with your whole body: { at: where your eyes are, yaw, weight } */ lean: null, way: { pace: null, stand: null, quick: 1 }, crouch: 0, hurry: 0, bounce, /* a press of yours that is not a look, and what a scene would have you do with it ("tap") */ taps: 0, tap() { api.taps++; }, ask: null,
     door: (id) => doors.find((d) => d.id === id), bring, get here() { return walk.in(api.along); },
     steps() { const list = []; for (const p of places) list.push([p.id, () => build(p)]); list.push(["players", () => { if (createCues) { api.cues = createCues(api, SCENES, { gentle, company: createHouseCompany, more: houseHelpers }); for (const p of places) api.cues.open(p.id); } }]); return list; },
     fill() {},
@@ -91,7 +91,7 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
       api.time += dt; const { cues } = api, was = phase; api.speed = dt > 0 ? (along - api.along) / dt : 0; const moving = clamp(Math.abs(api.speed) / .8); bob += (moving - bob) * (1 - Math.exp(-dt * 6)); swayed += (moving - swayed) * (1 - Math.exp(-dt * 3)); phase += dt * api.speed / (STRIDE * (1 + .35 * clamp(api.speed - 1.2)));
       if (Math.floor(phase * 2) !== Math.floor(was * 2) && api.speed > .12) api.say(`step-${TREAD[walk.in(along).floor] ?? walk.in(along).floor}`, { own: true, gain: .45 + .35 * clamp(api.speed / 2), foot: ++foot });
       api.place(along); if (!api.seated) { api.seated = true; camera.position.copy(body.eye); api.seat.localToWorld(camera.position); } legs.begin(camera.position, camera.getWorldDirection(V()));
-      api.way.pace = null; api.way.stand = null; api.way.quick = 1; doorsTick(dt); { const d = nextDoor(); if (d && d.open < .58) api.way.stand = d.at - REACH; }
+      api.way.pace = null; api.way.stand = null; api.way.quick = 1; api.ask = null; doorsTick(dt); { const d = nextDoor(); if (d && d.open < .58) api.way.stand = d.at - REACH; }
       if (cues) { cues.tick(dt, {}); dread = Math.max(dread, cues.dread); } api.sit();
       flash = run.flash(dt, flash); jolt = run.lurch(dt, still, jolt); run.nerves(dt, dread); const { look: way, focus } = run.neck(dt, look, still);
       const outside = local("out"); api.inside = 1 - outside; run.stand(dt, { look: way, focus, jolt, still, offset }); reveal();
@@ -103,7 +103,7 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
       run.players(dt); run.finish(dt);
     },
     // Come into a room as if you had walked there: every door behind you shut, every one before you too.
-    settle(along) { for (const d of doors) { const past = along > d.at + .3; d.phase = past ? "done" : "shut"; d.open = 0; d.t = 0; d.hands.open = 0; } bring(walk.in(along)); phase = 0; swayed = 0; api.lean = null; api.crouch = 0; api.cues?.company.settle?.(along); },
+    settle(along) { for (const d of doors) { const past = along > d.at + .3; d.phase = past ? "done" : "shut"; d.open = 0; d.t = 0; d.hands.lay(); } bring(walk.in(along)); phase = 0; swayed = 0; api.lean = null; api.crouch = 0; api.cues?.company.settle?.(along); },
     get stride() { return phase; }, tail: null, get echo() { return local("echo"); },
     // What there is to hear without anybody asking for it: the night outside, the stillness of the rooms, and now and then the house itself.
     around(ear, { now, dt, r, dread, quiet }) {
