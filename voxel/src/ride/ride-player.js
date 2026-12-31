@@ -81,9 +81,9 @@ export function createRidePlayer({ canvas, packs, touch = false, show = HAYRIDE,
     if (!context) { const Context = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!Context) return null; context = new Context({ latencyHint: "interactive" }); try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* only some have one */ } }
     if (!sound) sound = createRideSound({ context, pack: packs.sounds, volume, gentle, indoors: show.indoors, seed: 1 + Math.floor(Math.random() * 900) }); sound.setGentle(gentle); return sound;
   }
-  const needs = (id) => [...soundsOf(packs.sounds, ...[show.scenes[id], show.also[id]].filter(Boolean).map((c) => c.play)), ...(id === show.first && show.openingHeard && !stage?.used ? soundsOf(packs.sounds, show.openingHeard) : [])]; let fetched = "";
+  const needs = (id) => [...soundsOf(packs.sounds, ...[show.scenes[id], show.also[id]].filter(Boolean).map((c) => c.play)), ...(id === show.first && show.openingHeard && !stage?.used ? soundsOf(packs.sounds, show.openingHeard) : [])]; let fetched = ""; const always = typeof show.always === "function" ? show.always(packs.sounds) : show.always;
   // The scene you are in and the next one are kept unpacked; what is behind you is let go.
-  function fetchSounds(id) { if (!sound || fetched === id) return; fetched = id; const all = stage.places, at = all.findIndex((p) => p.id === id), want = new Set([...show.always, ...needs(id), ...needs(all[(at + 1) % all.length].id)]); sound.forget(Object.keys(packs.sounds.index).filter((n) => !want.has(n))); return sound.warm(want); }
+  function fetchSounds(id) { if (!sound || fetched === id) return; fetched = id; const all = stage.places, at = all.findIndex((p) => p.id === id), want = new Set([...always, ...needs(id), ...needs(all[(at + 1) % all.length].id)]); sound.forget(Object.keys(packs.sounds.index).filter((n) => !want.has(n))); return sound.warm(want); }
   const whichScene = () => { let id = show.first; for (const p of stage.places) if (drive.along - show.seat - p.at > -show.near) id = p.id; return id; };
 
   // ---- the ride itself ------------------------------------------------------------------------------

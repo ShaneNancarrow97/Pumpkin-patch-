@@ -1,0 +1,1337 @@
+{
+ "made_with": "ElevenLabs (sound effects v3, music v2.5, speech v4)",
+ "voices": "Alice and Daniel speak for whoever goes with you; Silas is the butler and Clowny the clown. All four are ElevenLabs library voices playing parts, not impressions of anybody.",
+ "sounds": [
+  {
+   "sound": "servant-bell",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Small old servants' call bell on a coiled spring, jingling once by itself, trembling out, quiet corridor"
+  },
+  {
+   "sound": "servant-bell",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Small old servants' call bell on a coiled spring, jingling once by itself, trembling out, quiet corridor"
+  },
+  {
+   "sound": "bells",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Six old servants' call bells on springs all jangling at once violently, corridor"
+  },
+  {
+   "sound": "bells",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Six old servants' call bells on springs all jangling at once violently, corridor"
+  },
+  {
+   "sound": "scrape",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Dry fingernails scraping slowly along the inside of a hollow plaster wall, muffled, very close"
+  },
+  {
+   "sound": "scrape",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Dry fingernails scraping slowly along the inside of a hollow plaster wall, muffled, very close"
+  },
+  {
+   "sound": "scrape",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Dry fingernails scraping slowly along the inside of a hollow plaster wall, muffled, very close"
+  },
+  {
+   "sound": "gap-breath",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One slow dry rattling breath of somebody hiding inside a wall, hollow, very close, no voice"
+  },
+  {
+   "sound": "gap-breath",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One slow dry rattling breath of somebody hiding inside a wall, hollow, very close, no voice"
+  },
+  {
+   "sound": "crumbs",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Small crumbs of dry plaster trickling down inside a hollow wall, quiet, close"
+  },
+  {
+   "sound": "crumbs",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Small crumbs of dry plaster trickling down inside a hollow wall, quiet, close"
+  },
+  {
+   "sound": "plaster",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Plaster wall bursting open from inside, sudden violent crash, wooden laths snapping, rubble falling, very close"
+  },
+  {
+   "sound": "plaster",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Plaster wall bursting open from inside, sudden violent crash, wooden laths snapping, rubble falling, very close"
+  },
+  {
+   "sound": "plaster",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Plaster wall bursting open from inside, sudden violent crash, wooden laths snapping, rubble falling, very close"
+  },
+  {
+   "sound": "wall-scream",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Hoarse dry inhuman scream full of dust, sudden attack, right in your face, close-mic, dry"
+  },
+  {
+   "sound": "wall-scream",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Hoarse dry inhuman scream full of dust, sudden attack, right in your face, close-mic, dry"
+  },
+  {
+   "sound": "paper",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Stiff old wallpaper dragged slowly over a wall, dry papery rustle and crackle, close"
+  },
+  {
+   "sound": "paper",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Stiff old wallpaper dragged slowly over a wall, dry papery rustle and crackle, close"
+  },
+  {
+   "sound": "step-carpet",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One footstep on a worn carpet over an old wooden floor, soft muffled thud with a faint creak, single step, close, dry"
+  },
+  {
+   "sound": "step-carpet",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One footstep on a worn carpet over an old wooden floor, soft muffled thud with a faint creak, single step, close, dry"
+  },
+  {
+   "sound": "step-carpet",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One footstep on a worn carpet over an old wooden floor, soft muffled thud with a faint creak, single step, close, dry"
+  },
+  {
+   "sound": "step-carpet",
+   "take": 3,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One footstep on a worn carpet over an old wooden floor, soft muffled thud with a faint creak, single step, close, dry"
+  },
+  {
+   "sound": "latch",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old iron door latch lifting, one metal clack, close, dry"
+  },
+  {
+   "sound": "latch",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old iron door latch lifting, one metal clack, close, dry"
+  },
+  {
+   "sound": "door-creak",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Heavy old wooden door opening slowly, long creaking hinges, close, indoors"
+  },
+  {
+   "sound": "door-creak",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Heavy old wooden door opening slowly, long creaking hinges, close, indoors"
+  },
+  {
+   "sound": "door-creak",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Heavy old wooden door opening slowly, long creaking hinges, close, indoors"
+  },
+  {
+   "sound": "door-shut",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old wooden door falling shut, dull thump and latch click, indoors"
+  },
+  {
+   "sound": "door-shut",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old wooden door falling shut, dull thump and latch click, indoors"
+  },
+  {
+   "sound": "door-slam",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Huge old wooden door slammed shut violently, one enormous bang, the frame rattles, indoors"
+  },
+  {
+   "sound": "door-slam",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Huge old wooden door slammed shut violently, one enormous bang, the frame rattles, indoors"
+  },
+  {
+   "sound": "door-slam",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Huge old wooden door slammed shut violently, one enormous bang, the frame rattles, indoors"
+  },
+  {
+   "sound": "knob",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old brass doorknob rattled and twisted furiously, locked door shaking in its frame, close, dry"
+  },
+  {
+   "sound": "knob",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old brass doorknob rattled and twisted furiously, locked door shaking in its frame, close, dry"
+  },
+  {
+   "sound": "pound",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Fists pounding hard on a heavy wooden door from the other side, three violent blows, close"
+  },
+  {
+   "sound": "pound",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Fists pounding hard on a heavy wooden door from the other side, three violent blows, close"
+  },
+  {
+   "sound": "groan",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old wooden house settling, one long deep groan of timber beams in the walls, indoors"
+  },
+  {
+   "sound": "groan",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old wooden house settling, one long deep groan of timber beams in the walls, indoors"
+  },
+  {
+   "sound": "groan",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old wooden house settling, one long deep groan of timber beams in the walls, indoors"
+  },
+  {
+   "sound": "chime",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old grandfather clock striking once, deep single strike, long decay, indoors"
+  },
+  {
+   "sound": "desk-bell",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Hotel reception desk bell rung once, single bright ding, close, dry"
+  },
+  {
+   "sound": "desk-bell",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Hotel reception desk bell rung once, single bright ding, close, dry"
+  },
+  {
+   "sound": "cloth",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Heavy old curtain fabric dragged close past the ear, soft rustle, dry"
+  },
+  {
+   "sound": "cloth",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Heavy old curtain fabric dragged close past the ear, soft rustle, dry"
+  },
+  {
+   "sound": "chair",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Wooden chair scraping across floorboards, sudden short drag, indoors"
+  },
+  {
+   "sound": "chair",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Wooden chair scraping across floorboards, sudden short drag, indoors"
+  },
+  {
+   "sound": "joints",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Long wooden limbs unfolding, dry joints cracking and creaking one after another, close, dry"
+  },
+  {
+   "sound": "joints",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Long wooden limbs unfolding, dry joints cracking and creaking one after another, close, dry"
+  },
+  {
+   "sound": "joints",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Long wooden limbs unfolding, dry joints cracking and creaking one after another, close, dry"
+  },
+  {
+   "sound": "clack",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Wooden jaw snapping shut once, hollow hard clack, close, dry"
+  },
+  {
+   "sound": "clack",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Wooden jaw snapping shut once, hollow hard clack, close, dry"
+  },
+  {
+   "sound": "clack",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Wooden jaw snapping shut once, hollow hard clack, close, dry"
+  },
+  {
+   "sound": "wall-slap",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Big bony open hand slapping flat against a plaster wall, one hard smack, corridor"
+  },
+  {
+   "sound": "wall-slap",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Big bony open hand slapping flat against a plaster wall, one hard smack, corridor"
+  },
+  {
+   "sound": "wall-slap",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Big bony open hand slapping flat against a plaster wall, one hard smack, corridor"
+  },
+  {
+   "sound": "wall-slap",
+   "take": 3,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Big bony open hand slapping flat against a plaster wall, one hard smack, corridor"
+  },
+  {
+   "sound": "caller-scream",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Tall thin creature shrieking, high cracked wooden screech like a tree tearing apart, sudden attack, close"
+  },
+  {
+   "sound": "caller-scream",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Tall thin creature shrieking, high cracked wooden screech like a tree tearing apart, sudden attack, close"
+  },
+  {
+   "sound": "caller-scream",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Tall thin creature shrieking, high cracked wooden screech like a tree tearing apart, sudden attack, close"
+  },
+  {
+   "sound": "squeak",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One squeaky step of an oversized clown shoe on a wooden floor, single squeak, close, dry"
+  },
+  {
+   "sound": "squeak",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One squeaky step of an oversized clown shoe on a wooden floor, single squeak, close, dry"
+  },
+  {
+   "sound": "squeak",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One squeaky step of an oversized clown shoe on a wooden floor, single squeak, close, dry"
+  },
+  {
+   "sound": "jingle",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Tiny brass jingle bell on a hat, one small tinkle, close, dry"
+  },
+  {
+   "sound": "jingle",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Tiny brass jingle bell on a hat, one small tinkle, close, dry"
+  },
+  {
+   "sound": "honk",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Rubber bulb horn honked once, short comic honk, close, dry"
+  },
+  {
+   "sound": "trunk",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old trunk lid bursting open, bang, big metal spring boinging out, close, indoors"
+  },
+  {
+   "sound": "trunk",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old trunk lid bursting open, bang, big metal spring boinging out, close, indoors"
+  },
+  {
+   "sound": "crank",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Small metal crank of an old music box turning slowly, ratchet clicks, close, dry"
+  },
+  {
+   "sound": "clown-scream",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Mad screeching laugh turning into a harsh scream, sudden attack, right in your face, dry"
+  },
+  {
+   "sound": "clown-scream",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Mad screeching laugh turning into a harsh scream, sudden attack, right in your face, dry"
+  },
+  {
+   "sound": "clown-scream",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Mad screeching laugh turning into a harsh scream, sudden attack, right in your face, dry"
+  },
+  {
+   "sound": "knuckles",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Huge heavy fist planted on a tiled floor, one deep wet thud, close, indoors"
+  },
+  {
+   "sound": "knuckles",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Huge heavy fist planted on a tiled floor, one deep wet thud, close, indoors"
+  },
+  {
+   "sound": "knuckles",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Huge heavy fist planted on a tiled floor, one deep wet thud, close, indoors"
+  },
+  {
+   "sound": "clank",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Iron leg brace clanking, one heavy metal step dragged over tiles, indoors"
+  },
+  {
+   "sound": "clank",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Iron leg brace clanking, one heavy metal step dragged over tiles, indoors"
+  },
+  {
+   "sound": "clank",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Iron leg brace clanking, one heavy metal step dragged over tiles, indoors"
+  },
+  {
+   "sound": "bellow",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Enormous deformed creature bellowing in pain and rage, two voices at once, sudden attack, close"
+  },
+  {
+   "sound": "bellow",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Enormous deformed creature bellowing in pain and rage, two voices at once, sudden attack, close"
+  },
+  {
+   "sound": "bellow",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Enormous deformed creature bellowing in pain and rage, two voices at once, sudden attack, close"
+  },
+  {
+   "sound": "snuffle",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Big creature sniffing the air close by, three short wet sniffs, quiet"
+  },
+  {
+   "sound": "snuffle",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Big creature sniffing the air close by, three short wet sniffs, quiet"
+  },
+  {
+   "sound": "sparks",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Laboratory electricity bursting, sparks showering, glass lamps popping, close"
+  },
+  {
+   "sound": "sparks",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Laboratory electricity bursting, sparks showering, glass lamps popping, close"
+  },
+  {
+   "sound": "rock",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old wooden rocking chair rocking once on a stone floor, one slow creak, close, dry"
+  },
+  {
+   "sound": "rock",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old wooden rocking chair rocking once on a stone floor, one slow creak, close, dry"
+  },
+  {
+   "sound": "rock",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old wooden rocking chair rocking once on a stone floor, one slow creak, close, dry"
+  },
+  {
+   "sound": "tap-torch",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Palm smacking an old metal flashlight once, batteries rattling inside, close, dry"
+  },
+  {
+   "sound": "tap-torch",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Palm smacking an old metal flashlight once, batteries rattling inside, close, dry"
+  },
+  {
+   "sound": "gas-out",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Gas lamp going out, small soft pop and dying hiss, close, dry"
+  },
+  {
+   "sound": "gas-out",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Gas lamp going out, small soft pop and dying hiss, close, dry"
+  },
+  {
+   "sound": "picture",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Framed picture falling off a wall, heavy frame crashing on floorboards, glass cracking, indoors"
+  },
+  {
+   "sound": "picture",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Framed picture falling off a wall, heavy frame crashing on floorboards, glass cracking, indoors"
+  },
+  {
+   "sound": "planchette",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Small wooden heart sliding over a polished table top, slow scraping drag, close, dry"
+  },
+  {
+   "sound": "planchette",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Small wooden heart sliding over a polished table top, slow scraping drag, close, dry"
+  },
+  {
+   "sound": "hand-bell",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Small brass table bell shaken by itself three times, close, indoors"
+  },
+  {
+   "sound": "hand-bell",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Small brass table bell shaken by itself three times, close, indoors"
+  },
+  {
+   "sound": "bolt",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Heavy iron bolt sliding across a door, one hard clack, indoors"
+  },
+  {
+   "sound": "room",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Quiet room tone of a big empty old house at night, faint wind in the chimney, low and still"
+  },
+  {
+   "sound": "wet-breath",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Huge sick creature breathing slowly through a wet throat, heavy, close, no voice"
+  },
+  {
+   "sound": "gramophone",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old crackling gramophone playing a slow sad waltz, warped and slightly out of tune, distant"
+  },
+  {
+   "sound": "rain-glass",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Rain running down old window panes at night, heard from inside, steady"
+  },
+  {
+   "sound": "step-boards",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One slow footstep of a leather shoe on old creaking floorboards indoors, single step, close, dry"
+  },
+  {
+   "sound": "step-boards",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One slow footstep of a leather shoe on old creaking floorboards indoors, single step, close, dry"
+  },
+  {
+   "sound": "step-boards",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One slow footstep of a leather shoe on old creaking floorboards indoors, single step, close, dry"
+  },
+  {
+   "sound": "step-boards",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One slow footstep of a leather shoe on old creaking floorboards indoors, single step, close, dry"
+  },
+  {
+   "sound": "step-boards",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One slow footstep of a leather shoe on old creaking floorboards indoors, single step, close, dry"
+  },
+  {
+   "sound": "step-boards",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One slow footstep of a leather shoe on old creaking floorboards indoors, single step, close, dry"
+  },
+  {
+   "sound": "step-boards",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One slow footstep of a leather shoe on old creaking floorboards indoors, single step, close, dry"
+  },
+  {
+   "sound": "step-boards",
+   "take": 3,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One slow footstep of a leather shoe on old creaking floorboards indoors, single step, close, dry"
+  },
+  {
+   "sound": "step-boards",
+   "take": 3,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One slow footstep of a leather shoe on old creaking floorboards indoors, single step, close, dry"
+  },
+  {
+   "sound": "step-tiles",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One footstep of a leather shoe on ceramic floor tiles in a quiet hall, single step, close, dry"
+  },
+  {
+   "sound": "step-tiles",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One footstep of a leather shoe on ceramic floor tiles in a quiet hall, single step, close, dry"
+  },
+  {
+   "sound": "step-tiles",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One footstep of a leather shoe on ceramic floor tiles in a quiet hall, single step, close, dry"
+  },
+  {
+   "sound": "step-tiles",
+   "take": 3,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One footstep of a leather shoe on ceramic floor tiles in a quiet hall, single step, close, dry"
+  },
+  {
+   "sound": "step-stone",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One footstep of a leather shoe on gritty stone slabs, single step, close, dry"
+  },
+  {
+   "sound": "step-stone",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One footstep of a leather shoe on gritty stone slabs, single step, close, dry"
+  },
+  {
+   "sound": "step-stone",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One footstep of a leather shoe on gritty stone slabs, single step, close, dry"
+  },
+  {
+   "sound": "step-stone",
+   "take": 3,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One footstep of a leather shoe on gritty stone slabs, single step, close, dry"
+  },
+  {
+   "sound": "step-water",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One careful footstep in a shallow puddle on a stone cellar floor, small splash, single step, close, dry"
+  },
+  {
+   "sound": "step-water",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One careful footstep in a shallow puddle on a stone cellar floor, small splash, single step, close, dry"
+  },
+  {
+   "sound": "step-water",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One careful footstep in a shallow puddle on a stone cellar floor, small splash, single step, close, dry"
+  },
+  {
+   "sound": "tick",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Grandfather clock ticking slowly and steadily, deep wooden tock, quiet hall"
+  },
+  {
+   "sound": "tick",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Grandfather clock ticking slowly and steadily, deep wooden tock, quiet hall"
+  },
+  {
+   "sound": "tick",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Grandfather clock ticking slowly and steadily, deep wooden tock, quiet hall"
+  },
+  {
+   "sound": "tick",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Grandfather clock ticking slowly and steadily, deep wooden tock, quiet hall"
+  },
+  {
+   "sound": "blow",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Fists pounding hard on a heavy wooden door from the other side, three violent blows, close"
+  },
+  {
+   "sound": "butler-who-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] When did you hire a butler? [long pause] [whispers] Did we buy a coat stand? [long pause] [whispers] [scared] That coat stand. Wasn't it in the hall? [long pause] [whispers] Haven",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.18,
+    1.84
+   ]
+  },
+  {
+   "sound": "coat-stand-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] When did you hire a butler? [long pause] [whispers] Did we buy a coat stand? [long pause] [whispers] [scared] That coat stand. Wasn't it in the hall? [long pause] [whispers] Haven",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.89,
+    4.49
+   ]
+  },
+  {
+   "sound": "stand-moved-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] When did you hire a butler? [long pause] [whispers] Did we buy a coat stand? [long pause] [whispers] [scared] That coat stand. Wasn't it in the hall? [long pause] [whispers] Haven",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    5.5,
+    8.26
+   ]
+  },
+  {
+   "sound": "been-here-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] When did you hire a butler? [long pause] [whispers] Did we buy a coat stand? [long pause] [whispers] [scared] That coat stand. Wasn't it in the hall? [long pause] [whispers] Haven",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    9.18,
+    10.68
+   ]
+  },
+  {
+   "sound": "butler-who-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] When did you hire a butler? [long pause] [whispers] Did we buy a coat stand? [long pause] [whispers] [scared] That coat stand. Wasn't it in the hall? [long pause] [whispers] Haven",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.18,
+    1.84
+   ]
+  },
+  {
+   "sound": "coat-stand-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] When did you hire a butler? [long pause] [whispers] Did we buy a coat stand? [long pause] [whispers] [scared] That coat stand. Wasn't it in the hall? [long pause] [whispers] Haven",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    2.88,
+    4.42
+   ]
+  },
+  {
+   "sound": "stand-moved-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] When did you hire a butler? [long pause] [whispers] Did we buy a coat stand? [long pause] [whispers] [scared] That coat stand. Wasn't it in the hall? [long pause] [whispers] Haven",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    5.51,
+    8.25
+   ]
+  },
+  {
+   "sound": "been-here-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [nervous] When did you hire a butler? [long pause] [whispers] Did we buy a coat stand? [long pause] [whispers] [scared] That coat stand. Wasn't it in the hall? [long pause] [whispers] Haven",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    9.18,
+    10.69
+   ]
+  },
+  {
+   "sound": "lights-gone-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] My light's gone. [long pause] [whispers] [urgent] Hit it. Hit it again! [long pause] [nervous laugh] It's only a toy. [long pause] [whispers] Tell me that's a dummy. [long pause] [",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.16,
+    1.46
+   ]
+  },
+  {
+   "sound": "hit-it-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] My light's gone. [long pause] [whispers] [urgent] Hit it. Hit it again! [long pause] [nervous laugh] It's only a toy. [long pause] [whispers] Tell me that's a dummy. [long pause] [",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.14,
+    3.7
+   ]
+  },
+  {
+   "sound": "only-a-toy-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] My light's gone. [long pause] [whispers] [urgent] Hit it. Hit it again! [long pause] [nervous laugh] It's only a toy. [long pause] [whispers] Tell me that's a dummy. [long pause] [",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    4.29,
+    6.36
+   ]
+  },
+  {
+   "sound": "a-dummy-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] My light's gone. [long pause] [whispers] [urgent] Hit it. Hit it again! [long pause] [nervous laugh] It's only a toy. [long pause] [whispers] Tell me that's a dummy. [long pause] [",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    7.13,
+    8.48
+   ]
+  },
+  {
+   "sound": "thats-us-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] My light's gone. [long pause] [whispers] [urgent] Hit it. Hit it again! [long pause] [nervous laugh] It's only a toy. [long pause] [whispers] Tell me that's a dummy. [long pause] [",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    9.37,
+    10.28
+   ]
+  },
+  {
+   "sound": "lights-gone-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] My light's gone. [long pause] [whispers] [urgent] Hit it. Hit it again! [long pause] [nervous laugh] It's only a toy. [long pause] [whispers] Tell me that's a dummy. [long pause] [",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.24,
+    1.27
+   ]
+  },
+  {
+   "sound": "hit-it-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] My light's gone. [long pause] [whispers] [urgent] Hit it. Hit it again! [long pause] [nervous laugh] It's only a toy. [long pause] [whispers] Tell me that's a dummy. [long pause] [",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    2.06,
+    3.49
+   ]
+  },
+  {
+   "sound": "only-a-toy-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] My light's gone. [long pause] [whispers] [urgent] Hit it. Hit it again! [long pause] [nervous laugh] It's only a toy. [long pause] [whispers] Tell me that's a dummy. [long pause] [",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    4.1,
+    6.0
+   ]
+  },
+  {
+   "sound": "a-dummy-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] My light's gone. [long pause] [whispers] [urgent] Hit it. Hit it again! [long pause] [nervous laugh] It's only a toy. [long pause] [whispers] Tell me that's a dummy. [long pause] [",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    6.71,
+    7.86
+   ]
+  },
+  {
+   "sound": "thats-us-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] My light's gone. [long pause] [whispers] [urgent] Hit it. Hit it again! [long pause] [nervous laugh] It's only a toy. [long pause] [whispers] Tell me that's a dummy. [long pause] [",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    8.65,
+    9.36
+   ]
+  },
+  {
+   "sound": "locked-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[panicked] [shouting] It's locked! It's locked! [long pause] [calling from far away] [scared] I'm over here.",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.12,
+    1.96
+   ]
+  },
+  {
+   "sound": "over-here-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[panicked] [shouting] It's locked! It's locked! [long pause] [calling from far away] [scared] I'm over here.",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    3.14,
+    4.22
+   ]
+  },
+  {
+   "sound": "locked-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[panicked] [shouting] It's locked! It's locked! [long pause] [calling from far away] [scared] I'm over here.",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.11,
+    1.85
+   ]
+  },
+  {
+   "sound": "over-here-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[panicked] [shouting] It's locked! It's locked! [long pause] [calling from far away] [scared] I'm over here.",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    3.41,
+    4.38
+   ]
+  },
+  {
+   "sound": "butler-expecting",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[formal] [quiet] We have been expecting you. [long pause] [formal] This way, please. [long pause] Mind the step. [long pause] [slowly] Do come again.",
+   "voice": "Silas",
+   "voice_id": "ynn8KJEA6ppmo0QnMgHg",
+   "cut": [
+    0.15,
+    1.48
+   ]
+  },
+  {
+   "sound": "butler-way",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[formal] [quiet] We have been expecting you. [long pause] [formal] This way, please. [long pause] Mind the step. [long pause] [slowly] Do come again.",
+   "voice": "Silas",
+   "voice_id": "ynn8KJEA6ppmo0QnMgHg",
+   "cut": [
+    2.71,
+    3.72
+   ]
+  },
+  {
+   "sound": "butler-step",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[formal] [quiet] We have been expecting you. [long pause] [formal] This way, please. [long pause] Mind the step. [long pause] [slowly] Do come again.",
+   "voice": "Silas",
+   "voice_id": "ynn8KJEA6ppmo0QnMgHg",
+   "cut": [
+    4.92,
+    5.74
+   ]
+  },
+  {
+   "sound": "butler-again",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[formal] [quiet] We have been expecting you. [long pause] [formal] This way, please. [long pause] Mind the step. [long pause] [slowly] Do come again.",
+   "voice": "Silas",
+   "voice_id": "ynn8KJEA6ppmo0QnMgHg",
+   "cut": [
+    7.2,
+    8.48
+   ]
+  },
+  {
+   "sound": "butler-expecting",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[formal] [quiet] We have been expecting you. [long pause] [formal] This way, please. [long pause] Mind the step. [long pause] [slowly] Do come again.",
+   "voice": "Silas",
+   "voice_id": "ynn8KJEA6ppmo0QnMgHg",
+   "cut": [
+    0.17,
+    1.52
+   ]
+  },
+  {
+   "sound": "butler-way",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[formal] [quiet] We have been expecting you. [long pause] [formal] This way, please. [long pause] Mind the step. [long pause] [slowly] Do come again.",
+   "voice": "Silas",
+   "voice_id": "ynn8KJEA6ppmo0QnMgHg",
+   "cut": [
+    3.04,
+    4.03
+   ]
+  },
+  {
+   "sound": "butler-step",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[formal] [quiet] We have been expecting you. [long pause] [formal] This way, please. [long pause] Mind the step. [long pause] [slowly] Do come again.",
+   "voice": "Silas",
+   "voice_id": "ynn8KJEA6ppmo0QnMgHg",
+   "cut": [
+    5.4,
+    6.21
+   ]
+  },
+  {
+   "sound": "butler-again",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[formal] [quiet] We have been expecting you. [long pause] [formal] This way, please. [long pause] Mind the step. [long pause] [slowly] Do come again.",
+   "voice": "Silas",
+   "voice_id": "ynn8KJEA6ppmo0QnMgHg",
+   "cut": [
+    7.6,
+    8.91
+   ]
+  },
+  {
+   "sound": "clown-guess",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [playful] Guess... who? [long pause] [whispers] [giggles] Peek-a-boo.",
+   "voice": "Clowny",
+   "voice_id": "UafGxvF2q1XMC9Qy4tPR",
+   "cut": [
+    0.15,
+    1.44
+   ]
+  },
+  {
+   "sound": "clown-peek",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [playful] Guess... who? [long pause] [whispers] [giggles] Peek-a-boo.",
+   "voice": "Clowny",
+   "voice_id": "UafGxvF2q1XMC9Qy4tPR",
+   "cut": [
+    2.12,
+    3.83
+   ]
+  },
+  {
+   "sound": "clown-guess",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [playful] Guess... who? [long pause] [whispers] [giggles] Peek-a-boo.",
+   "voice": "Clowny",
+   "voice_id": "UafGxvF2q1XMC9Qy4tPR",
+   "cut": [
+    0.11,
+    1.33
+   ]
+  },
+  {
+   "sound": "clown-peek",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [playful] Guess... who? [long pause] [whispers] [giggles] Peek-a-boo.",
+   "voice": "Clowny",
+   "voice_id": "UafGxvF2q1XMC9Qy4tPR",
+   "cut": [
+    2.14,
+    3.93
+   ]
+  }
+ ]
+}

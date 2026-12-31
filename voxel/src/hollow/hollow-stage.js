@@ -17,6 +17,8 @@ import { createHouseCompany, houseHelpers } from "./hollow-company.js";
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t, round = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // Where your eyes are over the floor, how long a pair of steps is, and how far before a door you come to a stand.
 export const EYES = 1.58, STRIDE = 1.42, REACH = .56;
+// What a floor sounds like, where it has no sound of its own.
+const TREAD = { runner: "carpet", slab: "stone" };
 
 export function createHollowStage({ models, pictures, who = "natalie", seed = 5, gentle = false, show = null, SCENES = {}, createCues = null } = {}) {
   show = { ...EVERYTHING, ...show }; show.scares ??= EVERYTHING.scares; const { api, run, sit, U } = createTheatre({ models, pictures, who, seed, gentle }), { wardrobe, desk, body, camera, sets, legs, wood } = api;
@@ -87,7 +89,7 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
       // put down somewhere else: you did not walk there
       if (Math.abs(along - api.along) > 2.5) { api.along = along - api.speed * dt; api.seated = false; api.settle(along); }
       api.time += dt; const { cues } = api, was = phase; api.speed = dt > 0 ? (along - api.along) / dt : 0; const moving = clamp(Math.abs(api.speed) / .8); bob += (moving - bob) * (1 - Math.exp(-dt * 6)); swayed += (moving - swayed) * (1 - Math.exp(-dt * 3)); phase += dt * api.speed / (STRIDE * (1 + .35 * clamp(api.speed - 1.2)));
-      if (Math.floor(phase * 2) !== Math.floor(was * 2) && api.speed > .12) api.say(`step-${walk.in(along).floor}`, { own: true, gain: .45 + .35 * clamp(api.speed / 2), foot: ++foot });
+      if (Math.floor(phase * 2) !== Math.floor(was * 2) && api.speed > .12) api.say(`step-${TREAD[walk.in(along).floor] ?? walk.in(along).floor}`, { own: true, gain: .45 + .35 * clamp(api.speed / 2), foot: ++foot });
       api.place(along); if (!api.seated) { api.seated = true; camera.position.copy(body.eye); api.seat.localToWorld(camera.position); } legs.begin(camera.position, camera.getWorldDirection(V()));
       api.way.pace = null; api.way.stand = null; api.way.quick = 1; doorsTick(dt); { const d = nextDoor(); if (d && d.open < .58) api.way.stand = d.at - REACH; }
       if (cues) { cues.tick(dt, {}); dread = Math.max(dread, cues.dread); } api.sit();

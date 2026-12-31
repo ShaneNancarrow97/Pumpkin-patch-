@@ -25,6 +25,12 @@ export function unfold(address) {
   return out;
 }
 
+// Several packs of sounds, read as if they were one: a name in two of them is the last one's.
+export function joined(packs) {
+  const index = {}, from = []; let n = 0; for (const p of packs) { for (const [name, takes] of Object.entries(p.index)) index[name] = takes.map((e) => ({ ...e, at: e.at + n })); from.push([n, p]); n += p.bytes.length - p.base; }
+  return { index, parts: packs.map((p) => Object.keys(p.index)), cut: (at, size) => { const [n, p] = from.findLast(([begin]) => at >= begin); return p.cut(at - n, size); } };
+}
+
 // Deflate, undone by hand: the same in every browser and in the tests, and nothing to wait for.
 const LONG = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], BACK = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577], ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 export function inflate(from, size) {

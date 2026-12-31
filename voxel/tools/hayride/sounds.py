@@ -1,6 +1,7 @@
 """Packs the hayride's recorded sounds.
 
   python -I sounds.py RAW_DIR OUT_DIR [--report]
+  python -I sounds.py RAW_DIR OUT_DIR --house      the Hollow House's own, as hollow-sounds.pack
 
 RAW_DIR holds the takes as they came from ElevenLabs (NAME.k.mp3) and book.json
 (what each was asked for). OUT_DIR gets two files:
@@ -90,7 +91,36 @@ SAID = {
     "say6": [("not-afraid", 1), ("in-the-walls", 2), ("hiding-from", 1)],
     "cry1": [("get-up", 1)], "cry2": [("take-my-hand", 1)], "cry3": [("just-run", 1)], "cry4": [("got-you", 1)],
 }
+# The Hollow House's own (src/hollow), in a pack of their own, so that the hayride's page carries none of them.
+HOUSE = {
+    "servant-bell": "01", "bells": "10", "scrape": "102", "gap-breath": "01", "crumbs": "01", "plaster": "012", "wall-scream": "20", "paper": "01",
+    "step-carpet": "0123", "latch": "01", "door-creak": "012", "door-shut": "10", "door-slam": "012", "knob": "01", "pound": "01", "groan": "012",
+    "chime": "0", "desk-bell": "01", "cloth": "01", "chair": "01",
+    "joints": "012", "clack": "012", "wall-slap": "0123", "caller-scream": "102", "squeak": "210", "jingle": "01", "honk": "0", "trunk": "10", "crank": "0", "clown-scream": "201",
+    "knuckles": "012", "clank": "120", "bellow": "210", "snuffle": "01", "sparks": "01", "rock": "012", "tap-torch": "12", "gas-out": "01", "picture": "01",
+    "planchette": "01", "hand-bell": "10", "bolt": "0",
+}
+# A take that holds several steps, ticks or blows is cut up into them, so that the scene can time each: (take, the second it begins).
+APART = {
+    "step-boards": ("step-boards", [(0, .80), (0, 1.30), (1, .82), (1, 1.41), (1, 2.25), (2, .98), (2, 1.96), (3, .76), (3, 1.76)]),
+    "step-tiles": ("step-tiles", [(0, 1.26), (1, .91), (2, .97), (3, .73)]), "step-stone": ("step-stone", [(0, .68), (1, .68), (2, .65), (3, .80)]),
+    "step-water": ("step-water", [(0, .18), (1, .35), (2, .54)]), "tick": ("clock", [(0, .20), (0, 1.26), (0, 2.18), (0, 3.28)]), "blow": ("pound", [(1, 1.98)]),
+}
+HOUSE_LOOPS = {"room": "0", "wet-breath": "0", "gramophone": "0", "rain-glass": "0"}
+HOUSE_SAID = {
+    "say7": [("butler-who", 1), ("coat-stand", 1), ("stand-moved", 2), ("been-here", 1)],
+    "say8": [("lights-gone", 1), ("hit-it", 2), ("only-a-toy", 1), ("a-dummy", 1), ("thats-us", 1)],
+    "cry5": [("locked", 2), ("over-here", 1)],
+    "butler": [("butler-expecting", 1), ("butler-way", 1), ("butler-step", 1), ("butler-again", 1)],
+    "clown": [("clown-guess", 2), ("clown-peek", 1)],
+}
+SHARP.update({"caller-scream": 13, "clown-scream": 12, "bellow": 16, "wall-scream": 20})
+RING.update({
+    "scrape": 3.4, "paper": 3.6, "door-creak": 2.6, "step-boards": .46, "step-carpet": .5, "step-tiles": .55, "step-stone": .62, "step-water": .95, "tick": .3, "blow": .9,
+    "joints": 5.2, "squeak": .95, "crank": 2.8, "bellow": 4.6, "clown-scream": 3.4, "snuffle": 4, "sparks": 5, "tap-torch": .6, "picture": 3, "clack": .5, "jingle": .8,
+})
 VOICES = {
+    "butler": ("Silas", "ynn8KJEA6ppmo0QnMgHg"), "clown": ("Clowny", "UafGxvF2q1XMC9Qy4tPR"),
     "f": ("Alice", "Xb7hH8MSUJpSbSDYk0k2"), "m": ("Daniel", "onwK4e9ZLuTAKqWW03F9"),
     "driver": ("Declan Graves", "1BfrkuYXmEwp8AWqSLWk"), "driver2": ("Declan Graves", "1BfrkuYXmEwp8AWqSLWk"), "whisperer": ("Declan Graves", "1BfrkuYXmEwp8AWqSLWk"),
 }
@@ -270,6 +300,7 @@ def work(job):
 
     if kind == "woven": keep(source, weave(raw, source, take))
     elif kind == "shot": keep(source, shot(x, source, BEGIN.get(f"{source}.{take}", 0.)))
+    elif kind == "apart": keep(more[0], shot(x, more[0], more[1]))
     elif kind == "loop":
         if source == "drumming": n = len(x) / RATE; dice = np.random.default_rng(7); at = np.sort(dice.uniform(0, n - .2, int(n * 210))); x = under(claws(Path(raw), at, dice.gamma(1.2, .5, len(at)), dice, .62)[:len(x)], x, .9)
         y, at, long = loop(x, source); keep(source, y, extra={"from": at, "loop": round(long, 5)})
@@ -286,16 +317,19 @@ def work(job):
 
 
 def main():
-    raw, out = Path(sys.argv[1]), Path(sys.argv[2]); report = "--report" in sys.argv
+    raw, out = Path(sys.argv[1]), Path(sys.argv[2]); report, house = "--report" in sys.argv, "--house" in sys.argv
     book = json.loads((raw / "book.json").read_text())
     asked = {(r["name"], int(r["take"])): r for r in (book if isinstance(book, list) else book.values())}
-    jobs = [(str(raw), "shot", n, int(t), None) for n, ts in SHOTS.items() for t in ts]
-    jobs += [(str(raw), "loop", n, int(t), None) for n, ts in LOOPS.items() for t in ts]
-    jobs += [(str(raw), "woven", n, t, None) for n, many in WOVEN.items() for t in range(many)]
-    jobs += [(str(raw), "music", n, int(t), end) for n, (ts, ends) in MUSIC.items() for t, end in zip(ts, ends)]
-    for source, lines in SAID.items():
+    shots, loops, said, pack = (HOUSE, HOUSE_LOOPS, HOUSE_SAID, "hollow-sounds") if house else (SHOTS, LOOPS, SAID, "ride-sounds")
+    jobs = [(str(raw), "shot", n, int(t), None) for n, ts in shots.items() for t in ts]
+    jobs += [(str(raw), "loop", n, int(t), None) for n, ts in loops.items() for t in ts]
+    if house: jobs += [(str(raw), "apart", source, t, (n, begin)) for n, (source, cuts) in APART.items() for t, begin in cuts]
+    else:
+        jobs += [(str(raw), "woven", n, t, None) for n, many in WOVEN.items() for t in range(many)]
+        jobs += [(str(raw), "music", n, int(t), end) for n, (ts, ends) in MUSIC.items() for t, end in zip(ts, ends)]
+    for source, lines in said.items():
         for who in ([""] if source in VOICES else ["-f", "-m"]):
-            jobs += [(str(raw), "said", source + who, t, (lines, who, VOICES[source if not who else who[1:]])) for t in (0, 1)]
+            jobs += [(str(raw), "said", source + who, t, (lines, who, VOICES[source if not who else who[1:]])) for t in (0, 1) if not house or (source + who, t) in asked]
     blobs, index, notes, at = [], {}, [], 0
     with Pool(4) as pool:
         for rows in pool.imap(work, jobs, 4):
@@ -308,10 +342,10 @@ def main():
                 if report and cut: print(f"{name:18s} {take} {cut[0]:6.2f}-{cut[1]:5.2f}")
     head = json.dumps(index, separators=(",", ":")).encode(); head += b" " * (-len(head) % 4)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "ride-sounds.pack").write_bytes(struct.pack("<I", len(head)) + head + b"".join(blobs))
-    (out / "ride-sounds.manifest.json").write_text(json.dumps({
+    (out / f"{pack}.pack").write_bytes(struct.pack("<I", len(head)) + head + b"".join(blobs))
+    (out / f"{pack}.manifest.json").write_text(json.dumps({
         "made_with": "ElevenLabs (sound effects v3, music v2.5, speech v4)",
-        "voices": "Alice and Daniel speak for whoever sits beside you; Declan Graves is the driver and the whisperer. All three are ElevenLabs library voices playing parts, not impressions of anybody.",
+        "voices": "Alice and Daniel speak for whoever goes with you; Silas is the butler and Clowny the clown. All four are ElevenLabs library voices playing parts, not impressions of anybody." if house else "Alice and Daniel speak for whoever sits beside you; Declan Graves is the driver and the whisperer. All three are ElevenLabs library voices playing parts, not impressions of anybody.",
         "sounds": notes}, indent=1) + "\n")
     if report: print(" ".join(f"{n}:{sum(r['size'] for r in v) // 1000}" for n, v in sorted(index.items(), key=lambda kv: -sum(r["size"] for r in kv[1]))))
     print(len(index), "sounds", len(blobs), "takes", round(sum(map(len, blobs)) / 1e6, 2), "MB", round(sum(r["long"] for v in index.values() for r in v)), "s")

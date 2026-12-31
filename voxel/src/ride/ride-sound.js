@@ -23,6 +23,10 @@ export const MIX = Object.freeze({
   "engine-catch": -6, "engine-die": -5, "engine-crank": -8, gate: -3, slab: 0, "film-burn": 1, "earth-fall": 3, spade: -5, "saw-fail": -2, "saw-die": -4, thud: 4, palms: 1, "bus-door": 2, gallop: -2, hiss: -3, knock: 3, "knock-wood": 1, wave: 11, twang: 1, tear: -3, "cut-off": -4, chitter: -3, strain: -7, legs: -6, web: -8, tree: -5, gust: -12, bowed: -9, riser: -7, behind: -4, laugh: -5, drag: -6, soil: -5, rope: -9, blade: -3, shutter: 0, attic: -7, arc: -4,
   // the small things, which have to be listened for
   tap: -11, skitter: -8, click: -11, slap: -8, brush: -10, straw: -10, husk: -9, twig: -7, step: -9, creak: -12, lantern: -9, puff: -9, buzz: -13, whump: -8, board: -7, roof: -6, nails: -9, barefoot: -9, teeth: -8, murmur: -6, hum: -9, giggle: -8, sleeve: -7, grab: -4, bump: -9, bushes: -5, match: -7,
+  // the Hollow House: its boards and doors, and who is behind them
+  "step-boards": -13, "step-carpet": -15, "step-tiles": -13, "step-stone": -12, "step-water": -10, latch: -9, "door-creak": -9, "door-shut": -6, "door-slam": 5, knob: -7, pound: 2, blow: 4, groan: -11, bolt: -5, chair: -4, cloth: -12, picture: 1, tick: -13, chime: -5, "gas-out": -8, "tap-torch": -4,
+  "servant-bell": -8, bells: -2, scrape: -9, "gap-breath": -13, crumbs: -12, plaster: 5, "wall-scream": 4, paper: -8, joints: -4, clack: -4, "wall-slap": 1, "caller-scream": 5, "desk-bell": -7, "hand-bell": -8, planchette: -9, rock: -10,
+  squeak: -8, jingle: -12, honk: -6, trunk: 3, crank: -9, "clown-scream": 5, knuckles: -3, clank: -3, bellow: 4, snuffle: -7, sparks: -6,
   // far off
   owl: -10, fox: -11, crows: -12, wolf: -12, bell: -9, "thunder-far": -9, "far-scream": -6, "crowd-gasp": -10,
   // you, and who drives you
@@ -32,10 +36,10 @@ export const MIX = Object.freeze({
 // Loops that came out quieter than the rest, brought level with them.
 const FAINT = { swing: 14, wagon: 13, weeping: 12, swarm: 10, whispers: 9, flies: 10, "breath-calm-f": 3, "breath-calm-m": 3 };
 // A scream is alarming because it is rough: its loudness shakes, tens of times a second. These are given a little more of it.
-const ROUGH = new Set(["shriek", "wail", "roar", "wraith", "scream-f", "scream-m", "far-scream", "lunge"]);
-const BLOWS = new Set(["shriek", "roar", "lunge", "boom", "stab", "split", "hit", "wail", "wraith", "saw-rev", "saw-start", "cannon", "thunder", "claws", "glass", "title", "earth-fall", "thud", "bus-door", "knock", "knock-wood"]);
+const ROUGH = new Set(["shriek", "wail", "roar", "wraith", "scream-f", "scream-m", "far-scream", "lunge", "wall-scream", "caller-scream", "clown-scream", "bellow"]);
+const BLOWS = new Set(["shriek", "roar", "lunge", "boom", "stab", "split", "hit", "wail", "wraith", "saw-rev", "saw-start", "cannon", "thunder", "claws", "glass", "title", "earth-fall", "thud", "bus-door", "knock", "knock-wood", "plaster", "door-slam", "blow", "pound", "trunk", "picture", "wall-scream", "caller-scream", "clown-scream", "bellow"]);
 // Said once and said as recorded: no second pitch for a voice or a tune.
-const FIXED = /^(driver|whisper|music|title|heart|ringing|engine)|-(f|m)$/;
+const FIXED = /^(driver|whisper|butler|clown|music|title|heart|ringing|engine)|-(f|m)$/;
 export const MOST_VOICES = 30, ROOMY = 14;
 
 // The tail a place leaves on a sound: far trees, or a brick tunnel.
