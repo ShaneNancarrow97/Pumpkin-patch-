@@ -57,7 +57,8 @@ export function createWalker(stage, name, key = "mate") {
     show(on) { a.show(on); me.hidden = !on; }, feel(mood, seconds = 2) { me.mood = mood; me.until = stage.time + seconds; }, watch(at, seconds = 1.5) { me.look = { at: at.clone(), to: stage.time + seconds }; }, gape(seconds) { me.agape = stage.time + seconds; }, rescue() {},
     say(from, long = 1.25) { me.talk = { from, to: from + long }; }, take(at, seconds = 2, arm = null) { me.hold = { at, to: stage.time + seconds, arm }; },
     // Be here or there, from your place on the way: `file: false` keeps to it even through a narrow place. Nothing brings them back to your shoulder.
-    go(slot = null) { me.slot = slot ? { ...SLOT, ...slot } : SLOT; me.post = null; }, stand(at, yaw = null, pace = 1.1) { me.post = { at: at.clone(), yaw, pace }; me.from = me.back = null; me.free = 0; },
+    // (from a post they go on from where they stand, not from where they left the way)
+    go(slot = null) { if (me.post) { let least = 9; for (let x = -3; x <= 3; x += .05) { const o = walk.on(stage.along + x, 0), q = Math.hypot(o.x - pos.x, o.z - pos.z); if (q < least) { least = q; me.along = stage.along + x; } } } me.slot = slot ? { ...SLOT, ...slot } : SLOT; me.post = null; }, stand(at, yaw = null, pace = 1.1) { me.post = { at: at.clone(), yaw, pace }; me.from = me.back = null; me.free = 0; },
     // Up against you, with a hand on your arm.
     clutch(v) { me.nearTo = v; }, light(level, seconds = 0) { me.level = level; if (!seconds) me.lit = level; else me.fade = seconds; }, putDown(at) { me.set = at ? at.clone() : null; },
     startle(power, at) { me.jump = Math.max(me.jump, power); me.shock = stage.time; if (at) me.look = { at: at.clone(), to: stage.time + .5 }; swing.x += (Math.sin(stage.time * 91) > 0 ? 1 : -1) * 1.6 * power; if (power > .7) { me.grab = stage.time + .45; } },

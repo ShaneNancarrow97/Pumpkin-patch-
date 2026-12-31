@@ -160,6 +160,13 @@ in vec3 vRest;
 layout(location = 0) out highp vec4 pc_out;
 uniform sampler2D map; uniform sampler2D relief; uniform vec3 uTint; uniform vec3 uLook;   // relief depth, roughness times, roughness plus
 uniform vec3 uGlow, uEmber, uEmberAt;
+#ifdef WALLED
+// Lamps cast no shadows, so what stands behind a wall is told so: the plane of it, and only what is out in front has anything of them.
+uniform vec4 uWalled;
+#define OPEN smoothstep(-.02, .012, dot(uWalled.xyz, vAt) - uWalled.w)
+#else
+#define OPEN 1.
+#endif
 vec3 bump(vec3 n, vec2 uv, vec2 slope) {
   vec3 a = dFdx(vAt), b = dFdy(vAt); vec2 c = dFdx(uv), d = dFdy(uv); c.y = -c.y; d.y = -d.y;
   vec3 bn = cross(b, n), an = cross(n, a), T = bn * c.x + an * d.x, B = bn * c.y + an * d.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
@@ -186,10 +193,10 @@ const SHINE = /* glsl */`
   if (uFlashColour.x + uFlashColour.y > 0.) sum += lit(uFlashAim, uFlashColour * mix(dark, 1., .4));
   { vec3 to = uTorchAt - vAt; float d2 = dot(to, to); vec3 L = to * inversesqrt(d2); float c = dot(-L, uTorchAim);
     if (c > ${Math.cos(TORCH.wide * 1.02).toFixed(4)} && uTorchColour.x > 0.) sum += lit(L, uTorchColour * TORCHED * beam(c) / spent(d2) * torchSees(vAt, normalize(vN), gl_FragCoord.xy) * mix(dark, 1., .5)); }
-  { vec3 to = uNearAt - vAt; float d2 = dot(to, to); if (d2 < 2.2) sum += lit(to * inversesqrt(d2), uNearColour / (d2 + .1) * (1. - smoothstep(.5, 2.2, d2))); }
+  { vec3 to = uNearAt - vAt; float d2 = dot(to, to); if (d2 < 2.2) sum += lit(to * inversesqrt(d2), uNearColour * OPEN / (d2 + .1) * (1. - smoothstep(.5, 2.2, d2))); }
   { vec3 to = uHeadAt - vAt; float d2 = dot(to, to); vec3 L = to * inversesqrt(d2); float c = dot(-L, uHeadAim); if (c > .55) sum += lit(L, uHeadColour * smoothstep(.55, .95, c) / (d2 + 1.)); }
   for (int i = 0; i < uSpots; i++) { vec3 to = uSpotAt[i] - vAt; float d2 = dot(to, to); vec3 L = to * inversesqrt(d2); float s = cone(i, -L); if (s > .002) { if (i == 0) s *= keySees(vAt, normalize(vN), gl_FragCoord.xy, 1.6); sum += lit(L, uSpotColour[i] * s / (d2 + 1.) * mix(dark, 1., .4)); } }
-  for (int i = 0; i < LAMPS; i++) { vec3 to = uLampAt[i] - vAt; float d2 = dot(to, to); if (d2 < 170. && uLampColour[i].x > 0.) sum += lit(to * inversesqrt(d2), uLampColour[i] * inversesqrt((d2 + .06) * (d2 + .06) + .13) * (1. - smoothstep(60., 170., d2)) * mix(dark, 1., .4)); }
+  for (int i = 0; i < LAMPS; i++) { vec3 to = uLampAt[i] - vAt; float d2 = dot(to, to); if (d2 < 170. && uLampColour[i].x > 0.) sum += lit(to * inversesqrt(d2), uLampColour[i] * OPEN * inversesqrt((d2 + .06) * (d2 + .06) + .13) * (1. - smoothstep(60., 170., d2)) * mix(dark, 1., .4)); }
 `;
 
 const PLAIN = /* glsl */`
@@ -257,14 +264,14 @@ void main() {
 
 // `surface` is a pair of pictures (ride-pack.js), or none for plain colour. Options: tint, bump, rough: [times, plus],
 // wet, metal, sway, thin (light comes through), both (seen from either side), skin, shaded (a `shade` attribute),
-// cut (holes, see ride-pack.js), embers (every instance has its own flame, an `ember` attribute), brush (things pushed aside by uBrush), joints (a leg that folds itself), ember (a flame at emberAt, in the model at rest: the shade's fourth part says what it reaches), glow, alpha, and GLSL of its own: pars, paint, extra.
+// cut (holes, see ride-pack.js), embers (every instance has its own flame, an `ember` attribute), brush (things pushed aside by uBrush), joints (a leg that folds itself), ember (a flame at emberAt, in the model at rest: the shade's fourth part says what it reaches), walled (what no lamp reaches behind this plane: a { value: Vector4 } to share, or one of its own), glow, alpha, and GLSL of its own: pars, paint, extra.
 const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
 const level = new THREE.DataTexture(new Uint8Array([128, 128, 160, 255]), 1, 1); level.needsUpdate = true;
 export function nightMaterial(night, surface, o = {}) {
   const defines = {}; if (o.wet) defines.WET = (+o.wet).toFixed(2); if (o.metal) defines.METAL = (+o.metal).toFixed(2);
-  for (const [k, on] of [["SWAY", o.sway], ["THIN", o.thin], ["BOTH", o.both], ["SKIN", o.skin], ["SHADED", o.shaded || o.ember], ["REST", o.rest || o.ember], ["CUT", o.cut], ["EMBER", o.ember], ["EMBERS", o.embers], ["BRUSH", o.brush], ["JOINTS", o.joints]]) if (on) defines[k] = 1; defines.TORCHED = (o.torched ?? 1).toFixed(3);
+  for (const [k, on] of [["SWAY", o.sway], ["THIN", o.thin], ["BOTH", o.both], ["SKIN", o.skin], ["SHADED", o.shaded || o.ember], ["REST", o.rest || o.ember], ["CUT", o.cut], ["EMBER", o.ember], ["EMBERS", o.embers], ["BRUSH", o.brush], ["JOINTS", o.joints], ["WALLED", o.walled]]) if (on) defines[k] = 1; defines.TORCHED = (o.torched ?? 1).toFixed(3);
   const uniforms = { ...night.uniforms, map: surface?.map ?? { value: white }, relief: surface?.relief ?? { value: level },
-    uTint: { value: typeof o.tint === "number" && o.tint < 64 ? new THREE.Color().setScalar(o.tint) : new THREE.Color(o.tint ?? 0xffffff) }, uLook: { value: new THREE.Vector3(o.bump ?? 1, o.rough?.[0] ?? 1, o.rough?.[1] ?? 0) }, uGlow: { value: new THREE.Vector3(...(o.glow ?? [0, 0, 0])) }, uSway: { value: o.sway ?? 0 }, uEmber: { value: new THREE.Vector3(...(o.ember ?? [0, 0, 0])) }, uEmberAt: { value: new THREE.Vector3(...(o.emberAt ?? [0, 0, 0])) }, ...(o.uniforms ?? {}) };
+    uTint: { value: typeof o.tint === "number" && o.tint < 64 ? new THREE.Color().setScalar(o.tint) : new THREE.Color(o.tint ?? 0xffffff) }, uLook: { value: new THREE.Vector3(o.bump ?? 1, o.rough?.[0] ?? 1, o.rough?.[1] ?? 0) }, uGlow: { value: new THREE.Vector3(...(o.glow ?? [0, 0, 0])) }, uSway: { value: o.sway ?? 0 }, uEmber: { value: new THREE.Vector3(...(o.ember ?? [0, 0, 0])) }, uEmberAt: { value: new THREE.Vector3(...(o.emberAt ?? [0, 0, 0])) }, ...(o.walled ? { uWalled: o.walled.value ? o.walled : { value: new THREE.Vector4(0, 0, 0, -1) } } : {}), ...(o.uniforms ?? {}) };
   const main = o.ground ? GROUND : PLAIN.replace("PAINT", o.paint ?? "").replace("EXTRA", o.extra ?? "").replace("ALPHA", o.alpha ?? "1.");
   const m = new THREE.ShaderMaterial({ name: o.name ?? "night", glslVersion: THREE.GLSL3, defines, uniforms, vertexShader: VERTEX, fragmentShader: LIGHT_PARS + SURFACE + (o.pars ?? "") + main,
     side: o.both ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.alpha, depthWrite: o.depthWrite ?? !o.alpha, blending: o.blending ?? THREE.NormalBlending });

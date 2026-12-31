@@ -10,12 +10,12 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), toneOf = (t, own) => { const 
 // How much of a surface's picture covers a metre, and which way its grain runs: boards are cut one from each plank of theirs.
 const GRAIN = { planks: { per: .72, planks: 9, first: .057 }, beam: { per: 1.5 }, rust: { per: 1.6 }, paint: { per: .8 }, straw: { per: 1.5 }, sack: { per: 2.6 }, linen: { per: 2.2 }, denim: { per: 2.2 }, knit: { per: 3.4 }, bark: { per: 1.1 }, earth: { per: .55 }, mud: { per: .5 }, stone: { per: .42 }, slab: { per: .62 }, boards: { per: 1, planks: 6, first: .115 }, iron: { per: .6 }, litter: { per: .7 }, corn: { per: 1.5 },
   // and what the Hollow House is finished in
-  damask: { per: .8333 }, carpet: { per: 1 }, walnut: { per: .95, planks: 6, first: 0 }, floor: { per: .55 }, chequer: { per: .78 }, grime: { per: .9 }, tiles: { per: 1.05 }, plaster: { per: .5 }, velvet: { per: 1.2 }, brass: { per: 1.6 }, wax: { per: 3 }, marble: { per: .9 }, brick: { per: .5 }, scrap: { per: .8333 }, enamel: { per: .7 }, pane: { per: 1 }, canvas: { per: 3 } };
+  damask: { per: .8333 }, carpet: { per: 1 }, walnut: { per: .95, planks: 6, first: 0 }, floor: { per: .55 }, chequer: { per: .78 }, grime: { per: .9 }, tiles: { per: 1.05 }, plaster: { per: .5 }, velvet: { per: 1.2 }, brass: { per: 1.6 }, wax: { per: 3 }, marble: { per: .9 }, brick: { per: .5 }, scrap: { per: .8333 }, enamel: { per: .7 }, pane: { per: 1 }, canvas: { per: 3 }, lath: { per: 2.6 } };
 
 export function createKit({ seed = 9 } = {}) {
   const parts = new Map(), r = dice(seed), stack = [new THREE.Matrix4()], n3 = new THREE.Matrix3(), p = V(), q = V();
   const part = (m) => { if (!parts.has(m)) parts.set(m, { P: [], N: [], U: [], C: [], F: [] }); return parts.get(m); };
-  const top = () => stack[stack.length - 1], grain = (m) => GRAIN[m] ?? { per: 1 };
+  const top = () => stack[stack.length - 1], grain = (m) => GRAIN[m] ?? GRAIN[m.replace(/^within /, "")] ?? { per: 1 };   // the same wood, where no lamp gets at it (hollow/hollow-servants.js)
   function put(m, points, normals, uvs, faces, tone = 1, dark = 1, shades = null) {
     const o = part(m), first = o.P.length / 3, M = top(); n3.getNormalMatrix(M); const flip = M.determinant() < 0, t = toneOf(tone);
     for (let i = 0; i < points.length; i++) { p.copy(points[i]).applyMatrix4(M); q.copy(normals[i]).applyMatrix3(n3).normalize(); o.P.push(p.x, p.y, p.z); o.N.push(q.x, q.y, q.z); o.U.push(uvs[i][0], uvs[i][1]); const s = shades ? shades[i] : 1; o.C.push(t[0] * s, t[1] * s, t[2] * s, dark); }
@@ -90,6 +90,8 @@ export function createKit({ seed = 9 } = {}) {
     },
     // A coach bolt's head.
     bolt(x, y, z, axis = "x", s = 1, size = .016) { const turn = axis === "x" ? { roll: -s * Math.PI / 2 } : axis === "z" ? { lean: s * Math.PI / 2 } : {}; return kit.at({ x, y, z, ...turn }, () => kit.turned("rust", [[size, 0], [size * .95, size * .35], [size * .55, size * .62], [0, size * .68]], { sides: 7, tone: .7 })); },
+    // Any other shape: its points, the way each faces, its place in the picture, and the triangles.
+    shape(m, points, normals, uvs, faces, { tone = 1, dark = 1, shades = null } = {}) { put(m, points, normals, uvs, faces, tone, dark, shades); return kit; },
     // One of the scans, by name, as part of the kit's own mesh.
     scan(m, geometry, { tone = 1, dark = 1 } = {}) {
       const P = geometry.attributes.position, N = geometry.attributes.normal, U = geometry.attributes.uv, I = geometry.index, a = [], b = [], c = [];

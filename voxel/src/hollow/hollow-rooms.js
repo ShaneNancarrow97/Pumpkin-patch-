@@ -6,6 +6,7 @@ import { gas, candles, stood, hungOn, cobweb, onWall, wick, casement, hearth, fl
 import { WIDE, HIGH } from "./hollow-doors.js";
 import { siding, railings, soil, gravestone, span, roped } from "../ride/ride-carpentry.js";
 import { SILL, CELLAR } from "./hollow-plan.js";
+export { servants } from "./hollow-servants.js";
 
 // The rooms of the Hollow House, each as a studio would build it: four walls
 // that are real as far as a torch can tell, with everything in them that lived
