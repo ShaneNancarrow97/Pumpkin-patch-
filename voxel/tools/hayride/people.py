@@ -251,7 +251,7 @@ FIGURES = {}
 def figure(f): FIGURES[f.__name__.replace("_", "-")] = f; return f
 
 
-for f_ in ("figures.py", "household.py"): exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f_)).read())   # the wood's, and the house's
+for f_ in ("figures.py", "household.py", "uninvited.py"): exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f_)).read())   # the wood's, and the house's
 
 
 if __name__ == "__main__":

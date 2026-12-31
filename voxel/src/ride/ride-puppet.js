@@ -27,8 +27,8 @@ function pair(a, b, c, d, out) {
 // Where an arm has to be put, in its own lengths and its chest's own frame, for its hand to be at a place in the world.
 const at0 = V(), at1 = V(), at2 = V(), was = Q();
 export function reaching(a, arm, place) {
-  const b = arm === "armR" ? "r" : "l", bone = (n) => a.bones[a.at[n]].matrixWorld; a.spans ??= (() => { const at = (n) => V(...a.info.bones.find(([k]) => k === n)[2]); return at("lowerarm_l").distanceTo(at("upperarm_l")) + at("hand_l").distanceTo(at("lowerarm_l")); })();
-  bone("spine_03").decompose(at1, was, at2); at0.copy(place).sub(at1.setFromMatrixPosition(bone(`upperarm_${b}`))).applyQuaternion(was.invert()).divideScalar(a.spans * a.root.scale.x); const far = at0.length(); if (far > .97) at0.multiplyScalar(.97 / far); return [b === "r" ? -at0.x : at0.x, at0.y, at0.z];
+  const b = arm === "armR" ? "r" : "l", bone = (n) => a.bones[a.at[n]].matrixWorld; a.spans ??= (() => { const at = (n) => V(...a.info.bones.find(([k]) => k === n)[2]), long = (s) => at(`lowerarm_${s}`).distanceTo(at(`upperarm_${s}`)) + at(`hand_${s}`).distanceTo(at(`lowerarm_${s}`)), l = long("l"), r = long("r"); return { l, r: Math.abs(l - r) < .03 * l ? l : r }; })();
+  bone("spine_03").decompose(at1, was, at2); at0.copy(place).sub(at1.setFromMatrixPosition(bone(`upperarm_${b}`))).applyQuaternion(was.invert()).divideScalar(a.spans[b] * a.root.scale.x); const far = at0.length(); if (far > .97) at0.multiplyScalar(.97 / far); return [b === "r" ? -at0.x : at0.x, at0.y, at0.z];
 }
 
 export function createPuppet({ models, material, name, level = "near", size = 1 }) {
@@ -36,6 +36,8 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
   const mesh = new THREE.SkinnedMesh(models.geometry(name, level), material); mesh.bindMode = "detached"; mesh.bind(new THREE.Skeleton(bones, rest.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z))), new THREE.Matrix4()); mesh.frustumCulled = false; mesh.name = name;
   const root = new THREE.Group(); root.name = `${name} stands here`; root.scale.setScalar(size);
   const G = bones.map(() => Q()), P = rest.map((p) => p.clone()), now = flat(STAND), speed = new Float32Array(SIZE), goal = flat(STAND), stiff = new Float32Array(SIZE).fill(3), ring = new Float32Array(SIZE).fill(.9), has = (n) => at[n] !== undefined, R = (n) => rest[at[n]], ends = info.ends ?? {}, held = [];
+  // whatever has grown on to them (bones called x_...): it goes with what it grew from, and `turns` moves it by itself
+  const grown = info.bones.flatMap(([n], i) => n.startsWith("x_") ? [i] : []), turns = {};
   const place = (i) => { const p = parent[i]; if (p < 0) return; P[i].copy(rest[i]).sub(rest[p]).applyQuaternion(G[p]).add(P[p]); };
   const spine = ["spine_01", "spine_02", "spine_03"].filter(has), chest = spine.at(-1), limb = {};
   for (const [s, x] of [["l", 1], ["r", -1]]) {
@@ -91,7 +93,7 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
   const TWITCH = { convict: 1, bride: .75, hollow: .9, scarecrow: .7, granny: .5, hood: .45 }, tic = V(), ticTo = V(); let ticIn = 1.2, ticks = 0, ticSeed = name.length * 7919;
   const chance = () => { ticSeed = (ticSeed * 16807 + 11) % 2147483647; return ticSeed / 2147483647; };
   const api = {
-    name, mesh, root, bones, at, now, goal, look, wind, info, bare: 0, twitch: TWITCH[name] ?? 0,
+    name, mesh, root, bones, at, now, goal, look, wind, info, turns, bare: 0, twitch: TWITCH[name] ?? 0,
     // Make for a pose: `turns` a second, `bounce` under 1 to go too far. `only` names the parts it is for.
     to(pose, turns = 3, bounce = .9, only = null) { const f = flat(pose); for (const [k, m] of PARTS) if ((only ?? Object.keys(pose)).includes(k)) for (let i = AT[k]; i < AT[k] + m; i++) { goal[i] = f[i]; stiff[i] = turns; ring[i] = bounce; } return api; },
     // Hair and cloth hang where they would have come to rest: for a player who is suddenly somewhere else.
@@ -118,6 +120,7 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
       for (const s of ["l", "r"]) { const i = at[`eye_${s}`]; if (i === undefined) continue; place(i); G[i].copy(G[skull]); if (look.at && look.eyes > 0) { e1.copy(look.at).applyMatrix4(inverse).sub(P[i]).applyQuaternion(q1.copy(G[skull]).invert()); const y = clamp(Math.atan2(e1.x, e1.z), -.6, .6) * look.eyes, p = clamp(-Math.atan2(e1.y, Math.hypot(e1.x, e1.z)), -.42, .42) * look.eyes; eul.set(p, y, 0, "YXZ"); G[i].multiply(q2.setFromEuler(eul)); } }
       for (const k of Object.keys(limb)) (k[0] === "a" ? arm : leg)(k);
       for (let i = 1; i < count; i++) { const n = info.bones[i][0]; if (/^(thumb|index|middle|ring|pinky)/.test(n)) place(i); }
+      for (const i of grown) { const t = turns[info.bones[i][0]]; place(i); G[i].copy(G[parent[i]]); if (t) G[i].multiply(q1.setFromEuler(eul.set(t[0] ?? 0, t[1] ?? 0, t[2] ?? 0, "YXZ"))); }
       if (chains.length) hang(dt, still || dt === 0);
       for (let i = 0; i < count; i++) bones[i].matrixWorld.compose(P[i], G[i], ONE).premultiply(world);
       for (const h of held) { h.object.matrix.copy(bones[h.bone].matrixWorld).multiply(h.from).multiply(h.offset); h.object.matrixWorld.copy(h.object.matrix); h.object.matrixWorldNeedsUpdate = true; }

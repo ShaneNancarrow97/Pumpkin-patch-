@@ -139,7 +139,8 @@ def nails_long(b, much=.018):
     V = b.V.copy()
     for s in "lr":
         for f in HAND[1:]:
-            j = b.J[f"{f}_03_{s}"]; ax = norm(j[2] - j[1]); L = np.linalg.norm(j[2] - j[1]); t = (V - j[1]) @ ax / L; w = b.bone(f"{f}_03_{s}") * smooth(.45, 1.1, t); V += w[:, None] * ax * much; c = j[1] + np.outer(t * L, ax); V = np.where((w > 0)[:, None], c + w[:, None] * ax * much + (V - c - w[:, None] * ax * much) * (1 - .55 * smooth(.75, 1.15, t) * (w > 0))[:, None], V)
+            j = b.J[f"{f}_03_{s}"]; ax = norm(j[2] - j[1]); L = np.linalg.norm(j[2] - j[1]); t = (V - j[1]) @ ax / L; w = b.bone(f"{f}_03_{s}") * smooth(.45, 1.1, t); V += w[:, None] * ax * much; c = j[1] + np.outer(t * L, ax); mine = b.bone(f"{f}_03_{s}") > .5   # the finger next to it hangs on this bone by a thread, and must not come along
+            V = np.where(mine[:, None], c + w[:, None] * ax * much + (V - c - w[:, None] * ax * much) * (1 - .55 * smooth(.75, 1.15, t))[:, None], V)
     b.V = V
 
 
