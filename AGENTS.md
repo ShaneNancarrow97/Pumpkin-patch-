@@ -22,6 +22,7 @@ you get "not found".
 | --- | --- |
 | The haunted hayride, a first-person ride | `voxel/src/ride/`, opened by `voxel/src/ui/hayride-night.js` |
 | The Hollow House, being rebuilt the same way; not in the game yet | `voxel/src/hollow/` (its own page: `node build.mjs --hollow`) |
+| **The figures of the haunted house and the hayride** (butler, clown, creature, …) | packed in `voxel/assets/hayride/*-models.pack`; see "Looking at the haunted house's figures" below. `voxel/assets/owners/` holds only the **village's** Shane and Natalie |
 | What both cost, when they run, how they are saved | `voxel/src/rules/hayride.js`, `voxel/src/rules/hollow-house.js`, `saveData` in `voxel/src/model.js` |
 | The older versions of both, still there as the fallback | `voxel/src/hayride-*.js`, `voxel/src/maze-*.js` |
 
@@ -38,6 +39,28 @@ cd voxel && npm ci && npm test
 
 Fetch the other folders when you need them (`git sparse-checkout add`).
 
+## Looking at the haunted house's figures
+
+They are not loose files: shapes and pictures are packed together, so a search for `.glb` or `.blend` finds nothing.
+This takes them out as `.glb` files with their skeletons and colours. It needs only Node, after `npm ci`. From `voxel/`:
+
+```sh
+node tools/models/unpack.mjs                      # lists every model
+node tools/models/unpack.mjs /tmp/models house    # butler, caller, clown, lodger, neighbour, patient and the furniture
+node tools/models/unpack.mjs /tmp/models mate-f mate-m bride   # by name; "ride" and "all" work too
+```
+
+With Blender (below), a picture of them side by side:
+
+```sh
+"$HOME/blender/bin/python" tools/models/sheet.py /tmp/models/sheet.png /tmp/models/butler.glb /tmp/models/clown.glb /tmp/models/patient.glb
+```
+
+It should look like [`voxel/docs/handovers/77-house-figures.jpg`](voxel/docs/handovers/77-house-figures.jpg): butler,
+neighbour (only their upper half is ever seen), lodger, clown, caller, patient. `mate-m` and `mate-f` are your companion
+in the house. The `.glb` files are copies to look at and learn from; the game reads the packs, which are Claude's.
+To see the figures move, build the house's page: `node build.mjs --hollow`, then open `dist/hollow-house.html`.
+
 ## Making 3D models: Blender, without a window
 
 Blender comes as a Python library, `bpy`, and the models here are made with it by scripts. It needs Python 3.11 and
@@ -48,7 +71,7 @@ python3.11 -m venv "$HOME/blender"
 "$HOME/blender/bin/pip" install bpy==5.0.1 numpy==1.26.4 scipy pillow scikit-image trimesh xatlas fast-simplification
 ```
 
-To see that it works, from `voxel/`. It should give you the very file that the game has:
+To see that it works, from `voxel/`. This example is the **village's** Shane, not a haunted house figure. It should give you the very file that the game has:
 
 ```sh
 mkdir -p /tmp/out && "$HOME/blender/bin/python" tools/owners/export.py shane /tmp/out
