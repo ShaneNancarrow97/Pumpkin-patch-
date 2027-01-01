@@ -23,6 +23,8 @@ export function createDouble(stage, key = "double", { who = stage.voice === "f" 
       const { out, camera, walk, looking } = stage, o = walk.on(stage.along), turn = looking?.yaw ?? 0, round = Math.sign(turn) * Math.max(0, Math.abs(turn) - .7); at.set(out.at.x, o.y, out.at.z); me.yaw = out.yaw + Math.PI + round * .8; camera.getWorldDirection(dir); gaze.copy(camera.position).addScaledVector(dir, 4); me.aim.copy(dir); me.step(stage.stride, Math.abs(stage.going), { twist: clamp(turn - round, -.7, .7) * .35, low: stage.crouch });
     },
     step(phase, speed, { twist = 0, low = 0 } = {}) { const g = stroll(phase, { stride: 1.42 * smooth(.05, .9, speed) }); stand(); a.to({ hips: [g.hips[0], g.hips[1] - low, ...g.hips.slice(2)], legL: g.legL, legR: g.legR }, 9, 1); a.to({ spine: [.07 + .02 * Math.sin(stage.time * 1.9) + .5 * low, twist, g.spine[2]], armR: TORCH, armL: FREE }, 3, .95); },
+    // Not on its feet: somewhere, in a pose.
+    rest(place, yaw, pose, turns = 4) { at.copy(place); me.yaw = yaw; stand(); a.to(pose, turns, 1); },
     // By itself: on, this fast, this way.
     walk(dt, v, heading = me.yaw) { me.yaw = heading; me.phase += dt * v / lerp(.5, 1.42, clamp(v / 1.3)); at.addScaledVector(p.set(Math.sin(heading), 0, Math.cos(heading)), v * dt); me.step(me.phase, v); }, still() { me.step(me.phase, 0); },
     // Once they have moved: the torch, in the fist, along `aim`.

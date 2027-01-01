@@ -53,7 +53,7 @@ export function createCues(stage, SCENES, { gentle = false, company: gather = cr
       // --- sound
       say: (name, options = {}) => stage.say(name, options), partner: (line, wait = 0) => company.speak(line, wait), mine: (what, gain = 1) => stage.say(`${what}-${stage.voice}`, { gain, own: true }), cease: (name, soon = .03) => stage.say(name, { stop: soon }), bed(name, gain, { at = null } = {}) { if (gain > .004) beds.set(name, { gain, at }); }, hush(v) { quiet = Math.max(quiet, v); },
       // --- you
-      dread(v) { dread = Math.max(dread, v); }, look: stage.look, zoom(v) { stage.lens = Math.min(stage.lens, -v); }, act: (name, o) => body.act(name, o), hold: (seconds) => nerves.hold(seconds), stare: (seconds) => nerves.stare(seconds), jerk: (v) => stage.jerk(v), rattle: (v) => { stage.rattle = Math.max(stage.rattle, v); }, fright: (power, o) => stage.fright(power * (gentle ? .5 : 1), o),
+      dread(v) { dread = Math.max(dread, v); }, look: stage.look, zoom(v, speed = 1.6) { if (-v < stage.lens) { stage.lens = -v; stage.narrows = speed; } }, act: (name, o) => body.act(name, o), hold: (seconds) => nerves.hold(seconds), stare: (seconds) => nerves.stare(seconds), jerk: (v) => stage.jerk(v), rattle: (v) => { stage.rattle = Math.max(stage.rattle, v); }, fright: (power, o) => stage.fright(power * (gentle ? .5 : 1), o),
       // --- the company, and things
       driverAway: (v) => company.away(v), driverRound: (v) => company.round(v), mate: company.mate ?? NOBODY(stage),
       carried(name, a, bone, drop = .4, size = 1) { const m = new THREE.Mesh(models.geometry(name, "near"), wardrobe.scan(name)); m.scale.setScalar(size); m.frustumCulled = false; wood.add(m); const p = V(), was = V(), swing = V(), v = V(); hang(m, (dt, t) => { m.visible = a.mesh.visible; if (!m.visible) { was.set(0, 0, 0); return; } a.spot(bone, p); if (was.lengthSq()) { v.copy(p).sub(was).multiplyScalar(-9); swing.addScaledVector(v.sub(swing), 1 - Math.exp(-dt * 5)); } was.copy(p); m.rotation.set(clamp(swing.z, -.5, .5) + .05 * Math.sin(t * 2.3), a.root.rotation.y, clamp(-swing.x, -.5, .5) + .05 * Math.sin(t * 1.9 + 1)); m.position.copy(V(0, -drop * size, 0).applyEuler(m.rotation)).add(p); }); return m; },
@@ -80,7 +80,7 @@ export function createCues(stage, SCENES, { gentle = false, company: gather = cr
     // Everything is made before the ride sets off, so that nothing has to be made during it.
     open(id) { const set = stage.sets.get(id); if (!set || scenes.has(id) || !SCENES[id]) return; const s = scene(id, set); s.play = SCENES[id].play(s); scenes.set(id, s); s.live = false; },
     tick(dt, { stall = null, stalled = null } = {}) {
-      dread = 0; quiet = 0; stage.lens = 0; stage.leap = 0; beds.clear(); const t = stage.time;
+      dread = 0; quiet = 0; stage.lens = 0; stage.narrows = 1.6; stage.leap = 0; beds.clear(); const t = stage.time;
       for (const [id, s] of scenes) {
         const set = s.set, d = stage.lane.wrap(stage.along - stage.SEATED - set.along) - s.missed, { from, to } = SCENES[id], here = d > from && d < to; if (!here) { if (s.live) { s.close(); scenes.delete(id); api.open(id); } continue; } if (!s.live) { s.live = true; s.born = t; } s.age = t - s.born;
         let T = stalled === null || stalled === id ? stall : null; if (set.stop !== undefined && T === null) { const left = stage.lane.wrap(set.stop - stage.along); if (left > 0 && left < 3.6) T = -left; else if (left <= 0) T = s.stopped ?? null; } s.play(d, dt, t, T);
