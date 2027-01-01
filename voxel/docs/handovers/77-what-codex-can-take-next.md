@@ -34,6 +34,16 @@ of its mesh or pictures may come into the repository.
   are large and few. The eye has a dark lash line, a big clear iris and one point of light.
 - **Bones:** two twist bones in each upper arm, forearm, thigh and calf, and a short chain for everything that hangs.
 
+### A worked example: the coat stand man
+
+He was rebuilt on 1 January, and how it was done may help with Shane. Read these, don't edit them:
+
+- `tools/hayride/drape.py` hangs a flat-cut coat in Blender's cloth simulation, so its folds are real ones.
+- `tools/hayride/stand.py` makes every part twice: fine, to paint wear and shadow from, and plain, for the game.
+- `tools/hayride/cutout.py` lays each part out flat as it was made and gives the face more of the picture than the
+  coat. That alone made his face twice as sharp at the same picture size. Look at the unwrapped picture itself: if it is
+  full of thin strips, the blur comes from there and not from its size.
+
 ## 1. What has landed since 76
 
 - **The farm** has a new layout, lantern light, wet stone, wind and water, and a lighter, cel-shaded finish

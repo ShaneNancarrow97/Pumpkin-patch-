@@ -130,6 +130,14 @@ def near(tree, P, N, k=3):
     d, i = tree.query(np.c_[P, N * .03], k, workers=int(os.environ.get("THREADS", "4"))); w = 1 / (d + 1e-5) ** 2; return i, (w / w.sum(1, keepdims=True))[..., None]
 
 
+def flattened(lows, layers, P, F, dense, size):
+    """The picture shared out by cutout.py: "uv" on a layer is where its corners lie, and which of its pieces each triangle is in."""
+    from cutout import opened, shared
+    c, k, at = [], [], 0
+    for a, l in zip(lows, layers): u, own = l["uv"] if "uv" in l else opened(a[0], a[1], normals(a[0], a[1])); c.append(u); k.append(own + at); at = k[-1].max() + 1
+    o, f, uv, sharp = shared(P, F, np.concatenate(c), np.concatenate(k), dense, size); print("pixels to a centimetre:", {l["name"]: round(float(sharp * np.mean(a[3])), 1) for l, a in zip(layers, lows)}, "pieces", at); return o, f, uv
+
+
 def build(name, b, layers, out, size=1024, extra=None, far=None, mid=None):
     """Work every layer, thin it, and paint them all into one picture, point by point: each point of it knows
     its place on the figure, so nothing is thrown at anything and nothing can miss. `far` is how many triangles
@@ -142,20 +150,22 @@ def build(name, b, layers, out, size=1024, extra=None, far=None, mid=None):
     for i, l in enumerate(layers):
         P, Q, W = l["P"], l["Q"], l["W"]; W = np.c_[W, np.zeros((len(W), B - W.shape[1]))] if W.shape[1] < B else W; U, T = l.get("U"), l.get("T")
         if U is None: U, T = np.zeros((1, 2)), np.zeros_like(Q)
-        if l.get("tris"): hp, hf, hw = P, Q, W; base = (P, Q, W)
+        if l.get("tris"): hp, hf, hw = P, Q, W; base = l.get("low") or (P, Q, W)   # "low": somebody has already made it plainer
         else:
             hp, hq, hu, hw = subdivided(P, Q, U, T, W, l.get("fine", 2)); hf = triangles(hq); p1, q1, _, w1 = subdivided(P, Q, U, T, W, 1) if l.get("count", 9e9) > 2 * len(Q) else (P, Q, None, W); base = (p1, triangles(q1), w1)
         tint = None
         if l.get("picture") and not l.get("tris"):
             img = linear(np.asarray(Image.open(l["picture"]).convert("RGB")).astype(float) / 255); c = picked(img, hu); s = np.zeros((len(hp), 3)); k = np.zeros(len(hp)); np.add.at(s, hq.ravel(), c); np.add.at(k, hq.ravel(), 1); tint = s / np.maximum(k, 1)[:, None]
         N = l["N"] if "N" in l else normals(hp, hf); tree = cKDTree(np.c_[hp, N * .03]); H, _, _, gone = l["work"](hp, N, tint, hw, names)
-        less = bool(l.get("count")) and len(base[1]) > l["count"]; lp, lf = thin(base[0], base[1], l["count"]) if less else (base[0], base[1]); ln = normals(lp, lf); k, q = near(tree, lp, ln); lw = hw if l.get("tris") and not less else (hw[k] * q).sum(1)
+        less = bool(l.get("count")) and len(base[1]) > l["count"]; lp, lf = thin(base[0], base[1], l["count"]) if less else (base[0], base[1]); ln = normals(lp, lf); k, q = near(tree, lp, ln); lw = base[2] if l.get("tris") and not less else (hw[k] * q).sum(1)
         if l.get("snap", True): lp = lp + ln * ((hp[k] * q).sum(1) - lp + (N[k] * H[k][..., None] * q).sum(1) * 1 * np.ones(3) * ln).sum(1, keepdims=True).clip(-.02, .02)
-        if gone is not None: lf = lf[~((gone[k].all(1))[lf].all(1))]
+        if gone is not None:
+            stays = ~((gone[k].all(1))[lf].all(1)); lf = lf[stays]
+            if "uv" in l: l["uv"] = tuple(x[stays] for x in l["uv"])
         used = np.unique(lf); m = np.full(len(lp), -1); m[used] = np.arange(len(used)); lp, lf, lw = lp[used], m[lf], lw[used]
         lows.append((lp, lf, lw, l["dense"](lp) if callable(l.get("dense")) else l.get("dense", 1), np.array([i * 8., 0, 0]), l["glow"](lp) if callable(l.get("glow")) else np.full(len(lp), l.get("glow", 0)))); fine.append((tree, N, tint))
     P = np.concatenate([a[0] for a in lows]); W = np.concatenate([a[2] for a in lows]); off = np.concatenate([np.repeat(a[4][None], len(a[0]), 0) for a in lows]); dense = np.concatenate([np.zeros(len(a[0])) + a[3] for a in lows]); starts = np.cumsum([0] + [len(a[0]) for a in lows]); F = np.concatenate([a[1] + s for a, s in zip(lows, starts)]); N = np.concatenate([l["N"] if "N" in l else normals(a[0], a[1]) for a, l in zip(lows, layers)]); G = np.concatenate([a[5] for a in lows]); whose = np.repeat(np.arange(len(lows)), [len(a[0]) for a in lows])
-    o, f, uv = unwrap(P * dense[:, None] + off, F, size, 4); w = W[o]; uv[:, 1] = BAND + .004 + uv[:, 1] * (1 - BAND - .004) if locks_ else uv[:, 1]; tri, bar = atlas(uv * size - .5, f, size); ys, xs = np.nonzero(tri >= 0); t = f[tri[ys, xs]]; q = bar[ys, xs].astype(float)[..., None]
+    o, f, uv = flattened(lows, layers, P, F, dense, size) if any("uv" in l for l in layers) else unwrap(P * dense[:, None] + off, F, size, 4); w = W[o]; uv[:, 1] = BAND + .004 + uv[:, 1] * (1 - BAND - .004) if locks_ else uv[:, 1]; tri, bar = atlas(uv * size - .5, f, size); ys, xs = np.nonzero(tri >= 0); t = f[tri[ys, xs]]; q = bar[ys, xs].astype(float)[..., None]
     at = (P[o][t] * q).sum(1); nn = norm((N[o][t] * q).sum(1)); ww = (w[t] * q).sum(1); own = whose[o[t[:, 0]]]; e1, e2 = P[o][f[:, 1]] - P[o][f[:, 0]], P[o][f[:, 2]] - P[o][f[:, 0]]; u1, u2 = uv[f[:, 1]] - uv[f[:, 0]], uv[f[:, 2]] - uv[f[:, 0]]; det = u1[:, 0] * u2[:, 1] - u2[:, 0] * u1[:, 1]; det = np.where(np.abs(det) < 1e-12, 1e-12, det)[:, None]
     du = ((e1 * u2[:, 1:] - e2 * u1[:, 1:]) / det)[tri[ys, xs]]; dv = ((e2 * u1[:, :1] - e1 * u2[:, :1]) / det)[tri[ys, xs]]; tx = norm(du - nn * (du * nn).sum(1, keepdims=True)); ty = norm(dv - nn * (dv * nn).sum(1, keepdims=True)); H, C, R, M = np.zeros(len(at)), np.zeros((len(at), 3)), np.zeros(len(at)), nn.copy()
     for i, l in enumerate(layers):
@@ -196,7 +206,7 @@ def build(name, b, layers, out, size=1024, extra=None, far=None, mid=None):
         part.append((wider[used_], N[used_], uv[used_], m[kept], bj[used_], bw[used_], G[used_])); shift = np.cumsum([0] + [len(a[0]) for a in part]); L["mid"] = level(*[np.concatenate([a[i] + (shift[n] if i == 3 else 0) for n, a in enumerate(part)]) for i in range(7)])
     meta = {"bones": [[names[k], int(back[names.index(J[names[k]][0])]) if J[names[k]][0] else -1, np.round(J[names[k]][1], 4).tolist()] for k in need], "ends": {n: np.round(J[n][2], 4).tolist() for n in ("head", "hand_l", "hand_r", "middle_03_l", "middle_03_r", "ball_l", "ball_r", "jaw") if n in J and J[n][2] is not None}, "eyes": [np.round(e, 4).tolist() for e in b.eyes]}
     d = {f"{k}.{a}": v for k, l in L.items() for a, v in l.items()}; d["meta"] = json.dumps(meta); d["pic.colour"] = whole(C); d["pic.normal"] = whole(M); d["pic.rough"] = whole(R)
-    np.savez_compressed(f"{out}/{name}.npz", **d); print(name, {k: (len(l["P"]), len(l["F"])) for k, l in L.items()}, len(need), "bones", "tall", round(float(P[:, 1].max()), 2), "cut", round(float((R > .97).mean()), 3))
+    np.savez_compressed(f"{out}/{name}.npz", **d); print(name, {l["name"]: len(a[1]) for l, a in zip(layers, lows)}, {k: (len(l["P"]), len(l["F"])) for k, l in L.items()}, len(need), "bones", "tall", round(float(P[:, 1].max()), 2), "cut", round(float((R > .97).mean()), 3))
 
 
 def chain(J, n):
@@ -251,7 +261,7 @@ FIGURES = {}
 def figure(f): FIGURES[f.__name__.replace("_", "-")] = f; return f
 
 
-for f_ in ("figures.py", "household.py", "uninvited.py"): exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f_)).read())   # the wood's, and the house's
+for f_ in ("figures.py", "household.py", "stand.py", "uninvited.py"): exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f_)).read())   # the wood's, and the house's
 
 
 if __name__ == "__main__":

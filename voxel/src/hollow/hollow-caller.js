@@ -12,13 +12,14 @@ import { gait, posed, reaching, STAND } from "../ride/ride-puppet.js";
 // it is too narrow for it to run it goes along the walls.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t, PI = Math.PI;
 export const FOLDED = .74;
+const near = (leg) => { leg[0] -= .13; return leg; };   // its feet under it, and not wider apart than its coat
 
 const post = (turn, x) => [x, 0, 0, 0, turn, 0], hook = (o, u, f) => [o, u, f, -.9, 0, 0, 0, .52, .8, .4];
 // What it is at rest: the stand; its hooks let down; as tall as it is, and too tall; and how it holds itself once it is after you.
 export const AS_A_STAND = Object.freeze({ hips: [0, 0, 0, 0, 0, 0], spine: [.02, 0, 0], head: [1.25, 0, 0], jaw: [-.05], armL: hook(.20, -.05, .02), armR: hook(.19, -.06, .03), legL: post(1.25, -.215), legR: post(1.05, -.215) });
 export const LET_DOWN = Object.freeze(posed(AS_A_STAND, { armL: [.07, -.985, .05, 0, 0, 0, 0, .06, .20, .1], armR: [.07, -.98, .03, 0, 0, 0, 0, .08, .20, .1], head: [.95, 0, .10], legL: post(.7, -.15), legR: post(.6, -.15) }));
-export const UPRIGHT = Object.freeze({ hips: [0, 0, 0, 0, 0, 0], spine: [.06, 0, 0], head: [.35, 0, .22], jaw: [.05], armL: [.10, -.975, .08, 0, 0, 0, 0, .10, .5, .2], armR: [.10, -.97, .10, 0, 0, 0, 0, .12, .5, .2], legL: [-.10, 0, 0, 0, .25, 0], legR: [-.10, 0, 0, 0, .3, 0] });
-export const STOOPED = Object.freeze({ hips: [0, -.10, -.08, .16, 0, 0], spine: [.72, 0, 0], head: [-.55, 0, .20], jaw: [.12], armL: [.34, -.62, .56, .2, .3, 0, 0, .22, .7, .3], armR: [.30, -.70, .50, .2, .3, 0, 0, .25, .7, .3], legL: [.02, 0, .22, 0, .2, .15], legR: [.05, 0, -.20, 0, .35, .15] });
+export const UPRIGHT = Object.freeze({ hips: [0, 0, 0, 0, 0, 0], spine: [.06, 0, 0], head: [.35, 0, .22], jaw: [.05], armL: [.10, -.975, .08, 0, 0, 0, 0, .10, .5, .2], armR: [.10, -.97, .10, 0, 0, 0, 0, .12, .5, .2], legL: [-.16, 0, 0, 0, .25, 0], legR: [-.16, 0, 0, 0, .3, 0] });
+export const STOOPED = Object.freeze({ hips: [0, -.10, -.08, .16, 0, 0], spine: [.72, 0, 0], head: [-.55, 0, .20], jaw: [.12], armL: [.34, -.62, .56, .2, .3, 0, 0, .22, .7, .3], armR: [.30, -.70, .50, .2, .3, 0, 0, .25, .7, .3], legL: [-.13, 0, .22, 0, .2, .15], legR: [-.11, 0, -.20, 0, .35, .15] });
 
 // The hat: a bowler, old enough to have gone green.
 function bowler(stage) {
@@ -65,7 +66,7 @@ export function createCaller(stage, key = "caller") {
     // Along a passage, by its walls. It runs down the middle, `heading` so, and each wall is `half` a passage away; `v` metres a second; `low` brings it down to your height.
     run(dt, v, { heading, half = .95, low = 0 } = {}) {
       const S = 2.35; me.pace += (v - me.pace) * (1 - Math.exp(-dt * 5)); way.set(Math.sin(heading), 0, Math.cos(heading)); right.set(-way.z, 0, way.x); at.addScaledVector(way, me.pace * dt); me.yaw = heading; me.phase += me.pace * dt / S; const c = Math.cos(me.phase * PI * 2), w = Math.sin(me.phase * PI * 2), go = clamp(me.pace / 2.5), G = gait(me.phase, { stride: S * go, lift: .34 * go, hunch: 0, sway: 0 });
-      a.to({ hips: [.05 * w, -.30 - .20 * low + .05 * Math.cos(me.phase * PI * 4), -.10, .34, -.16 * c * go, .10 * w], spine: [lerp(.62, .92, low), .18 * c * go, -.14 * w], legL: G.legL, legR: G.legR }, 7, .9); a.to({ jaw: [.45 + .55 * Math.abs(Math.sin(me.phase * PI * 4))] }, 10, .7);
+      a.to({ hips: [.05 * w, -.30 - .20 * low + .05 * Math.cos(me.phase * PI * 4), -.10, .34, -.16 * c * go, .10 * w], spine: [lerp(.62, .92, low), .18 * c * go, -.14 * w], legL: near(G.legL), legR: near(G.legR) }, 7, .9); a.to({ jaw: [.45 + .55 * Math.abs(Math.sin(me.phase * PI * 4))] }, 10, .7);
       a.look.head = 1; a.look.square = .55; a.look.tilt = .30 * w; a.wind.copy(way).multiplyScalar(-me.pace * 9);
       for (const h of Object.values(hands)) {
         const spot = (ahead, high, out = V()) => out.copy(at).addScaledVector(way, ahead).addScaledVector(right, h.side * half).setY(at.y + high); if (!h.at) { h.at = spot(h.side > 0 ? 1.1 : .45, 1.8); h.t = 1; }

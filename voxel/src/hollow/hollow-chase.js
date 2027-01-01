@@ -72,7 +72,7 @@ export const CHASE = {
       if (D > SHUT.hand - .1 && D < SHUT.now) {
         // round the corner: its fingers, one after another; and a good deal higher up than you were looking, on its side, its face
         const h = smooth(SHUT.hand, SHUT.hand + .8, D), f = smooth(SHUT.face, SHUT.face + 1.1, D), lean = lerp(.42, 1.10, f); if (s.first("round", true)) { put(-.30, -8.10, back, { ...STOOPED, hips: [0, 0, 0, 0, 0, 0], spine: [.25, 0, 0], head: [0, 0, 0] }, 1); a.settle(); s.say("knuckles", { at: s.at(-.95, 1.9, -9.0), gain: .5 }); }
-        it.at.copy(s.at(lerp(-.30, -.42, f), 0, lerp(-8.10, -8.46, f))); a.to({ spine: [lean, 0, 0], jaw: [lerp(.05, 1.0, smooth(SHUT.now - .75, SHUT.now - .1, D))], legL: [.02, 0, .12, 0, .2, 0], legR: [.05, 0, -.22, 0, .3, 0] }, 2.4, 1); a.look.head = .9 * f; a.look.square = .7 * f; a.look.tilt = -1.15 * f; it.glint = smooth(SHUT.face + .6, SHUT.face + 1.3, D);
+        it.at.copy(s.at(lerp(-.30, -.42, f), 0, lerp(-8.10, -8.46, f))); a.to({ spine: [lean, 0, 0], jaw: [lerp(.05, 1.0, smooth(SHUT.now - .75, SHUT.now - .1, D))], legL: [-.13, 0, .12, 0, .2, 0], legR: [-.11, 0, -.22, 0, .3, 0] }, 2.4, 1); a.look.head = .9 * f; a.look.square = .7 * f; a.look.tilt = -1.15 * f; it.glint = smooth(SHUT.face + .6, SHUT.face + 1.3, D);
         const way = (x, y, zz) => V(x, y, zz).normalize().applyAxisAngle(V(0, 1, 0), yaw); s.reach(a, "armL", s.at(lerp(-.70, -.93, h), 1.84, lerp(-8.95, -9.11, h)), [.1, ...a.wrist("armL", way(-1, .22, .30), way(-.25, .12, -1)), lerp(.05, .42, smooth(SHUT.hand + .8, SHUT.hand + 1.4, D)), .75 + .2 * Math.sin(t * 5), .4], 6, 1); if (now("its face", SHUT.face + .1)) s.say("joints", { at: s.at(-.6, 2.2, -8.8), gain: .5, rate: .8 }); it.tick(); return;
       }
       if (D >= SHUT.now) {
