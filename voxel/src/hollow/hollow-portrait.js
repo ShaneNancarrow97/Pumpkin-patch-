@@ -7,6 +7,7 @@ import { createDouble, FREE } from "./hollow-double.js";
 import { living, sheet } from "./hollow-living.js";
 import { found } from "./hollow-passage.js";
 import { FRAMES, picture } from "./hollow-pictures.js";
+import { gallery } from "./hollow-sitters.js";
 
 // The picture of you.
 //
@@ -32,7 +33,7 @@ const LOWERED = Object.freeze({ ...WAITS, armL: [.34, -.62, .40, .30, .35, 0, -.
 const blend = (a, b, u) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k].map((v, i) => lerp(v, (b[k] ?? a[k])[i], u))]));
 
 export const PASSAGE_2 = {
-  with: [found], from: -.6, to: 99,
+  with: [found, gallery], from: -.6, to: 99,
   play(s) {
     const { set, stage, gentle } = s, yaw = set.frame.yaw, on = yaw + PI, L = gentle ? EARS : SITS, { mate, own } = s, other = stage.voice === "f" ? "mate-m" : "mate-f", twin = createDouble(stage, s.id).layer(UNSEEN), pal = stage.models.has(other) ? createDouble(stage, `${s.id} friend`, { who: other, torch: false }).layer(UNSEEN) : null, b = createButler(stage, s.id), it = createCaller(stage, s.id), lamps = set.lamps, place = (x, y, z) => s.at(x, y, z), lampAt = (i) => lamps[i].at.clone().applyMatrix4(set.group.matrixWorld);
     // --- the picture: as wide as you could reach, in the place of the clock
@@ -55,22 +56,23 @@ export const PASSAGE_2 = {
     const faces = () => { front = true; art.hides.length = 0; art.hides.push(set.door?.hands.group, mate?.a.mesh, mate?.lantern); pal?.show(true); if (pal) { pal.a.look.at = pal.gaze; pal.a.look.head = .7; } };
     const sit = (dt, v) => { if (!pal) return; pal.at.copy(both(POSED.friend[0], POSED.friend[1])); pal.yaw = on + .22; pal.still(); pal.a.to(v > 0 ? { ...SAT, ...blend({ jaw: SAT.jaw, lids: SAT.lids, head: SAT.head }, AGHAST, v) } : SAT, 5, 1); pal.gaze.copy(art.eye.position); };
     s.late(() => { twin.after(); pal?.after(); }); s.late((dt, t) => b.after(dt, t)); s.late(() => it.after());
+    const among = s.bought("whispering-portraits") ? gallery(s, it) : null;   // and, if the house has them, the others
     const step = (x, z, gain) => s.say("step-carpet", { at: place(x, .05, z), gain });
 
     return (d, dt, t) => {
       eye.copy(stage.camera.position); mine.copy(s.me());
       if (s.first("hung", true)) { found(s, { pictures: { 0: { show: "lawn3" }, 1: { show: "lodger" }, 2: { show: "lawn2" }, 3: { show: "chair", roll: .10 } }, lamps: gentle ? [1, 1, 1, 1, 1] : [1, .8, 1, .8, 1] }); set.dummies.forEach((o) => { o.open(0); o.try(0); }); set.clock.visible = set.face.visible = false; pic.g.visible = true; art.sheet = cloth; art.hides.push(set.door?.hands.group); art.on = true; twin.show(true); twin.follow(dt); twin.a.settle(); it.tone = .42; it.show(true); it.put(place(-1.34, 0, -10.58), yaw + .30, AS_A_STAND, FOLDED); }
       const X = s.halt("there", FAR, gentle ? 3.2 : 4.6), T = s.halt("before it", BEFORE, (v) => v > L.go), past = T > L.go, now = (name, when) => s.first(name, T >= when && T < when + 1.2), far = s.at(.0, 1.62, END + .1);
-      it.tick(); if (follow) twin.follow(dt); else twin.still();
+      it.tick(); if (follow) twin.follow(dt); else twin.still(); const held = among?.(d, dt, t);
 
       // --- two people, a good way ahead
       if (T < 0) {
         s.dread(.22 + .30 * smooth(1, 8, d)); s.walk(d < 2 ? .85 : .72); gap = AFAR; if (s.first("behind", d > -.55)) mate?.go({ ahead: 1.05, side: .50, file: false });
-        if (d > -.2) s.look(far, d < 3 ? .95 : .8, 1.3, .3); s.zoom(27 * smooth(.9, FAR, d) * (1 - .7 * smooth(FAR + .4, FAR + 2.4, d))); s.hush(d > .6 ? .55 : .2);
+        if (d > -.2 && !held && !(among && d > 1.95 && d < 4.3)) s.look(far, d < 3 ? .95 : .8, 1.3, .3); s.zoom(27 * smooth(.9, FAR, d) * (1 - .7 * smooth(FAR + .4, FAR + 2.4, d))); s.hush(d > .6 ? .55 : .2);
         if (X >= 0 && X < 30) { if (s.first("who", X > .7)) s.partner("whos-that"); if (s.first("lift", X > 1.9)) mate?.lift(1.8); if (s.first("lifted", X > 2.6 && !gentle)) s.mine("gasp", .4); }
         // the lamps behind you go out as you pass them, and do not say so; you can see it in the picture
         if (!gentle) { for (const [i, when] of [[0, 3.6], [1, 4.3], [3, 6.9]]) if (s.first(`lamp ${i}`, d > when)) { lamps[i].now(0, .5); s.say("gas-out", { at: lampAt(i), gain: .30 }); } }
-        if (s.first("falls", d > 4.05 && d < 6)) { fell = t; } if (fell !== null && t - fell < 3) { if (set.frames[1].drop(t - fell)) { s.say("picture", { at: place(-.9, .3, -3.45), gain: .9 }); s.fright(gentle ? .25 : .42, { at: place(-.9, .5, -3.45), left: false }); } if (t - fell > .55 && t - fell < 1.9) s.look(place(-.9, .5, -3.45), .9, 2.4, .5); }
+        if (!among && s.first("falls", d > 4.05 && d < 6)) { fell = t; } if (fell !== null && t - fell < 3) { if (set.frames[1].drop(t - fell)) { s.say("picture", { at: place(-.9, .3, -3.45), gain: .9 }); s.fright(gentle ? .25 : .42, { at: place(-.9, .5, -3.45), left: false }); } if (t - fell > .55 && t - fell < 1.9) s.look(place(-.9, .5, -3.45), .9, 2.4, .5); }
         if (s.first("strokes", d > 5.6 && d < 8)) s.say("bristle", { at: place(.1, 1.5, -d + 2.6), gain: 1.1 });
         return;
       }
