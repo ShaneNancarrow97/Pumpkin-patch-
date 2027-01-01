@@ -94,10 +94,18 @@ export function createWalker(stage, name, key = "mate") {
   return me;
 }
 
-// Your own legs, which you only see when you look for them. They go as you go.
+// Your own legs, which you only see when you look for them. They go as you go. And when you look straight down there is nothing of you in the way: only your boots, and what you are standing on.
+function booted(geometry, bones, { high = .30, over = .09 } = {}) {
+  const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(geometry.attributes)) g.setAttribute(n, n === "uv" ? a : a.clone()); const { position: P, normal: N, shade: S, skinIndex: J, skinWeight: W } = g.attributes, I = geometry.index.array, keep = [], gone = new Uint8Array(P.count), leg = ["l", "r"].map((k) => { const i = bones.findIndex(([n]) => n === `calf_${k}`), a = bones[i][2], b = bones.find(([n]) => n === `foot_${k}`)[2], t = clamp((high - b[1]) / (a[1] - b[1])); return { i, x: lerp(b[0], a[0], t), z: lerp(b[2], a[2], t) }; });
+  for (let i = 0; i < P.count; i++) { const t = (P.getY(i) - high) / over; if (t <= 0) continue; if (t > 1.3) gone[i] = 1; const c = leg[P.getX(i) > 0 ? 0 : 1], a = Math.min(1, t) * Math.PI / 2, x = P.getX(i) - c.x, z = P.getZ(i) - c.z, r = Math.hypot(x, z) || 1, k = Math.max(0, 1 - t * 3); P.setXYZ(i, c.x + x * Math.cos(a), high + .03 * Math.sin(a), c.z + z * Math.cos(a)); N.setXYZ(i, x / r * Math.cos(a), Math.sin(a), z / r * Math.cos(a)); S.setXYZ(i, S.getX(i) * k, S.getY(i) * k, S.getZ(i) * k); J.setXYZW(i, c.i, 0, 0, 0); W.setXYZW(i, 1, 0, 0, 0); }
+  for (let i = 0; i < I.length; i += 3) if (!gone[I[i]] && !gone[I[i + 1]] && !gone[I[i + 2]]) keep.push(I[i], I[i + 1], I[i + 2]); g.setIndex(keep); g.boundingSphere = geometry.boundingSphere; return g;
+}
 export function createOwnLegs(stage) {
-  const kin = stage.voice === "f" ? "mate-f" : "mate-m"; if (!stage.models.has(kin)) return null; const a = stage.actor(kin, "own"), b = a.info.bones, F = V(); a.mesh.geometry = belowTheWaist(a.mesh.geometry, b, b.find(([n]) => n === "pelvis")[2][1] - .01, { over: .17, rise: .055 }); a.twitch = 0;
-  return { a, hidden: false, tick() { const on = !this.hidden && stage.crouch < .12 && !stage.dream; if (a.mesh.visible !== on) { a.show(on); a.settle(); } if (!on) return; const { out, speed } = stage, run = smooth(.05, .5, Math.abs(speed)), o = stage.walk.on(stage.along); F.set(-Math.sin(out.yaw), 0, -Math.cos(out.yaw)); a.root.position.copy(out.at).addScaledVector(F, -.14); a.root.position.y = o.y; a.root.rotation.set(0, out.yaw + Math.PI, 0); const g = gait(stage.stride, { stride: run * 1.42 * (1 + .35 * clamp(speed - 1.2)), lift: run * lerp(.09, .20, clamp(speed - 1.2)), hunch: .06 }); a.to(posed(STAND, { hips: g.hips, spine: g.spine, legL: this.left ?? g.legL, legR: this.right ?? g.legR }), 12, 1); } };
+  const kin = stage.voice === "f" ? "mate-f" : "mate-m"; if (!stage.models.has(kin)) return null; const a = stage.actor(kin, "own"), b = a.info.bones, F = V(), boots = booted(a.mesh.geometry, b), legs = belowTheWaist(a.mesh.geometry, b, b.find(([n]) => n === "pelvis")[2][1] - .01, { over: .17, rise: .055, dark: true }); a.mesh.geometry = legs; a.mesh.material.defines.SHADED = 1; a.mesh.material.needsUpdate = true; a.twitch = 0;
+  return { a, hidden: false, left: null, right: null, tick() {
+    const on = !this.hidden && stage.crouch < .12 && !stage.dream; if (a.mesh.visible !== on) { a.show(on); a.settle(); } if (!on) return; const { out, speed } = stage, steep = stage.camera.getWorldDirection(F).y < -.74, run = smooth(.05, .5, Math.abs(speed)), o = stage.walk.on(stage.along); a.mesh.geometry = steep ? boots : legs; F.set(-Math.sin(out.yaw), 0, -Math.cos(out.yaw)); a.root.position.copy(out.at).addScaledVector(F, steep ? -.08 : -.14); a.root.position.y = o.y; a.root.rotation.set(0, out.yaw + Math.PI, 0);
+    const g = gait(stage.stride, { stride: run * 1.42 * (1 + .35 * clamp(speed - 1.2)), lift: run * lerp(.09, .20, clamp(speed - 1.2)), hunch: .06 }); a.to(posed(STAND, { hips: g.hips, spine: g.spine, legL: this.left ?? g.legL, legR: this.right ?? g.legR }), 12, 1);
+  } };
 }
 
 export function createHouseCompany(stage) {
@@ -114,7 +122,7 @@ export function createHouseCompany(stage) {
 export function houseHelpers(s, set) {
   const { stage } = s, halts = new Map(), low = { to: 0 };
   return {
-    mate: s.company?.mate ?? stage.cues?.company?.mate ?? null, own: null,
+    mate: s.company?.mate ?? stage.cues?.company?.mate ?? null, own: s.company?.own ?? stage.cues?.company?.own ?? null,
     // Metres past the threshold, and how long ago you came to stand at `at`: -1 until you do. You go on again after so many seconds, or when `done(T)` says so.
     get past() { return stage.along - set.along; },
     halt(name, at, done) { let h = halts.get(name); const d = stage.along - set.along; if (!h) { h = { from: null, over: false }; halts.set(name, h); if (d > at + .35) { h.over = true; h.from = stage.time - 999; } } if (!h.over) stage.way.stand = Math.min(stage.way.stand ?? Infinity, set.along + at); if (h.from === null && d > at - .03) h.from = stage.time; const T = h.from === null ? -1 : stage.time - h.from; if (!h.over && T >= 0 && (typeof done === "function" ? done(T) : T >= done)) h.over = true; return T; },

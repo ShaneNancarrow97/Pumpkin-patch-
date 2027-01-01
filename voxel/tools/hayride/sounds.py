@@ -99,18 +99,26 @@ HOUSE = {
     "joints": "012", "clack": "012", "wall-slap": "0123", "caller-scream": "102", "squeak": "210", "jingle": "01", "honk": "0", "trunk": "10", "crank": "0", "clown-scream": "201",
     "knuckles": "012", "clank": "120", "bellow": "210", "snuffle": "01", "sparks": "01", "rock": "012", "tap-torch": "12", "gas-out": "01", "picture": "01",
     "planchette": "01", "hand-bell": "10", "bolt": "0",
+    "nail-drum": "01", "stretch": "01", "dragged": "1", "lamp-off": "01", "house-turns": "01", "lullaby": "0", "glass-sing": "01", "above": "01", "marble": "10", "fall": "01",
+    "splinter": "10", "door-ram": "01", "spin-silk": "01",
 }
 # A take that holds several steps, ticks or blows is cut up into them, so that the scene can time each: (take, the second it begins).
 APART = {
     "step-boards": ("step-boards", [(0, .80), (0, 1.30), (1, .82), (1, 1.41), (1, 2.25), (2, .98), (2, 1.96), (3, .76), (3, 1.76)]),
     "step-tiles": ("step-tiles", [(0, 1.26), (1, .91), (2, .97), (3, .73)]), "step-stone": ("step-stone", [(0, .68), (1, .68), (2, .65), (3, .80)]),
     "step-water": ("step-water", [(0, .18), (1, .35), (2, .54)]), "tick": ("clock", [(0, .20), (0, 1.26), (0, 2.18), (0, 3.28)]), "blow": ("pound", [(1, 1.98)]),
+    "nail": ("nail-tap", [(1, .47), (1, 1.18), (1, 1.87), (1, 2.78), (1, 3.50), (1, 4.34)]),
 }
-HOUSE_LOOPS = {"room": "0", "wet-breath": "0", "gramophone": "0", "rain-glass": "0"}
+HOUSE_LOOPS = {"room": "0", "wet-breath": "0", "gramophone": "0", "rain-glass": "0", "velvet": "1", "many-legs": "0"}
 HOUSE_SAID = {
     "say7": [("butler-who", 1), ("coat-stand", 1), ("stand-moved", 2), ("been-here", 1)],
     "say8": [("lights-gone", 1), ("hit-it", 2), ("only-a-toy", 1), ("a-dummy", 1), ("thats-us", 1)],
     "cry5": [("locked", 2), ("over-here", 1)],
+    "say9": [("lost-it", 1), ("breath-back", 2), ("a-branch", 1), ("come-on", 2), ("what-room", 2)],
+    "say10": [("go-home", 1), ("is-that-you", 1), ("what-branch", 1), ("that-room", 1), ("hello", 1)],
+    "say11": [("you-fell", 2), ("foot-caught", 2), ("try-that", 1), ("still-moving", 1), ("dont-move", 1)],
+    "say12": [("behind-us", 1), ("the-mirror", 1), ("dont-look-up", 1), ("hide", 2), ("lost-you", 1)],
+    "cry6": [("shut-it", 2), ("no-no", 2), ("where-are-you", 1)],
     "butler": [("butler-expecting", 1), ("butler-way", 1), ("butler-step", 1), ("butler-again", 1)],
     "clown": [("clown-guess", 2), ("clown-peek", 1)],
 }
@@ -118,6 +126,7 @@ SHARP.update({"caller-scream": 13, "clown-scream": 12, "bellow": 16, "wall-screa
 RING.update({
     "scrape": 3.4, "paper": 3.6, "door-creak": 2.6, "step-boards": .46, "step-carpet": .5, "step-tiles": .55, "step-stone": .62, "step-water": .95, "tick": .3, "blow": .9,
     "joints": 5.2, "squeak": .95, "crank": 2.8, "bellow": 4.6, "clown-scream": 3.4, "snuffle": 4, "sparks": 5, "tap-torch": .6, "picture": 3, "clack": .5, "jingle": .8,
+    "nail": .55, "nail-drum": 5.2, "stretch": 9.6, "dragged": 9.4, "lamp-off": 2.6, "house-turns": 8, "lullaby": 14.6, "glass-sing": 6.4, "above": 13.4, "marble": 4.4, "fall": 1.5, "splinter": 2.1, "door-ram": 1.5, "spin-silk": 7,
 })
 VOICES = {
     "butler": ("Silas", "ynn8KJEA6ppmo0QnMgHg"), "clown": ("Clowny", "UafGxvF2q1XMC9Qy4tPR"),

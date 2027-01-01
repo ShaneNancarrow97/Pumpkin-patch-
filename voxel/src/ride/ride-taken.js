@@ -18,10 +18,11 @@ const TAIL = 5.8, CRAWL = .7, NEAR = .92, ARMS = 11, SIZE = 1.1;
 
 // Your own body from the waist down, which is what you see of it when you look at your boots.
 // What was above is drawn in to a round of jumper, so that you never look into an empty sleeve of yourself.
-export function belowTheWaist(geometry, bones, waist, { over = .20, rise = .07 } = {}) {
-  const g = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(geometry.attributes)) g.setAttribute(n, ["position", "normal", "skinIndex", "skinWeight"].includes(n) ? a.clone() : a);
+// (`dark`: and that is lost in your own shadow)
+export function belowTheWaist(geometry, bones, waist, { over = .20, rise = .07, dark = false } = {}) {
+  const g = new THREE.BufferGeometry(), own = ["position", "normal", "skinIndex", "skinWeight", ...dark ? ["shade"] : []]; for (const [n, a] of Object.entries(geometry.attributes)) g.setAttribute(n, own.includes(n) ? a.clone() : a);
   const I = geometry.index.array, { position: P, normal: N, skinIndex: J, skinWeight: W } = g.attributes, off = bones.map(([n]) => /^(upperarm|lowerarm|hand|neck|head|jaw|eye|lid|hair|thumb|index|middle|ring|pinky)/.test(n)), hip = bones.findIndex(([n]) => n === "pelvis"), gone = new Uint8Array(P.count), keep = [];
-  for (let i = 0; i < P.count; i++) { let w = 0; for (let q = 0; q < 4; q++) if (off[J.getComponent(i, q)]) w += W.getComponent(i, q); if (w > .3) gone[i] = 1; const t = (P.getY(i) - waist) / over; if (t <= 0) continue; if (t > 1.25) gone[i] = 1; const a = Math.min(1, t) * Math.PI / 2, x = P.getX(i), z = P.getZ(i), r = Math.hypot(x, z) || 1; P.setXYZ(i, x * Math.cos(a), waist + rise * Math.sin(a), z * Math.cos(a)); N.setXYZ(i, x / r * Math.cos(a), Math.sin(a), z / r * Math.cos(a)); J.setXYZW(i, hip, 0, 0, 0); W.setXYZW(i, 1, 0, 0, 0); }
+  for (let i = 0; i < P.count; i++) { let w = 0; for (let q = 0; q < 4; q++) if (off[J.getComponent(i, q)]) w += W.getComponent(i, q); if (w > .3) gone[i] = 1; const t = (P.getY(i) - waist) / over; if (t <= 0) continue; if (t > 1.25) gone[i] = 1; const a = Math.min(1, t) * Math.PI / 2, x = P.getX(i), z = P.getZ(i), r = Math.hypot(x, z) || 1; P.setXYZ(i, x * Math.cos(a), waist + rise * Math.sin(a), z * Math.cos(a)); N.setXYZ(i, x / r * Math.cos(a), Math.sin(a), z / r * Math.cos(a)); J.setXYZW(i, hip, 0, 0, 0); W.setXYZW(i, 1, 0, 0, 0); if (dark) { const S = g.attributes.shade, k = Math.max(0, 1 - t * 3); S.setXYZ(i, S.getX(i) * k, S.getY(i) * k, S.getZ(i) * k); } }
   for (let i = 0; i < I.length; i += 3) if (!gone[I[i]] && !gone[I[i + 1]] && !gone[I[i + 2]]) keep.push(I[i], I[i + 1], I[i + 2]);
   g.setIndex(keep); g.boundingSphere = geometry.boundingSphere; return g;
 }

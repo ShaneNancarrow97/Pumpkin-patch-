@@ -33,3 +33,20 @@ export function cloth(material, nu, nv, { tone = [1, 1, 1], shade = null, per = 
     g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true; return this;
   } };
 }
+
+// What somebody is like through a sheet. Their shape as seen from the front is taken down once, a grid of how far each place stands out; and then cloth is drawn tight over it, which
+// touches only where it must and goes straight from there to the next. `box` [x0, x1, y0, y1] is what is taken of them, `base` how far back the sheet hangs, and `frame` turns them first.
+// `high(x, y)` tells how far the sheet is pushed out, x and y from the middle of the box; `open` lets the cloth be sucked into a mouth.
+export function relief(geometry, { box, base = 0, frame = null, cells = 52, margin = .7, slack = 1 } = {}) {
+  const [x0, x1, y0, y1] = box, wide = (x1 - x0) * (1 + margin * 2), tall = (y1 - y0) * (1 + margin * 2), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, step = Math.max(wide, tall) / cells, nx = Math.ceil(wide / step) + 1, ny = Math.ceil(tall / step) + 1, P = geometry.attributes.position, I = geometry.index, H = new Float32Array(nx * ny), v = new THREE.Vector3(), Q = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); if (frame) v.applyMatrix4(frame); Q[i * 3] = v.x; Q[i * 3 + 1] = v.y; Q[i * 3 + 2] = v.z - base; }
+  for (let t = 0; t < I.count; t += 3) {
+    const a = I.getX(t) * 3, b = I.getX(t + 1) * 3, c = I.getX(t + 2) * 3; if (Math.min(Q[a], Q[b], Q[c]) < x0 || Math.max(Q[a], Q[b], Q[c]) > x1 || Math.min(Q[a + 1], Q[b + 1], Q[c + 1]) < y0 || Math.max(Q[a + 1], Q[b + 1], Q[c + 1]) > y1) continue;
+    const X = (k) => (Q[k] - cx) / step + (nx - 1) / 2, Y = (k) => (Q[k + 1] - cy) / step + (ny - 1) / 2, ax = X(a), ay = Y(a), bx = X(b), by = Y(b), ux = X(c), uy = Y(c), area = (bx - ax) * (uy - ay) - (by - ay) * (ux - ax);
+    for (const k of [a, b, c]) { const i = Math.round(X(k)), j = Math.round(Y(k)); H[j * nx + i] = Math.max(H[j * nx + i], Q[k + 2]); } if (Math.abs(area) < 1e-6) continue;
+    for (let j = Math.ceil(Math.min(ay, by, uy)); j <= Math.max(ay, by, uy); j++) for (let i = Math.ceil(Math.min(ax, bx, ux)); i <= Math.max(ax, bx, ux); i++) { const p = ((bx - i) * (uy - j) - (by - j) * (ux - i)) / area, q = ((ux - i) * (ay - j) - (uy - j) * (ax - i)) / area, r = 1 - p - q; if (p < -.001 || q < -.001 || r < -.001) continue; H[j * nx + i] = Math.max(H[j * nx + i], p * Q[a + 2] + q * Q[b + 2] + r * Q[c + 2]); }
+  }
+  // drawn tight: nowhere lower than what is under it, and everywhere else half way between its neighbours
+  const G = H.slice(); for (let n = 0; n < 220; n++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = j * nx + i, flat = (G[o - 1] + G[o + 1] + G[o - nx] + G[o + nx]) / 4; G[o] = Math.max(H[o] * slack, G[o] + 1.5 * (flat - G[o])); }
+  return { nx, ny, step, grid: G, wide, tall, high(x, y) { const a = x / step + (nx - 1) / 2, b = y / step + (ny - 1) / 2; if (a < 0 || b < 0 || a >= nx - 1 || b >= ny - 1) return 0; const i = Math.floor(a), j = Math.floor(b), p = a - i, q = b - j, o = j * nx + i; return (G[o] * (1 - p) + G[o + 1] * p) * (1 - q) + (G[o + nx] * (1 - p) + G[o + nx + 1] * p) * q; } };
+}

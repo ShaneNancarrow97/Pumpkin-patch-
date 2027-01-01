@@ -689,6 +689,174 @@
    "asked": "Heavy iron bolt sliding across a door, one hard clack, indoors"
   },
   {
+   "sound": "nail-drum",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Many long hard fingernails drumming on a window pane, faster and harder, glass rattling in its old wooden frame, close, indoors, dry"
+  },
+  {
+   "sound": "nail-drum",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Many long hard fingernails drumming on a window pane, faster and harder, glass rattling in its old wooden frame, close, indoors, dry"
+  },
+  {
+   "sound": "stretch",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "An old wooden house being pulled longer and longer like rubber, deep timber groaning and creaking that keeps rising and rising, ten seconds, ominous, no music"
+  },
+  {
+   "sound": "stretch",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "An old wooden house being pulled longer and longer like rubber, deep timber groaning and creaking that keeps rising and rising, ten seconds, ominous, no music"
+  },
+  {
+   "sound": "dragged",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A person dragged very fast by the feet along a wooden corridor, clothes and heels scraping, bumping, hands slapping at the boards, moving away into the distance, no voice"
+  },
+  {
+   "sound": "lamp-off",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One big heavy lamp switching off with a deep clunk in an endless corridor, long dark echo"
+  },
+  {
+   "sound": "lamp-off",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One big heavy lamp switching off with a deep clunk in an endless corridor, long dark echo"
+  },
+  {
+   "sound": "house-turns",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A whole old house slowly rolling upside down, timbers groaning, china sliding and smashing, furniture tumbling, deep rumble, nine seconds, no music"
+  },
+  {
+   "sound": "house-turns",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A whole old house slowly rolling upside down, timbers groaning, china sliding and smashing, furniture tumbling, deep rumble, nine seconds, no music"
+  },
+  {
+   "sound": "lullaby",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A woman humming a slow wordless lullaby, slightly out of tune, far away at the end of a corridor, lonely and eerie, no instruments"
+  },
+  {
+   "sound": "glass-sing",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Wet finger circling the rim of a crystal glass, one thin high ringing tone slowly swelling, eerie, dry, no music"
+  },
+  {
+   "sound": "glass-sing",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Wet finger circling the rim of a crystal glass, one thin high ringing tone slowly swelling, eerie, dry, no music"
+  },
+  {
+   "sound": "above",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Slow bare footsteps walking across the floor of the room above, heard through an old ceiling, boards creaking, a little dust falling, indoors"
+  },
+  {
+   "sound": "above",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Slow bare footsteps walking across the floor of the room above, heard through an old ceiling, boards creaking, a little dust falling, indoors"
+  },
+  {
+   "sound": "marble",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A glass marble dropped on old floorboards, bouncing a few times, then rolling slowly towards you and stopping, close, silent room"
+  },
+  {
+   "sound": "marble",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A glass marble dropped on old floorboards, bouncing a few times, then rolling slowly towards you and stopping, close, silent room"
+  },
+  {
+   "sound": "fall",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A person falls flat on floorboards, one heavy thud and the breath knocked out of them, close, indoors, dry"
+  },
+  {
+   "sound": "fall",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A person falls flat on floorboards, one heavy thud and the breath knocked out of them, close, indoors, dry"
+  },
+  {
+   "sound": "splinter",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A wooden door panel bursting apart from the other side, one violent crack, planks splitting, splinters and chips scattering on the floor, close, indoors, dry"
+  },
+  {
+   "sound": "splinter",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A wooden door panel bursting apart from the other side, one violent crack, planks splitting, splinters and chips scattering on the floor, close, indoors, dry"
+  },
+  {
+   "sound": "door-ram",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A huge heavy animal throws itself against the other side of a wooden door, one massive slam, door jumping in its frame, hinges and lock rattling, close, indoors"
+  },
+  {
+   "sound": "door-ram",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A huge heavy animal throws itself against the other side of a wooden door, one massive slam, door jumping in its frame, hinges and lock rattling, close, indoors"
+  },
+  {
+   "sound": "spin-silk",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Giant spider winding sticky silk round and round a body, wet threads pulled and stretched in a quick steady rhythm, close, dry room"
+  },
+  {
+   "sound": "spin-silk",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Giant spider winding sticky silk round and round a body, wet threads pulled and stretched in a quick steady rhythm, close, dry room"
+  },
+  {
    "sound": "room",
    "take": 0,
    "generation": null,
@@ -715,6 +883,20 @@
    "generation": null,
    "model": "eleven_text_to_sound_v3",
    "asked": "Rain running down old window panes at night, heard from inside, steady"
+  },
+  {
+   "sound": "velvet",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Something enormous breathing very slowly behind heavy velvet curtains, thick cloth moving in and out, close, dark, dry"
+  },
+  {
+   "sound": "many-legs",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Many big spiders clambering over old furniture, hundreds of hard pointed legs ticking on wood, scratching wallpaper, a chair scraping, in a closed room, dry"
   },
   {
    "sound": "step-boards",
@@ -890,6 +1072,48 @@
    "generation": null,
    "model": "eleven_text_to_sound_v3",
    "asked": "Fists pounding hard on a heavy wooden door from the other side, three violent blows, close"
+  },
+  {
+   "sound": "nail",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One long fingernail taps slowly on an old window pane, three separate taps with pauses between them, close, in a silent room at night. Dry, realistic, no music."
+  },
+  {
+   "sound": "nail",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One long fingernail taps slowly on an old window pane, three separate taps with pauses between them, close, in a silent room at night. Dry, realistic, no music."
+  },
+  {
+   "sound": "nail",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One long fingernail taps slowly on an old window pane, three separate taps with pauses between them, close, in a silent room at night. Dry, realistic, no music."
+  },
+  {
+   "sound": "nail",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One long fingernail taps slowly on an old window pane, three separate taps with pauses between them, close, in a silent room at night. Dry, realistic, no music."
+  },
+  {
+   "sound": "nail",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One long fingernail taps slowly on an old window pane, three separate taps with pauses between them, close, in a silent room at night. Dry, realistic, no music."
+  },
+  {
+   "sound": "nail",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One long fingernail taps slowly on an old window pane, three separate taps with pauses between them, close, in a silent room at night. Dry, realistic, no music."
   },
   {
    "sound": "butler-who-f",
@@ -1175,6 +1399,1137 @@
    "cut": [
     3.41,
     4.38
+   ]
+  },
+  {
+   "sound": "lost-it-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.23,
+    1.48
+   ]
+  },
+  {
+   "sound": "breath-back-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.29,
+    4.54
+   ]
+  },
+  {
+   "sound": "a-branch-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    5.38,
+    6.21
+   ]
+  },
+  {
+   "sound": "come-on-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    6.46,
+    8.62
+   ]
+  },
+  {
+   "sound": "what-room-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    9.35,
+    11.45
+   ]
+  },
+  {
+   "sound": "lost-it-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.17,
+    1.38
+   ]
+  },
+  {
+   "sound": "breath-back-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.27,
+    4.49
+   ]
+  },
+  {
+   "sound": "a-branch-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    5.38,
+    6.11
+   ]
+  },
+  {
+   "sound": "come-on-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    6.38,
+    8.5
+   ]
+  },
+  {
+   "sound": "what-room-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    9.23,
+    11.21
+   ]
+  },
+  {
+   "sound": "lost-it-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.14,
+    1.27
+   ]
+  },
+  {
+   "sound": "breath-back-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    2.37,
+    4.73
+   ]
+  },
+  {
+   "sound": "a-branch-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    5.59,
+    6.99
+   ]
+  },
+  {
+   "sound": "come-on-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    7.76,
+    9.28
+   ]
+  },
+  {
+   "sound": "what-room-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    10.1,
+    12.27
+   ]
+  },
+  {
+   "sound": "lost-it-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.14,
+    1.26
+   ]
+  },
+  {
+   "sound": "breath-back-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    2.27,
+    4.54
+   ]
+  },
+  {
+   "sound": "a-branch-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    5.36,
+    6.67
+   ]
+  },
+  {
+   "sound": "come-on-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    7.46,
+    9.05
+   ]
+  },
+  {
+   "sound": "what-room-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [out of breath] I think we lost it. [long pause] [whispers] Me too. Just get your breath back. [long pause] [whispers] It's only a branch. [long pause] [panicked] [shouting] Come on! Come o",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    10.13,
+    12.36
+   ]
+  },
+  {
+   "sound": "go-home-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.15,
+    1.61
+   ]
+  },
+  {
+   "sound": "is-that-you-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.35,
+    3.29
+   ]
+  },
+  {
+   "sound": "what-branch-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    4.3,
+    5.46
+   ]
+  },
+  {
+   "sound": "that-room-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    6.5,
+    7.84
+   ]
+  },
+  {
+   "sound": "hello-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    8.77,
+    9.4
+   ]
+  },
+  {
+   "sound": "go-home-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.14,
+    1.61
+   ]
+  },
+  {
+   "sound": "is-that-you-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.44,
+    3.38
+   ]
+  },
+  {
+   "sound": "what-branch-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    4.58,
+    5.73
+   ]
+  },
+  {
+   "sound": "that-room-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    6.99,
+    8.41
+   ]
+  },
+  {
+   "sound": "hello-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    9.4,
+    10.01
+   ]
+  },
+  {
+   "sound": "go-home-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.14,
+    1.67
+   ]
+  },
+  {
+   "sound": "is-that-you-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    2.85,
+    3.67
+   ]
+  },
+  {
+   "sound": "what-branch-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    5.13,
+    6.16
+   ]
+  },
+  {
+   "sound": "that-room-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    7.48,
+    8.83
+   ]
+  },
+  {
+   "sound": "hello-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    10.03,
+    10.6
+   ]
+  },
+  {
+   "sound": "go-home-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.14,
+    1.78
+   ]
+  },
+  {
+   "sound": "is-that-you-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    3.18,
+    4.05
+   ]
+  },
+  {
+   "sound": "what-branch-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    5.59,
+    6.59
+   ]
+  },
+  {
+   "sound": "that-room-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    8.12,
+    9.48
+   ]
+  },
+  {
+   "sound": "hello-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [shaky] I want to go home. [long pause] [whispers] [nervous] Is that you? [long pause] [whispers] [slowly] [scared] What branch? [long pause] [whispers] [trembling voice] We were in that ro",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    10.83,
+    11.38
+   ]
+  },
+  {
+   "sound": "you-fell-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.14,
+    1.73
+   ]
+  },
+  {
+   "sound": "foot-caught-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.92,
+    4.79
+   ]
+  },
+  {
+   "sound": "try-that-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    6.08,
+    7.0
+   ]
+  },
+  {
+   "sound": "still-moving-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    8.15,
+    9.62
+   ]
+  },
+  {
+   "sound": "dont-move-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    10.73,
+    11.47
+   ]
+  },
+  {
+   "sound": "you-fell-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.13,
+    1.66
+   ]
+  },
+  {
+   "sound": "foot-caught-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    2.54,
+    4.38
+   ]
+  },
+  {
+   "sound": "try-that-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    5.54,
+    6.5
+   ]
+  },
+  {
+   "sound": "still-moving-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    7.46,
+    8.89
+   ]
+  },
+  {
+   "sound": "dont-move-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    9.79,
+    10.5
+   ]
+  },
+  {
+   "sound": "you-fell-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.24,
+    1.91
+   ]
+  },
+  {
+   "sound": "foot-caught-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    3.0,
+    4.83
+   ]
+  },
+  {
+   "sound": "try-that-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    5.96,
+    6.97
+   ]
+  },
+  {
+   "sound": "still-moving-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    8.03,
+    9.46
+   ]
+  },
+  {
+   "sound": "dont-move-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [worried] Get up. You fell. [long pause] [whispers] Hang on. My foot's caught. [long pause] [whispers] [nervous] Try that door. [long pause] [whispers] [horrified] That one's still moving. ",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    10.46,
+    11.18
+   ]
+  },
+  {
+   "sound": "behind-us-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.16,
+    1.51
+   ]
+  },
+  {
+   "sound": "the-mirror-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.2,
+    3.17
+   ]
+  },
+  {
+   "sound": "dont-look-up-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    4.11,
+    4.92
+   ]
+  },
+  {
+   "sound": "hide-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    5.74,
+    6.95
+   ]
+  },
+  {
+   "sound": "lost-you-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    8.08,
+    9.28
+   ]
+  },
+  {
+   "sound": "behind-us-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.17,
+    1.51
+   ]
+  },
+  {
+   "sound": "the-mirror-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.29,
+    3.2
+   ]
+  },
+  {
+   "sound": "dont-look-up-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    4.16,
+    4.9
+   ]
+  },
+  {
+   "sound": "hide-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    5.75,
+    6.95
+   ]
+  },
+  {
+   "sound": "lost-you-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    7.92,
+    9.03
+   ]
+  },
+  {
+   "sound": "behind-us-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.18,
+    1.45
+   ]
+  },
+  {
+   "sound": "the-mirror-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    2.23,
+    3.2
+   ]
+  },
+  {
+   "sound": "dont-look-up-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    4.19,
+    5.01
+   ]
+  },
+  {
+   "sound": "hide-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    5.82,
+    8.25
+   ]
+  },
+  {
+   "sound": "lost-you-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    8.49,
+    9.89
+   ]
+  },
+  {
+   "sound": "behind-us-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.15,
+    1.46
+   ]
+  },
+  {
+   "sound": "the-mirror-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    2.45,
+    3.44
+   ]
+  },
+  {
+   "sound": "dont-look-up-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    4.65,
+    5.39
+   ]
+  },
+  {
+   "sound": "hide-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    6.46,
+    9.13
+   ]
+  },
+  {
+   "sound": "lost-you-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [scared] Who's that behind us? [long pause] [whispers] [terrified] Look in the mirror. [long pause] [whispers] [scared] Don't look up. [long pause] [whispers] [urgent] Hide. Hide! [long pau",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    9.66,
+    10.77
+   ]
+  },
+  {
+   "sound": "shut-it-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic] Shut it! Shut the door! [long pause] [screaming, desperate, voice breaking] No! No, no, no! [long pause] [calling from far away] [scared] Where are you?",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.04,
+    1.98
+   ]
+  },
+  {
+   "sound": "no-no-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic] Shut it! Shut the door! [long pause] [screaming, desperate, voice breaking] No! No, no, no! [long pause] [calling from far away] [scared] Where are you?",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    3.06,
+    5.56
+   ]
+  },
+  {
+   "sound": "where-are-you-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic] Shut it! Shut the door! [long pause] [screaming, desperate, voice breaking] No! No, no, no! [long pause] [calling from far away] [scared] Where are you?",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    6.75,
+    7.69
+   ]
+  },
+  {
+   "sound": "shut-it-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic] Shut it! Shut the door! [long pause] [screaming, desperate, voice breaking] No! No, no, no! [long pause] [calling from far away] [scared] Where are you?",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.04,
+    1.84
+   ]
+  },
+  {
+   "sound": "no-no-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic] Shut it! Shut the door! [long pause] [screaming, desperate, voice breaking] No! No, no, no! [long pause] [calling from far away] [scared] Where are you?",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    3.43,
+    7.35
+   ]
+  },
+  {
+   "sound": "where-are-you-f",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic] Shut it! Shut the door! [long pause] [screaming, desperate, voice breaking] No! No, no, no! [long pause] [calling from far away] [scared] Where are you?",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    7.79,
+    8.79
+   ]
+  },
+  {
+   "sound": "shut-it-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic] Shut it! Shut the door! [long pause] [screaming, desperate, voice breaking] No! No, no, no! [long pause] [calling from far away] [scared] Where are you?",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.04,
+    1.86
+   ]
+  },
+  {
+   "sound": "no-no-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic] Shut it! Shut the door! [long pause] [screaming, desperate, voice breaking] No! No, no, no! [long pause] [calling from far away] [scared] Where are you?",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    3.23,
+    5.5
+   ]
+  },
+  {
+   "sound": "where-are-you-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic] Shut it! Shut the door! [long pause] [screaming, desperate, voice breaking] No! No, no, no! [long pause] [calling from far away] [scared] Where are you?",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    6.58,
+    7.46
+   ]
+  },
+  {
+   "sound": "shut-it-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic] Shut it! Shut the door! [long pause] [screaming, desperate, voice breaking] No! No, no, no! [long pause] [calling from far away] [scared] Where are you?",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.03,
+    1.95
+   ]
+  },
+  {
+   "sound": "no-no-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic] Shut it! Shut the door! [long pause] [screaming, desperate, voice breaking] No! No, no, no! [long pause] [calling from far away] [scared] Where are you?",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    3.3,
+    5.69
+   ]
+  },
+  {
+   "sound": "where-are-you-m",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[screaming in panic] Shut it! Shut the door! [long pause] [screaming, desperate, voice breaking] No! No, no, no! [long pause] [calling from far away] [scared] Where are you?",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    6.99,
+    7.88
    ]
   },
   {
