@@ -1,6 +1,6 @@
 # Package 8 — Asset credits
 
-[Credits](../../CREDITS.md) records how the models were made, distinguishes the four CC0 sources from reference material, and lists the voices in both attractions. The developers confirmed that Kenney packs were examples only.
+[Credits](../../CREDITS.md) records how the models were made, distinguishes the four CC0 sources from reference material, and lists the voices in both attractions. Claude Opus 5.6 reported using Kenney packs only for reference. The tools identify no Kenney asset. The claims about reference pictures and the absence of a model generator also come from Claude’s account.
 
 ## Dependency matrix
 
@@ -15,4 +15,4 @@ These Markdown files add no runtime dependencies, art or bundled bytes. No chang
 
 ## Checks
 
-Compared the credits against the tools above and the developers’ production notes. Checked the relative links. No assets were regenerated. Physical phones, controllers and hardware graphics were outside this documentation check.
+Compared the credits against the tools above and Claude’s production notes. Checked the relative links. No assets were regenerated. Physical phones, controllers and hardware graphics were outside this documentation check.
