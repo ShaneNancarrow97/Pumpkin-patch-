@@ -906,6 +906,76 @@
    "asked": "An old wicker and wood armchair creaking slowly as somebody heavy sits down in it, settling, then complete silence, close, empty room, no voices"
   },
   {
+   "sound": "tap-on",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "An old stiff brass tap squeaks as it is turned, the pipe coughs and splutters air, then a thin stream of water runs into a porcelain basin, close, small tiled room, no voices"
+  },
+  {
+   "sound": "tap-on",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "An old stiff brass tap squeaks as it is turned, the pipe coughs and splutters air, then a thin stream of water runs into a porcelain basin, close, small tiled room, no voices"
+  },
+  {
+   "sound": "pipes",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old lead water pipes inside a wall knock hard three times and then groan, hollow metal, distant, water hammer, empty house, no voices"
+  },
+  {
+   "sound": "pipes",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Old lead water pipes inside a wall knock hard three times and then groan, hollow metal, distant, water hammer, empty house, no voices"
+  },
+  {
+   "sound": "drowned",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Horror film jump scare: a drowned woman's long gurgling scream with water bursting out of her lungs, raw, wet, extremely close and loud, rising, then it is cut off dead"
+  },
+  {
+   "sound": "drowned",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Horror film jump scare: a drowned woman's long gurgling scream with water bursting out of her lungs, raw, wet, extremely close and loud, rising, then it is cut off dead"
+  },
+  {
+   "sound": "wet-hair",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Heavy soaking wet long hair drawn slowly apart by two hands, sticky wet strands peeling away, water dripping on tiles, very close, silent room, no voice"
+  },
+  {
+   "sound": "wet-hair",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Heavy soaking wet long hair drawn slowly apart by two hands, sticky wet strands peeling away, water dripping on tiles, very close, silent room, no voice"
+  },
+  {
+   "sound": "wet-lungs",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A woman's slow breath bubbling through water in her lungs, in and out, quiet, very close behind, dead silent tiled room, no speech"
+  },
+  {
+   "sound": "wet-lungs",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A woman's slow breath bubbling through water in her lungs, in and out, quiet, very close behind, dead silent tiled room, no speech"
+  },
+  {
    "sound": "room",
    "take": 0,
    "generation": null,
@@ -953,6 +1023,13 @@
    "generation": null,
    "model": "eleven_text_to_sound_v3",
    "asked": "A slow funeral procession of a few people in old shoes and heavy long clothes shuffling past on thin carpet over old floorboards, cloth rustling, wood creaking, nobody speaks, no voices, no music, ind"
+  },
+  {
+   "sound": "tap-run",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A thin steady stream of tap water running into an old porcelain basin and gurgling down the drain, close, small tiled bathroom, constant, no voices"
   },
   {
    "sound": "step-boards",
@@ -3028,6 +3105,162 @@
    "cut": [
     4.24,
     7.18
+   ]
+  },
+  {
+   "sound": "wash-this-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [uneasy] I just want to wash this off. [long pause] [whispers] [scared] There's somebody in the corner. [long pause] [whispers] [scared] She's got her back to us. [long pause] [whispers] [h",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.09,
+    2.13
+   ]
+  },
+  {
+   "sound": "in-corner-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [uneasy] I just want to wash this off. [long pause] [whispers] [scared] There's somebody in the corner. [long pause] [whispers] [scared] She's got her back to us. [long pause] [whispers] [h",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.89,
+    4.34
+   ]
+  },
+  {
+   "sound": "her-back-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [uneasy] I just want to wash this off. [long pause] [whispers] [scared] There's somebody in the corner. [long pause] [whispers] [scared] She's got her back to us. [long pause] [whispers] [h",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    5.23,
+    6.74
+   ]
+  },
+  {
+   "sound": "by-the-bath-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [uneasy] I just want to wash this off. [long pause] [whispers] [scared] There's somebody in the corner. [long pause] [whispers] [scared] She's got her back to us. [long pause] [whispers] [h",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    7.58,
+    9.06
+   ]
+  },
+  {
+   "sound": "her-feet-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [uneasy] I just want to wash this off. [long pause] [whispers] [scared] There's somebody in the corner. [long pause] [whispers] [scared] She's got her back to us. [long pause] [whispers] [h",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    10.13,
+    11.98
+   ]
+  },
+  {
+   "sound": "where-she-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [uneasy] I just want to wash this off. [long pause] [whispers] [scared] There's somebody in the corner. [long pause] [whispers] [scared] She's got her back to us. [long pause] [whispers] [h",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    13.05,
+    14.05
+   ]
+  },
+  {
+   "sound": "wash-this-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [uneasy] I just want to wash this off. [long pause] [whispers] [scared] There's somebody in the corner. [long pause] [whispers] [scared] She's got her back to us. [long pause] [whispers] [h",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.11,
+    2.15
+   ]
+  },
+  {
+   "sound": "in-corner-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [uneasy] I just want to wash this off. [long pause] [whispers] [scared] There's somebody in the corner. [long pause] [whispers] [scared] She's got her back to us. [long pause] [whispers] [h",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    3.21,
+    4.66
+   ]
+  },
+  {
+   "sound": "her-back-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [uneasy] I just want to wash this off. [long pause] [whispers] [scared] There's somebody in the corner. [long pause] [whispers] [scared] She's got her back to us. [long pause] [whispers] [h",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    5.73,
+    7.2
+   ]
+  },
+  {
+   "sound": "by-the-bath-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [uneasy] I just want to wash this off. [long pause] [whispers] [scared] There's somebody in the corner. [long pause] [whispers] [scared] She's got her back to us. [long pause] [whispers] [h",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    8.12,
+    9.51
+   ]
+  },
+  {
+   "sound": "her-feet-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [uneasy] I just want to wash this off. [long pause] [whispers] [scared] There's somebody in the corner. [long pause] [whispers] [scared] She's got her back to us. [long pause] [whispers] [h",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    10.54,
+    12.12
+   ]
+  },
+  {
+   "sound": "where-she-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [uneasy] I just want to wash this off. [long pause] [whispers] [scared] There's somebody in the corner. [long pause] [whispers] [scared] She's got her back to us. [long pause] [whispers] [h",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    13.23,
+    14.19
    ]
   },
   {

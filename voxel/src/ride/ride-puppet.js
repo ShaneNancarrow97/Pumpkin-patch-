@@ -49,7 +49,7 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
     if (has(`foot_${s}`)) { const a = R(`thigh_${s}`), b = R(`calf_${s}`), c = R(`foot_${s}`), u = b.clone().sub(a), f = c.clone().sub(b); limb[`leg${s.toUpperCase()}`] = { s, x, u, f, up: u.length(), low: f.length(), n: V(1, 0, 0), foot: c.clone() }; }
   }
   // chains: names that end in 1, 2, 3; each knows where its last bone ends
-  const chains = Object.entries(info.bones.reduce((m, [n]) => { const k = /^(hair_\w|veil|hem_\w)(\d)$/.exec(n); if (k) (m[k[1]] ??= [])[k[2] - 1] = at[n]; return m; }, {})).map(([key, ids]) => { const pts = ids.map((i) => rest[i].clone()), d = pts.at(-1).clone().sub(pts.at(-2) ?? pts[0]); pts.push(pts.at(-1).clone().add(d)); return { key, ids, pts, long: pts.slice(1).map((p, i) => p.distanceTo(pts[i])), x: null, old: null, hem: key.startsWith("hem"), hair: key.startsWith("hair"), front: { hair_f: 1, hair_g: -1 }[key] ?? 0, side: { f: Z, b: Z.clone().negate(), l: X, r: X.clone().negate() }[key.at(-1)] }; });
+  const chains = Object.entries(info.bones.reduce((m, [n]) => { const k = /^(hair_\w|veil|hem_\w|sleeve_\w)(\d)$/.exec(n); if (k) (m[k[1]] ??= [])[k[2] - 1] = at[n]; return m; }, {})).map(([key, ids]) => { const pts = ids.map((i) => rest[i].clone()), d = pts.at(-1).clone().sub(pts.at(-2) ?? pts[0]); pts.push(pts.at(-1).clone().add(d)); return { key, ids, pts, long: pts.slice(1).map((p, i) => p.distanceTo(pts[i])), x: null, old: null, hem: key.startsWith("hem"), hair: key.startsWith("hair"), /* a sleeve: it goes where its weight takes it, whichever way the arm is held */ loose: key.startsWith("sleeve"), front: { hair_f: 1, hair_g: -1 }[key] ?? 0, side: { f: Z, b: Z.clone().negate(), l: X, r: X.clone().negate() }[key.at(-1)] }; });
   const world = new THREE.Matrix4(), inverse = new THREE.Matrix4(), wind = V(), look = { at: null, eyes: 1, head: 0, square: 0, tilt: 0 }, shoulder = V(), hand = V(), elbow = V(), dir = V(), pole = V(), nq = Q();
   const twist = (i, p, y, r) => { eul.set(p, y, r, "YXZ"); return G[i].copy(G[parent[i]]).multiply(q1.setFromEuler(eul)); };
 
@@ -75,7 +75,7 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
     for (const c of chains) {
       const top = parent[c.ids[0]], want = c.pts.map((p) => V().copy(p).sub(rest[top]).applyQuaternion(G[top]).add(P[top])); const real = want.map((p) => p.clone().applyMatrix4(root.matrixWorld));
       if (!c.x || still || c.x[0].distanceToSquared(real[0]) > 4) { c.x = real.map((p) => p.clone()); c.old = real.map((p) => p.clone()); }
-      const pull = c.hem ? [.10, .055] : c.hair ? [.20, .075, .035] : [.12, .05, .03], drag = c.hair ? .965 : .95, scale = root.scale.x;
+      const pull = c.loose ? [.030, .016, .010] : c.hem ? [.10, .055] : c.hair ? [.20, .075, .035] : [.12, .05, .03], drag = c.hair ? .965 : .95, scale = root.scale.x;
       for (let s = 0; s < n; s++) {
         c.x[0].lerpVectors(c.x[0], real[0], (s + 1) / n);
         for (let i = 1; i < c.x.length; i++) { const p = c.x[i], o = c.old[i]; e1.copy(p).sub(o).multiplyScalar(drag); o.copy(p); p.add(e1); p.y -= 9.8 * h * h * (c.hem ? .55 : .8) * api.fall; p.addScaledVector(wind, h * h * (c.hair ? 1.4 : 2.6) * i); p.lerp(real[i], pull[i - 1] ?? pull.at(-1)); e2.copy(p).sub(c.x[i - 1]); const L = c.long[i - 1] * scale; p.copy(c.x[i - 1]).addScaledVector(e2.normalize(), L); }

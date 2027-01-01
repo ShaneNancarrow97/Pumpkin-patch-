@@ -101,6 +101,7 @@ HOUSE = {
     "planchette": "01", "hand-bell": "10", "bolt": "0",
     "nail-drum": "01", "stretch": "01", "dragged": "1", "lamp-off": "01", "house-turns": "01", "lullaby": "0", "glass-sing": "01", "above": "01", "marble": "10", "fall": "01",
     "splinter": "10", "door-ram": "01", "spin-silk": "01", "bristle": "0", "drum": "12", "nail-paper": "01", "sits": "10",
+    "tap-on": "10", "pipes": "01", "drowned": "12", "wet-hair": "01", "wet-lungs": "01",
 }
 # A take that holds several steps, ticks or blows is cut up into them, so that the scene can time each: (take, the second it begins).
 APART = {
@@ -109,7 +110,7 @@ APART = {
     "step-water": ("step-water", [(0, .18), (1, .35), (2, .54)]), "tick": ("clock", [(0, .20), (0, 1.26), (0, 2.18), (0, 3.28)]), "blow": ("pound", [(1, 1.98)]),
     "nail": ("nail-tap", [(1, .47), (1, 1.18), (1, 1.87), (1, 2.78), (1, 3.50), (1, 4.34)]),
 }
-HOUSE_LOOPS = {"room": "0", "wet-breath": "0", "gramophone": "0", "rain-glass": "0", "velvet": "1", "many-legs": "0", "shuffle": "0"}
+HOUSE_LOOPS = {"room": "0", "wet-breath": "0", "gramophone": "0", "rain-glass": "0", "velvet": "1", "many-legs": "0", "shuffle": "0", "tap-run": "0"}
 HOUSE_SAID = {
     "say7": [("butler-who", 1), ("coat-stand", 1), ("stand-moved", 2), ("been-here", 1)],
     "say8": [("lights-gone", 1), ("hit-it", 2), ("only-a-toy", 1), ("a-dummy", 1), ("thats-us", 1)],
@@ -123,6 +124,7 @@ HOUSE_SAID = {
     "cry8": [("still-sitting", 1), ("letter-s", 1), ("letter-t", 1), ("letter-a", 1), ("letter-y", 1), ("letters-stay", 1)],
     "cry9": [("on-ceiling", 1), ("anybody", 1), ("breathing", 1), ("off-table", 1), ("help-us", 1)],
     "cry10": [("with-you", 2), ("let-go", 1)],
+    "cry11": [("wash-this", 1), ("in-corner", 1), ("her-back", 1), ("by-the-bath", 1), ("her-feet", 1), ("where-she", 1)],
     "butler": [("butler-expecting", 1), ("butler-way", 1), ("butler-step", 1), ("butler-again", 1)],
     "serve": [("butler-portrait", 2), ("butler-seat", 1), ("butler-staying", 1)],
     "clown": [("clown-guess", 2), ("clown-peek", 1)],

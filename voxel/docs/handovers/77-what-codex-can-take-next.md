@@ -44,6 +44,10 @@ He was rebuilt on 1 January, and how it was done may help with Shane. Read these
   coat. That alone made his face twice as sharp at the same picture size. Look at the unwrapped picture itself: if it is
   full of thin strips, the blur comes from there and not from its size.
 
+The long-haired ghost in the bathroom is the newest figure, and she is made the same way. `tools/hayride/bather.py` has
+her hair: 188 solid locks with one ridge each, on chains of bones, with no see-through cards. `tools/hayride/gown.py`
+hangs her bathing gown in the cloth simulation.
+
 ## 1. What has landed since 76
 
 - **The farm** has a new layout, lantern light, wet stone, wind and water, and a lighter, cel-shaded finish
@@ -56,9 +60,9 @@ He was rebuilt on 1 January, and how it was done may help with Shane. Read these
   bought (`src/ride/ride-bill.js`, `src/ui/hayride-night.js`). The old ride-along is still there as the fallback.
 - **The Hollow House is being rebuilt the same way** (`src/hollow/`). It is not in the game yet; it has a page of
   its own (`node build.mjs --hollow`).
-  On 1 January 2027 you can walk through all of it. Every place has its scares; the cobweb-canopy haunt, a
-  bathroom upstairs and a layer of small scares are Claude's next. Newest: the velvet crypt and its finale
-  (`src/hollow/hollow-crypt.js`).
+  On 1 January 2027 you can walk through all of it. Every place has its scares; the cobweb-canopy haunt
+  and a layer of small scares are Claude's next. Newest: the bathroom upstairs and the ghost in it
+  (`src/hollow/hollow-bath.js` is the room, `src/hollow/hollow-bather.js` the scene).
 - **The haunted house's figures are packed.** `node tools/models/unpack.mjs OUT house` takes them out as `.glb`; see
   "Looking at the haunted house's figures" in the root `AGENTS.md`. ([What they look like](77-house-figures.jpg))
 - **How to run Blender** for new models: see "Making 3D models" in the root `AGENTS.md`.

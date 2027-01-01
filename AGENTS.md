@@ -46,7 +46,7 @@ This takes them out as `.glb` files with their skeletons and colours. It needs o
 
 ```sh
 node tools/models/unpack.mjs                      # lists every model
-node tools/models/unpack.mjs /tmp/models house    # butler, caller, clown, lodger, neighbour, patient and the furniture
+node tools/models/unpack.mjs /tmp/models house    # bather, butler, caller, clown, lodger, neighbour, patient and the furniture
 node tools/models/unpack.mjs /tmp/models mate-f mate-m bride   # by name; "ride" and "all" work too
 ```
 
@@ -57,7 +57,8 @@ With Blender (below), a picture of them side by side:
 ```
 
 It should look like [`voxel/docs/handovers/77-house-figures.jpg`](voxel/docs/handovers/77-house-figures.jpg): butler,
-neighbour (only their upper half is ever seen), lodger, clown, caller, patient. `mate-m` and `mate-f` are your companion
+neighbour (only their upper half is ever seen), lodger, clown, caller, patient, bather (the bathroom's ghost, from
+the front: her face is under the hair). `mate-m` and `mate-f` are your companion
 in the house. The `.glb` files are copies to look at and learn from; the game reads the packs, which are Claude's.
 To see the figures move, build the house's page: `node build.mjs --hollow`, then open `dist/hollow-house.html`.
 

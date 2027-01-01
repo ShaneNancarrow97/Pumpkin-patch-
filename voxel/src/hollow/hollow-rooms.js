@@ -11,6 +11,7 @@ import { siding, railings, soil, gravestone, span, roped } from "../ride/ride-ca
 import { SILL, CELLAR } from "./hollow-plan.js";
 export { servants } from "./hollow-servants.js";
 export { landing, bedroom } from "./hollow-upstairs.js";
+export { bathroom } from "./hollow-bath.js";
 
 // The rooms of the Hollow House, each as a studio would build it: four walls
 // that are real as far as a torch can tell, with everything in them that lived

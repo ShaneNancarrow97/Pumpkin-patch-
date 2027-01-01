@@ -9,6 +9,7 @@ import { SEAT, RAIL } from "./ride-wagon.js";
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t;
 const wave = (t, s) => Math.sin(t * 1 + s) * .5 + Math.sin(t * 2.3 + s * 1.7) * .3 + Math.sin(t * 3.9 + s * .6) * .2;
 const mixGrip = (a, b, t) => a.map((f, i) => f.map((v, k) => v + (b[i][k] - v) * t));
+const FEELS = mixGrip(GRIPS.loose, GRIPS.splay, .48);
 export const EYE = Object.freeze({ x: SEAT.x, y: SEAT.eye, z: SEAT.z - .1 });
 // How long each act lasts, in seconds, for the hands it uses.
 export const ACTS = Object.freeze({ startle: 1.5, cover: 2.6, ward: 1.7, brush: 1.5, slap: 1.5, shake: 1.7, clutch: 3.5, pulled: 1.6, wipe: 1.5, hush: 2.4, see: 2.6, reach: 2, press: 3, peer: 3, shove: 1.3, held: 2 });
@@ -54,7 +55,7 @@ export function createBody({ models, materialOf, skin, torchMaterial, who = "nat
       let stiffL = 3, ringL = .85;
       const behind = smooth(1.5, 2.3, Math.abs(look.yaw)); if (behind) blend(L, { at: seen(-.2, -.3, -.34), along: way(.35, .1, -1), across: way(.9, .3, .2), grip: GRIPS.claw }, behind);
       // off the wagon there is no bar to hold: the arm goes with the legs, or is out in front of you
-      if (loose) { const p = Math.sin(swing * Math.PI * 2); blend(L, { at: seen(-.21 + .03 * p, -.27 + .07 * p, -.36 - .12 * p), along: way(.3, .5 + .3 * p, -.9), across: way(.9, .1, .3), grip: GRIPS.claw }, loose); R.at.addScaledVector(way(-.02, .06, .11), -p * loose * .8); stiffL = 4; }
+      if (loose) { const p = Math.sin(swing * Math.PI * 2); blend(L, { at: seen(-.21 + .03 * p, -.27 + .07 * p, -.36 - .12 * p), along: way(.3, .5 + .3 * p, -.9), across: way(.9, .1, .3), /* (half open, and the thumb well out: closed on the finger it would be telling somebody that all was well) */ grip: FEELS }, loose); R.at.addScaledVector(way(-.02, .06, .11), -p * loose * .8); stiffL = 4; }
       const O = acts.get("reach"); if (O) { const c = envelope(O.t, .22, ACTS.reach * (O.long ?? 1) - .6, .3), to = typeof O.to === "function" ? O.to() : O.to, w = V().copy(to).sub(eye), far = Math.min(O.far ?? .62, w.length()); w.normalize(); blend(L, { at: V().copy(eye).addScaledVector(w, far - .1).add(V(0, -.05, 0)), along: w, across: O.across ? way(...O.across) : way(.75, .6, .1), grip: O.grip ?? (O.shut?.() ? GRIPS.fist : GRIPS.splay) }, c); stiffL = 6; ringL = .6; }
       // laid flat against something, or its fingers over the edge of it: `to` is where the wrist is, `out` the way out of the wall, `along` the way the fingers point
       const D = acts.get("press"); if (D) { const c = envelope(D.t, .4, ACTS.press * (D.long ?? 1) - .95, .55), a = V(...(D.along ?? [.55, .8, -.1])).normalize(), out = V(...(D.out ?? [0, 0, 1])); blend(L, { at: V().copy(typeof D.to === "function" ? D.to() : D.to), along: a, across: a.clone().cross(out).normalize(), grip: D.over ? GRIPS.edge : GRIPS.flat }, c); stiffL = 4; ringL = .8; }
