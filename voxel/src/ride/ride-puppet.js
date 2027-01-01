@@ -78,7 +78,7 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
       const pull = c.hem ? [.10, .055] : c.hair ? [.20, .075, .035] : [.12, .05, .03], drag = c.hair ? .965 : .95, scale = root.scale.x;
       for (let s = 0; s < n; s++) {
         c.x[0].lerpVectors(c.x[0], real[0], (s + 1) / n);
-        for (let i = 1; i < c.x.length; i++) { const p = c.x[i], o = c.old[i]; e1.copy(p).sub(o).multiplyScalar(drag); o.copy(p); p.add(e1); p.y -= 9.8 * h * h * (c.hem ? .55 : .8); p.addScaledVector(wind, h * h * (c.hair ? 1.4 : 2.6) * i); p.lerp(real[i], pull[i - 1] ?? pull.at(-1)); e2.copy(p).sub(c.x[i - 1]); const L = c.long[i - 1] * scale; p.copy(c.x[i - 1]).addScaledVector(e2.normalize(), L); }
+        for (let i = 1; i < c.x.length; i++) { const p = c.x[i], o = c.old[i]; e1.copy(p).sub(o).multiplyScalar(drag); o.copy(p); p.add(e1); p.y -= 9.8 * h * h * (c.hem ? .55 : .8) * api.fall; p.addScaledVector(wind, h * h * (c.hair ? 1.4 : 2.6) * i); p.lerp(real[i], pull[i - 1] ?? pull.at(-1)); e2.copy(p).sub(c.x[i - 1]); const L = c.long[i - 1] * scale; p.copy(c.x[i - 1]).addScaledVector(e2.normalize(), L); }
       }
       const local = c.x.map((p) => p.clone().applyMatrix4(inverse));
       // The hair over a face, fallen open: out over the temple, and down beside the cheek.
@@ -93,7 +93,7 @@ export function createPuppet({ models, material, name, level = "near", size = 1 
   const TWITCH = { convict: 1, bride: .75, hollow: .9, scarecrow: .7, granny: .5, hood: .45 }, tic = V(), ticTo = V(); let ticIn = 1.2, ticks = 0, ticSeed = name.length * 7919;
   const chance = () => { ticSeed = (ticSeed * 16807 + 11) % 2147483647; return ticSeed / 2147483647; };
   const api = {
-    name, mesh, root, bones, at, now, goal, look, wind, info, turns, bare: 0, twitch: TWITCH[name] ?? 0,
+    name, mesh, root, bones, at, now, goal, look, wind, info, turns, bare: 0, /* which way their hair and their clothes fall: -1 for somebody whose down is up */ fall: 1, twitch: TWITCH[name] ?? 0,
     // Make for a pose: `turns` a second, `bounce` under 1 to go too far. `only` names the parts it is for.
     to(pose, turns = 3, bounce = .9, only = null) { const f = flat(pose); for (const [k, m] of PARTS) if ((only ?? Object.keys(pose)).includes(k)) for (let i = AT[k]; i < AT[k] + m; i++) { goal[i] = f[i]; stiff[i] = turns; ring[i] = bounce; } return api; },
     // Hair and cloth hang where they would have come to rest: for a player who is suddenly somewhere else.

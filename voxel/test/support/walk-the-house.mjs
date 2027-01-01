@@ -30,8 +30,8 @@ export function putDown(stage, id, from) {
   return way;
 }
 
-// Go on from there until `done(stage, seconds)`; every step of it is shown to `each(stage, heard, seconds)`.
-export function walkOn(stage, way, { done, each = () => {}, most = 700 }) {
+// Go on from there until `done(stage, seconds)`; every step of it is shown to `each(stage, heard, seconds)`. `most` is for a walk that would never end: all of the house takes some thirteen minutes.
+export function walkOn(stage, way, { done, each = () => {}, most = 1500 }) {
   let t = 0;
   while (t < most && !done(stage, t)) { way.tick(STEP, stage.way, stage.leap); stage.tick(STEP, { along: way.along }); t += STEP; each(stage, stage.heard(), t, way); }
   return t;

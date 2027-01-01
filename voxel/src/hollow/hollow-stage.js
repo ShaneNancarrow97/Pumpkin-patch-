@@ -62,6 +62,16 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
       d.hands.lay(d.open, d.latch); d.latch *= Math.exp(-dt * 6);
     }
   }
+  // The whole house turned over, about the long middle line of the room you are in, while you stay on your feet: so far round, and that line so high over the floor that you are standing on. Everything goes with it that is built; not you, and not whoever is with you. At 0 it is all back to where it was, to the last bit.
+  const upright = new Map(), M = new THREE.Matrix4(), N = new THREE.Matrix4(), ONE = V(1, 1, 1); let over = 0;
+  function turn(round = 0, high = 1.475, mid = 1.475) {
+    over = round; if (!round) { for (const [g, { p, q }] of upright) { g.position.copy(p); g.quaternion.copy(q); g.updateMatrixWorld(true); } upright.clear(); for (const w of api.wicks) for (const f of w.fires ?? []) f.high = f.up ?? f.high; return; }
+    const here = walk.in(api.along), i = places.indexOf(here), f = framed(here), own = (p) => { const s = p && shared.get(kin(p)); return s?.for === p?.id ? [s?.group, sets.get(p.id).door?.group] : []; }, groups = [...own(places[i - 1]), ...own(here), places[i + 1] && sets.get(places[i + 1].id)?.door?.group].filter(Boolean);
+    M.makeRotationY(f.yaw).setPosition(f.x, f.y, f.z); N.copy(M).invert(); M.multiply(new THREE.Matrix4().makeRotationZ(round).setPosition(0, high, 0)).multiply(new THREE.Matrix4().makeTranslation(0, -mid, 0)).multiply(N);
+    for (const g of groups) { if (!upright.has(g)) upright.set(g, { p: g.position.clone(), q: g.quaternion.clone() }); const { p, q } = upright.get(g); N.compose(p, q, ONE).premultiply(M).decompose(g.position, g.quaternion, T); g.updateMatrixWorld(true); }
+    // (a flame is drawn from its wick upwards, and up is where their ceiling is)
+    for (const w of api.wicks) if (upright.has(w.lamp?.group)) for (const f of w.fires ?? []) { f.up ??= f.high; f.high = f.up * Math.cos(round); }
+  }
   const nextDoor = () => doors.find((d) => d.at > api.along - .2 && d.phase !== "done" && !(d.phase === "open" && api.along > d.at));
   // Which rooms there are to be seen: the one you are in, the one whose door is open before you, and the one behind you until its door has shut.
   function reveal() {
@@ -80,7 +90,7 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
   const { dispose } = api; let phase = 0, foot = 0, bob = 0, swayed = 0, groan = 7;
   Object.defineProperties(api, Object.getOwnPropertyDescriptors({
     walk, places, show, doors, wicks: [], SEATED: 0, wagon: feet, tractor: far, lane: { wrap: (d) => d, on: walk.on, length: walk.length }, crawl: null, leap: 0, through: 0, strain: 0, out, /* over to something, with your whole body: { at: where your eyes are, yaw, weight } */ lean: null, way: { pace: null, stand: null, quick: 1 }, crouch: 0, hurry: 0, /* floor that goes by under you without your getting anywhere, in metres a second; and your pace with that */ tread: 0, going: 0, bounce, /* a press of yours that is not a look, and what a scene would have you do with it ("tap") */ taps: 0, tap() { api.taps++; }, ask: null,
-    door: (id) => doors.find((d) => d.id === id), bring, get here() { return walk.in(api.along); },
+    door: (id) => doors.find((d) => d.id === id), bring, turn, get over() { return over; }, get here() { return walk.in(api.along); },
     steps() { const list = []; for (const p of places) list.push([p.id, () => build(p)]); list.push(["players", () => { if (createCues) { /* a scene goes on until the door of its room has shut behind you, and no further */ const table = Object.fromEntries(places.filter((p) => SCENES[p.id]).map((p) => [p.id, { ...SCENES[p.id], to: Math.min(SCENES[p.id].to, p.long + 2.6), play(s) { const f = SCENES[p.id].play(s); return (...a) => { if (p.at >= api.through) f(...a); }; } }])); api.cues = createCues(api, table, { gentle, company: createHouseCompany, more: houseHelpers }); for (const p of places) api.cues.open(p.id); } }]); return list; },
     fill() {},
     place(along) {
@@ -108,7 +118,7 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
       run.players(dt); run.finish(dt);
     },
     // Come into a room as if you had walked there: every door behind you shut, every one before you too. You have been through all the rooms before it (`through`: whatever happens in there has happened), and through this one too if it is at its far door that you are put down.
-    settle(along) { for (const d of doors) { const past = along > d.at + .3; d.phase = past ? "done" : "shut"; d.open = 0; d.t = 0; d.hands.lay(); } const here = walk.in(along); bring(here); const out = along > here.at + here.long - 1.6; api.through = here.at + (out ? .01 : 0); if (out) { const d = doors.find((q) => q.at > along); if (d) d.hold = false; } phase = 0; swayed = 0; api.lean = null; api.crouch = 0; api.cues?.company.settle?.(along); },
+    settle(along) { if (over) turn(0); for (const d of doors) { const past = along > d.at + .3; d.phase = past ? "done" : "shut"; d.open = 0; d.t = 0; d.hands.lay(); } const here = walk.in(along); bring(here); const out = along > here.at + here.long - 1.6; api.through = here.at + (out ? .01 : 0); if (out) { const d = doors.find((q) => q.at > along); if (d) d.hold = false; } phase = 0; swayed = 0; api.lean = null; api.crouch = 0; api.cues?.company.settle?.(along); },
     get stride() { return phase; }, tail: null, get echo() { return local("echo"); },
     // What there is to hear without anybody asking for it: the night outside, the stillness of the rooms, and now and then the house itself.
     around(ear, { now, dt, r, dread, quiet }) {

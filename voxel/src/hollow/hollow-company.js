@@ -14,7 +14,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0
 export const SLOT = Object.freeze({ ahead: 1.30, side: -.50 }), FILE = Object.freeze({ ahead: -.98, side: -.12 });
 
 // What they do with their arms and back by the way they feel: `lamp` is the arm that has the lantern, `free` the other one.
-const HELD = [.10, -.30, .62, .42, .30, 0, -.35, 1.42, -.1, .9], RAISED = [.12, .42, .66, .30, .10, 0, -.35, 1.45, -.1, .9], HUNG = [.10, -.84, .20, .30, .10, 0, -.2, 1.42, -.1, .9];
+export const HELD = [.10, -.30, .62, .42, .30, 0, -.35, 1.42, -.1, .9], RAISED = [.12, .42, .66, .30, .10, 0, -.35, 1.45, -.1, .9], HUNG = [.10, -.84, .20, .30, .10, 0, -.2, 1.42, -.1, .9];
 export const FEELS = Object.freeze({
   easy: { spine: [.05, 0, 0], lamp: HELD, free: null },
   tense: { spine: [.17, 0, .03], lamp: [.10, -.12, .68, .5, .2, 0, -.35, 1.45, -.1, .9], free: [-.14, -.60, .46, .5, .1, 0, .3, .95, .0, .6] },
