@@ -87,7 +87,7 @@ export function createRideSound({ context, pack, out = null, seed = 1, volume = 
     setGentle(on) { gentle = on; set(blow.gain, on ? dB(-10) : 1, .1); },
     // One sound: `at`, `aboard` or `of` say where; without any of them it is yours, or in your head. `through` is what lies over the mouth it comes from: nothing above so many hertz gets out.
     play(o, now = time) {
-      const name = o.name, t = now + (o.wait ?? 0), e = take(name); if (!e) { if (has(name)) { missed++; warm([name]); } return null; }
+      const name = o.name, t = now + (o.wait ?? 0), e = o.take === undefined ? take(name) : takes.get(name)?.[o.take] ?? take(name); if (!e) { if (has(name)) { missed++; warm([name]); } return null; }
       const level = dB(MIX[name] ?? -6) * (o.gain ?? 1) * (o.force !== undefined ? .35 + .65 * o.force : 1); if (level < .003) return null;
       if (voices.length >= MOST_VOICES) { const weak = voices.reduce((a, b) => (b.level < a.level ? b : a)); if (weak.level > level) return null; weak.source.stop(t + .03); weak.end = 0; }
       const source = context.createBufferSource(); source.buffer = e.buffer; const rate = (o.rate ?? 1) * (FIXED.test(name) ? 1 : .955 + r() * .09); source.playbackRate.setValueAtTime(rate, t);

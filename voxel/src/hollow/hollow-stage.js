@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { createTheatre } from "../ride/ride-theatre.js";
 import { createWalk } from "./hollow-walk.js";
 import { EVERYTHING, placesFor } from "./hollow-bill.js";
-import { doorOf, SILL } from "./hollow-plan.js";
+import { doorOf, SILL, UPSTAIRS } from "./hollow-plan.js";
 import { hangDoor } from "./hollow-doors.js";
 import * as SETS from "./hollow-rooms.js";
 import { lettering } from "../ride/ride-fx.js";
@@ -22,13 +22,15 @@ const TREAD = { runner: "carpet", slab: "stone" };
 
 export function createHollowStage({ models, pictures, who = "natalie", seed = 5, gentle = false, show = null, SCENES = {}, createCues = null } = {}) {
   show = { ...EVERYTHING, ...show }; show.scares ??= EVERYTHING.scares; const { api, run, sit, U } = createTheatre({ models, pictures, who, seed, gentle }), { wardrobe, desk, body, camera, sets, legs, wood } = api;
+  // wool and denim, by a torch that is held right beside them: there is no shine on either
+  for (const cloth of ["knit", "denim"]) wardrobe.of(cloth).uniforms?.uLook.value.set(1.15, .22, .76);
   const walk = createWalk(placesFor(show)), { places } = walk, shared = new Map(), doors = [], T = V(), out = { at: V(), yaw: 0, pitch: 0, roll: 0, loose: 1, swing: 0 };
   // what the torch lights comes back off the walls, and is all the light there is in the corners
   const bounce = desk.lamp({ always: true, colour: [1, .8, .62], level: 0, reach: 60 });
   // the ground at your feet, for whatever goes along with you
   const feet = new THREE.Group(), far = new THREE.Group(); feet.name = "at your feet"; far.position.set(0, -60, 0); wood.add(feet, far);
   // how a front stands for each time you see it: the way in, and then from the way out
-  const POSE = { "front 1": { x: 0, y: 0, z: -9, turn: 0 }, "front 2": { x: 0, y: 0, z: 0, turn: Math.PI } }, posed = (p) => POSE[`${p.set} ${p.visit}`] ?? { x: 0, y: 0, z: 0, turn: 0 };
+  const POSE = { "front 1": { x: 0, y: 0, z: -9, turn: 0 }, "front 2": { x: 0, y: 0, z: 0, turn: Math.PI }, "landing 2": { x: UPSTAIRS.bed, y: -UPSTAIRS.high, z: -(UPSTAIRS.half + .1), turn: -Math.PI / 2 } }, posed = (p) => POSE[`${p.set} ${p.visit}`] ?? { x: 0, y: 0, z: 0, turn: 0 };
   const framed = (p) => { const f = p.frame, o = posed(p), at = walk.world(f, o.x, o.y, o.z); return { ...f, x: at.x, y: at.y, z: at.z, yaw: f.yaw + o.turn }; };
 
   // Put the set of this place where the place is, and dress it for this visit. There are two of what comes twice running.
@@ -65,7 +67,7 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
   function reveal() {
     const here = walk.in(api.along), i = places.indexOf(here), door = (p) => p && sets.get(p.id)?.door, lit = new Map(), on = (p, v) => { const s = p && shared.get(kin(p)); if (s && s.for === p.id) lit.set(s, Math.max(lit.get(s) ?? 0, v)); };
     on(here, door(here) && api.along < here.at + 2 ? Math.max(smooth(.02, .8, door(here).open), smooth(0, .8, api.along - here.at)) : 1); const next = places[i + 1], d = door(next), back = door(here); if (d && d.open > .004) on(next, smooth(0, .7, d.open)); if (back && back.open > .004 && places[i - 1]) on(places[i - 1], smooth(0, .8, back.open));
-    for (const s of shared.values()) { const v = lit.get(s); s.group.visible = v !== undefined; s.group.userData.lit = v ?? 0; } for (const q of doors) { const near = Math.abs(q.at - api.along) < 16 && (q.id === here.id || q.id === next?.id); q.group.visible = near; }
+    for (const s of shared.values()) { const v = lit.get(s); s.group.visible = v !== undefined; s.group.userData.lit = v ?? 0; } for (const q of doors) { const near = Math.abs(q.at - api.along) < 16 && (q.id === here.id || q.id === next?.id); q.group.visible = near && !q.gone; }
   }
   // What a place is like, melted into the next at the door between them.
   function local(key) { const p = walk.in(api.along), i = places.indexOf(p), a = api.along - p.at, b = p.at + p.long - api.along, q = a < 1 ? places[i - 1] : b < 1 ? places[i + 1] : null, t = a < 1 ? .5 - .5 * smooth(0, 1, a) : b < 1 ? .5 - .5 * smooth(0, 1, b) : 0, u = p[key], v = q ? q[key] : u; return Array.isArray(u) ? u.map((n, k) => lerp(n, v[k], t)) : lerp(u, v, t); }
@@ -77,9 +79,9 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
 
   const { dispose } = api; let phase = 0, foot = 0, bob = 0, swayed = 0, groan = 7;
   Object.defineProperties(api, Object.getOwnPropertyDescriptors({
-    walk, places, show, doors, wicks: [], SEATED: 0, wagon: feet, tractor: far, lane: { wrap: (d) => d, on: walk.on, length: walk.length }, crawl: null, leap: 0, strain: 0, out, /* over to something, with your whole body: { at: where your eyes are, yaw, weight } */ lean: null, way: { pace: null, stand: null, quick: 1 }, crouch: 0, hurry: 0, bounce, /* a press of yours that is not a look, and what a scene would have you do with it ("tap") */ taps: 0, tap() { api.taps++; }, ask: null,
+    walk, places, show, doors, wicks: [], SEATED: 0, wagon: feet, tractor: far, lane: { wrap: (d) => d, on: walk.on, length: walk.length }, crawl: null, leap: 0, strain: 0, out, /* over to something, with your whole body: { at: where your eyes are, yaw, weight } */ lean: null, way: { pace: null, stand: null, quick: 1 }, crouch: 0, hurry: 0, /* floor that goes by under you without your getting anywhere, in metres a second; and your pace with that */ tread: 0, going: 0, bounce, /* a press of yours that is not a look, and what a scene would have you do with it ("tap") */ taps: 0, tap() { api.taps++; }, ask: null,
     door: (id) => doors.find((d) => d.id === id), bring, get here() { return walk.in(api.along); },
-    steps() { const list = []; for (const p of places) list.push([p.id, () => build(p)]); list.push(["players", () => { if (createCues) { api.cues = createCues(api, SCENES, { gentle, company: createHouseCompany, more: houseHelpers }); for (const p of places) api.cues.open(p.id); } }]); return list; },
+    steps() { const list = []; for (const p of places) list.push([p.id, () => build(p)]); list.push(["players", () => { if (createCues) { /* a scene goes on until the door of its room has shut behind you, and no further */ const table = Object.fromEntries(places.filter((p) => SCENES[p.id]).map((p) => [p.id, { ...SCENES[p.id], to: Math.min(SCENES[p.id].to, p.long + 2.6) }])); api.cues = createCues(api, table, { gentle, company: createHouseCompany, more: houseHelpers }); for (const p of places) api.cues.open(p.id); } }]); return list; },
     fill() {},
     place(along) {
       const p = walk.on(along); api.along = along; feet.position.set(p.x, p.y, p.z); feet.rotation.set(0, Math.atan2(-p.dx, -p.dz), 0); feet.updateMatrixWorld(true); const b = api.steady ? 0 : bob, s = Math.sin(phase * Math.PI * 2);
@@ -91,8 +93,8 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
     tick(dt, { along = api.along, look = { yaw: 0, pitch: -.05 }, dread = .2, jolt = null, offset = null, flash = 0, still = false } = {}) {
       // put down somewhere else: you did not walk there
       if (Math.abs(along - api.along) > 2.5) { api.along = along - api.speed * dt; api.seated = false; api.settle(along); }
-      api.time += dt; const { cues } = api, was = phase; api.speed = dt > 0 ? (along - api.along) / dt : 0; const moving = clamp(Math.abs(api.speed) / .8); bob += (moving - bob) * (1 - Math.exp(-dt * 6)); swayed += (moving - swayed) * (1 - Math.exp(-dt * 3)); phase += dt * api.speed / (STRIDE * (1 + .35 * clamp(api.speed - 1.2)));
-      if (Math.floor(phase * 2) !== Math.floor(was * 2) && api.speed > .12) api.say(`step-${TREAD[walk.in(along).floor] ?? walk.in(along).floor}`, { own: true, gain: .45 + .35 * clamp(api.speed / 2), foot: ++foot });
+      api.time += dt; const { cues } = api, was = phase; api.speed = dt > 0 ? (along - api.along) / dt : 0; const going = api.going = api.speed + api.tread; api.tread = 0; const moving = clamp(Math.abs(going) / .8); bob += (moving - bob) * (1 - Math.exp(-dt * 6)); swayed += (moving - swayed) * (1 - Math.exp(-dt * 3)); phase += dt * going / (STRIDE * (1 + .35 * clamp(going - 1.2)));
+      if (Math.floor(phase * 2) !== Math.floor(was * 2) && going > .12) api.say(`step-${TREAD[walk.in(along).floor] ?? walk.in(along).floor}`, { own: true, gain: .45 + .35 * clamp(going / 2), foot: ++foot });
       api.place(along); if (!api.seated) { api.seated = true; camera.position.copy(body.eye); api.seat.localToWorld(camera.position); } legs.begin(camera.position, camera.getWorldDirection(V()));
       api.way.pace = null; api.way.stand = null; api.way.quick = 1; api.ask = null; doorsTick(dt); { const d = nextDoor(); if (d && d.open < .58) api.way.stand = d.at - REACH; }
       if (cues) { cues.tick(dt, {}); dread = Math.max(dread, cues.dread); } api.sit();

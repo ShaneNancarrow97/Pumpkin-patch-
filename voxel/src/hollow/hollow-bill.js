@@ -17,12 +17,12 @@ export function billOf(state) {
 export const billKey = (b) => `${b.tier}|${[...b.scares].sort().join(",")}|${Object.entries(b.finishes ?? {}).sort().map((e) => e.join(":")).join(",")}`;
 
 // The way through: every room is reached by the passage, and out of the last of them the passage brings you home, on the second try.
-const ORDER = [["porch", 1], ["foyer", 1], ["passage-1", 1], ["servants", 1], ["cellar", 2], ["passage-2", 2], ["parlour", 3], ["passage-3", 3], ["laboratory", 4], ["passage-4", 1], ["passage-5", 1], ["crypt", 5], ["garden", 1]];
+const ORDER = [["porch", 1], ["foyer", 1], ["passage-1", 1], ["servants", 1], ["cellar", 2], ["passage-2", 2], ["parlour", 3], ["landing-1", 1], ["bedroom", 1], ["landing-2", 1], ["passage-3", 3], ["laboratory", 4], ["passage-4", 1], ["passage-5", 1], ["crypt", 5], ["garden", 1]];
 export const placesFor = (bill) => ORDER.filter(([, tier]) => tier <= bill.tier).map(([id]) => placeOf(id));
 
 // Where you can come in, in the order you come to them, and what the farm has to have for it: so many rooms open. `from` is how far short of the door you are.
 export const CHAPTERS = Object.freeze([
   ["porch", "The front steps", 0], ["foyer", "The front hall"], ["passage-1", "The long passage"], ["servants", "The gap in the wall"], ["cellar", "The cobweb cellar"], ["passage-2", "The passage, again"], ["parlour", "The séance parlour"],
-  ["passage-3", "The passage, once more"], ["laboratory", "The storm laboratory"], ["passage-4", "The dying torch"], ["passage-5", "The coat stand"], ["crypt", "The velvet crypt"], ["garden", "The way out"],
+  ["landing-1", "Up the back stairs"], ["bedroom", "The room with the window"], ["landing-2", "The door at the end", .95], ["passage-3", "The passage, once more"], ["laboratory", "The storm laboratory"], ["passage-4", "The dying torch"], ["passage-5", "The coat stand"], ["crypt", "The velvet crypt"], ["garden", "The way out"],
 ].map(([id, title, from = -1.5]) => Object.freeze({ id, title, from, tier: ORDER.find(([o]) => o === id)[1] })));
 export const programme = (bill = EVERYTHING) => CHAPTERS.map(({ id, title, tier }) => ({ id, title, there: tier <= bill.tier, bought: tier <= bill.tier }));

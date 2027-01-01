@@ -4,11 +4,12 @@ import { trunk } from "./hollow-trunk.js";
 import { createKit } from "../ride/ride-kit.js";
 import { rough } from "../ride/ride-lane.js";
 import { DADO, WALL, PROFILES, along, flat, gloom, hung, leafed, papered, peeling, pieces, run, runner, shell, skirted, trimmed, bracket, drape, panelling, raised, lined, pole } from "./hollow-joinery.js";
-import { gas, candles, stood, hungOn, cobweb, onWall, wick, casement, hearth, flight, newel, balustrade } from "./hollow-props.js";
+import { gas, candles, grouped, stood, hungOn, cobweb, onWall, wick, casement, hearth, flight, newel, balustrade } from "./hollow-props.js";
 import { WIDE, HIGH } from "./hollow-doors.js";
 import { siding, railings, soil, gravestone, span, roped } from "../ride/ride-carpentry.js";
 import { SILL, CELLAR } from "./hollow-plan.js";
 export { servants } from "./hollow-servants.js";
+export { landing, bedroom } from "./hollow-upstairs.js";
 
 // The rooms of the Hollow House, each as a studio would build it: four walls
 // that are real as far as a torch can tell, with everything in them that lived
@@ -19,7 +20,6 @@ export { servants } from "./hollow-servants.js";
 // comes back off the walls.
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const F = WALL / 2, GAP = { w: WIDE, h: HIGH };          // where the face of a wall is, and the hole for a door in it
-const grouped = (shop, name, seed, draw, parent = shop.group) => { const g = new THREE.Group(), k = createKit({ seed }); g.name = name; draw(k); g.add(k.build(shop.of, { name })); parent.add(g); return g; };
 
 // ---- the passage ----------------------------------------------------------------------------------------------
 // One corridor, eleven metres and round a corner, that you are led through again and again.

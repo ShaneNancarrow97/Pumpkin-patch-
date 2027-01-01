@@ -19,7 +19,18 @@ export function board(night) {
 let flat = null; const flatRelief = () => { if (!flat) { flat = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); flat.needsUpdate = true; } return flat; };
 
 // Glass you can see through: hardly there in front of you, and bright along its edges.
-export const glass = (night, { tint = 0x9fc4b4, least = .05 } = {}) => nightMaterial(night, null, { name: "glass", shaded: true, both: true, casts: false, tint, rough: [0, .06], alpha: `clamp(${least.toFixed(3)} + .62 * pow(1. - abs(dot(N, V)), 2.6) + dot(sum, vec3(.33)) * .9, 0., 1.)`, paint: "body *= .16; F0 = vec3(.07);" });
+// (`shine`: how much of your torch it throws back, which can be changed)
+export const glass = (night, { tint = 0x9fc4b4, least = .05, shine = { value: .07 } } = {}) => nightMaterial(night, null, { name: "glass", uniforms: { uShine: shine }, pars: "uniform float uShine;\n", shaded: true, both: true, casts: false, tint, rough: [0, .06], alpha: `clamp(${least.toFixed(3)} + .62 * pow(1. - abs(dot(N, V)), 2.6) + dot(sum, vec3(.33)) * .9, 0., 1.)`, paint: "body *= .16; F0 = vec3(uShine);" });
+
+// Light lying on something: it adds to what is there, and is no more than that. The kit's tone is its colour, its shade how much of it there is where.
+export const pool = (level = { value: 1 }) => { const m = new THREE.ShaderMaterial({ name: "pool of light", glslVersion: THREE.GLSL3, uniforms: { uLevel: level }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: "in vec4 shade; out vec3 vPool; void main() { vPool = shade.rgb; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: "in vec3 vPool; uniform float uLevel; layout(location = 0) out highp vec4 pc_out; void main() { pc_out = vec4(vPool * uLevel, 1.); }" }); m.level = level; return m; };
+
+// The same, and it does not keep still: a patch of nu by nv, where `at(u, v)` says; `lay((u, v) => …)` how much light there is at every place on it just now.
+export function glimmer(nu, nv, at, { colour = [1, .60, .28], name = "a little light" } = {}) {
+  const P = [], C = new Float32Array((nu + 1) * (nv + 1) * 4), I = [], g = new THREE.BufferGeometry(), level = { value: 1 }; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { P.push(...at(i / nu, j / nv)); if (i < nu && j < nv) { const a = j * (nu + 1) + i, b = a + nu + 1; I.push(a, a + 1, b, a + 1, b + 1, b); } }
+  const shade = new THREE.BufferAttribute(C, 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("shade", shade); g.setIndex(I); const mesh = new THREE.Mesh(g, pool(level)); mesh.name = name; mesh.frustumCulled = false; mesh.userData.casts = false; mesh.visible = false;
+  return { mesh, level, lay(much) { for (let j = 0, o = 0; j <= nv; j++) for (let i = 0; i <= nu; i++, o += 4) { const v = much(i / nu, j / nv); C[o] = colour[0] * v; C[o + 1] = colour[1] * v; C[o + 2] = colour[2] * v; C[o + 3] = 1; } shade.needsUpdate = true; return this; }, dispose() { g.dispose(); mesh.material.dispose(); } };
+}
 
 // Cloth that is not still: a sheet of nu by nv whose shape is given anew whenever it changes. `lay(shape)` takes (u, v) → [x, y, z]; `shade(u, v)` says how dark it is in its folds.
 export function cloth(material, nu, nv, { tone = [1, 1, 1], shade = null, per = .5, wide = 1, long = 1, name = "cloth" } = {}) {

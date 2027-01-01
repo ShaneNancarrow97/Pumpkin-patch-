@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createKit } from "../ride/ride-kit.js";
 import { bracket, trimmed, run, PROFILES, raised, drape, pole } from "./hollow-joinery.js";
 
 // What stands and hangs about in the rooms, and gives them their light. A wall
@@ -24,6 +25,8 @@ export function candles(shop, k, x, y, z, list, { level = .7, dish = true, lamp 
   const tops = list.map(([dx, dz, h, r = .011]) => { const n = 5; k.at({ x: x + dx, y, z: z + dz }, () => { if (dish) k.turned("brass", [[r * 2.7, 0], [r * 2.9, .004], [r * 2.4, .007], [r * 1.3, .008], [r * 1.35, .020], [r * 1.05, .021]], { sides: 14, tone: .7 }); k.turned("wax", [[r, .006], [r * 1.02, h * .5], [r, h - .004], [r * .82, h], [r * .4, h - .003], [0, h - .004]], { sides: 12, tone: 1 }); for (let i = 0; i < n; i++) { const a = k.r() * 6.28, l = h * (.15 + .5 * k.r()); k.tube("wax", [[Math.cos(a) * r * .9, h - .002, Math.sin(a) * r * .9], [Math.cos(a) * r * 1.02, h - l * .5, Math.sin(a) * r * 1.02], [Math.cos(a) * r, h - l, Math.sin(a) * r]], (t) => r * (.16 + .12 * t), { sides: 5, tone: 1 }); } k.tube("rust", [[0, h - .006, 0], [.001, h + .008, 0]], .0009, { sides: 4, tone: .05 }); }); return V(x + dx, y + h + .002, z + dz); });
   const mid = tops.reduce((s, p) => s.add(p), V()).divideScalar(tops.length); mid.y += .03; return wick(shop, mid, { level, high: .036, wide: .012, flames: tops, seed: (x * .7 + z * .3) % 1, lamp });
 }
+// Something drawn by itself, in a group of its own, so that the house can move it.
+export const grouped = (shop, name, seed, draw, parent = shop.group) => { const g = new THREE.Group(), k = createKit({ seed }); g.name = name; draw(k); g.add(k.build(shop.of, { name })); parent.add(g); return g; };
 // One of the scans, stood where you like: its own mesh, so that the house can move it.
 export function stood(shop, name, x, y, z, { turn = 0, size = 1, tone = null, parent = shop.group, lean = 0, roll = 0 } = {}) {
   const m = new THREE.Mesh(shop.models.geometry(name, "near"), shop.wardrobe.scan(name)); m.name = name; m.scale.setScalar(size); m.position.set(x, y, z); m.rotation.set(lean, turn, roll, "YXZ"); parent.add(m); return m;
