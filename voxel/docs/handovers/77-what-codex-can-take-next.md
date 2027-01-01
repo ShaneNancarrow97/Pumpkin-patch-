@@ -7,6 +7,21 @@ not overlap with each other.
 **Start from the newest `voxel-reference`** (`git fetch origin voxel-reference`). Everything on your own branches
 up to `contractor/village-settings` is already in it, so please don't build on the old branches.
 
+## 0. First: push your new Shane
+
+You have a newer Shane than the game does, and only you can see him. The owners want him in the game, and he is on no
+branch yet. So before anything else:
+
+1. Start `contractor/shane-model` from the newest `voxel-reference`.
+2. Put in the file the game loads (`assets/owners/shane.bin`, and `shane.webp` and `shane-far.webp` if his colours have
+   changed), the `.blend` or `.glb` he was made from, the scripts that build him, and a picture of him from the front,
+   from the side and close up.
+3. Open a draft pull request into `voxel-reference`. Say what changed, and name any outside model or texture with its
+   licence.
+
+Claude then tries him with the walk, the hair and the cloth, and brings him in. If his skeleton or his bones' names have
+changed, say so: `assets/owners/moves.bin` holds the movements for the bones he has now.
+
 ## 1. What has landed since 76
 
 - **The farm** has a new layout, lantern light, wet stone, wind and water, and a lighter, cel-shaded finish
@@ -139,7 +154,7 @@ All of these can be tested without a browser:
 `PumpkinVoxel.hayride`. It is now `PumpkinVoxel.oldHayride`; `PumpkinVoxel.hayride` is the new ride. Make both
 run again. Also play the new hayride cards with a pad and in TV mode, and report what is awkward.
 
-### 8. Credits
+### 8. Credits (done: your pull request #11 is waiting for the owners)
 
 Write `docs/CREDITS.md`. Poly Haven, MakeHuman's data, Mesh2Motion, Quaternius and Kenney are all CC0. The sounds
 were made with ElevenLabs; the voices are Alice, Daniel, Declan Graves, Silas and Clowny. Look through the
