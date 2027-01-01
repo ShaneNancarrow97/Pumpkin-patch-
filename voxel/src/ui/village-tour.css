@@ -1,0 +1,33 @@
+/* The grand tour: the village fills the screen, its places named along the foot of the picture. While it runs the
+   rest of the village's furniture steps aside. A breath of dusk (`.vg-tour-dusk`) covers each cut. */
+#village-game.is-touring > :not(#vg-tour) { visibility: hidden; }
+.vg-tour { position: absolute; inset: 0; z-index: 30; pointer-events: none; color: #fff2dc; text-align: center; }
+.vg-tour[hidden] { display: none; }
+.vg-tour::before { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #120a22e0, #160c28b0 13%, #1a0f2d5c 25%, transparent 40%), linear-gradient(180deg, #120a226b, transparent 15%); }
+.vg-tour-dusk { position: absolute; inset: 0; opacity: 0; background: radial-gradient(90% 80% at 50% 56%, #3d2656, #1d1034 56%, #0f0820); }
+.vg-tour-words { position: absolute; left: 0; right: 0; bottom: max(86px, calc(env(safe-area-inset-bottom) + 78px)); display: grid; justify-items: center; gap: 8px; padding: 0 max(24px, env(safe-area-inset-left)); box-sizing: border-box; }
+.vg-tour-moth { display: block; width: 34px; height: 28px; margin-bottom: 2px; color: #f7cf8f; filter: drop-shadow(0 0 10px #ffc46f99); }
+.vg-tour-words b { font: 600 clamp(31px, 5.4vw, 54px)/1.08 var(--display, Fraunces, serif); letter-spacing: -.01em; text-wrap: balance; text-shadow: 0 2px 26px #0c0518, 0 0 44px #ffb45e4d; }
+.vg-tour-words span { max-width: 46ch; min-height: 1.45em; font: 500 clamp(15px, 1.5vw, 18px)/1.45 var(--body, "DM Sans", system-ui, sans-serif); color: #f0dcc2; text-wrap: balance; text-shadow: 0 1px 12px #0c0518; }
+.vg-tour[data-beat="0"] .vg-tour-words > * { animation: vg-tour-rise-a .9s cubic-bezier(.2, .8, .25, 1) both; }
+.vg-tour[data-beat="1"] .vg-tour-words > * { animation: vg-tour-rise-b .9s cubic-bezier(.2, .8, .25, 1) both; }
+.vg-tour .vg-tour-words > b { animation-delay: .14s; } .vg-tour .vg-tour-words > span { animation-delay: .34s; }
+@keyframes vg-tour-rise-a { from { opacity: 0; transform: translateY(16px); } }
+@keyframes vg-tour-rise-b { from { opacity: 0; transform: translateY(16px); } }
+/* How far along the tour is: one thin gilt line. */
+.vg-tour-way { position: absolute; left: 50%; bottom: max(40px, calc(env(safe-area-inset-bottom) + 32px)); width: min(240px, 34vw); height: 3px; border-radius: 3px; background: #fff2dc2e; transform: translateX(-50%); overflow: hidden; }
+.vg-tour-way i { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #e0a45c, #ffe3ad); transition: width .8s cubic-bezier(.3, .7, .2, 1); }
+#village-game .vg-tour .narration-controls { position: absolute; right: max(22px, env(safe-area-inset-right)); bottom: max(20px, calc(env(safe-area-inset-bottom) + 14px)); }
+#village-game .vg-tour .narration-controls button { min-height: 46px; height: 46px; border-color: #e4bd7e59; background: #1d1130b8; backdrop-filter: blur(8px); }
+#village-game .vg-tour > button { position: absolute; right: 22px; bottom: 20px; }
+@media (max-width: 620px) {
+  .vg-tour-words { bottom: max(150px, calc(env(safe-area-inset-bottom) + 142px)); }
+  .vg-tour-way { bottom: max(122px, calc(env(safe-area-inset-bottom) + 114px)); width: 46vw; }
+  #village-game .vg-tour .narration-controls { right: 50%; bottom: max(44px, calc(env(safe-area-inset-bottom) + 32px)); transform: translateX(50%); }
+}
+@media (max-height: 480px) {
+  .vg-tour-words { bottom: 58px; gap: 4px; } .vg-tour-words b { font-size: 30px; } .vg-tour-moth { display: none; }
+  .vg-tour-way { bottom: 26px; width: 22vw; } #village-game .vg-tour .narration-controls { bottom: 12px; }
+}
+.tv-mode .vg-tour-words b { font-size: 62px; } .tv-mode .vg-tour-words span { font-size: 24px; }
+@media (prefers-reduced-motion: reduce) { .vg-tour .vg-tour-words > *, .vg-tour .moth-wing { animation: none !important; } .vg-tour-way i { transition: none; } }

@@ -1,0 +1,184 @@
+/* The farm's menus, in the same plum and gilt as the village's. This is the last word on their frame, tabs, rows,
+   switches and type: older layers keep each sheet's own layout, this one makes them a set. Rules hang off #sheet
+   so they settle every earlier layer; what TV mode must change comes at the end. */
+:root {
+  --panel: #2a1d35; --panel-glass: #281b33ee; --raised: #3d2944; --ink: #fff0d8; --ink-soft: #d3bfd2;
+  --gold: #edcb87; --gold-bright: #ffdfa0; --edge: #c79c6573; --edge-soft: #d5ab6933; --brass: #c79c65;
+  --fc-frame: radial-gradient(120% 70% at 0 0, #8a5a6b33, transparent 60%), linear-gradient(158deg, #38253ffb, #21162cfd 70%);
+  --fc-rule: #d5ab694d; --fc-line: #d5ab6924; --fc-tile: linear-gradient(150deg, #ffffff0b, #ffffff04);
+  --fc-corner: linear-gradient(var(--brass), var(--brass));
+  --service-surface: #2f2039; --service-raised: #3d2944; --service-line: #d5ab6926; --service-muted: #cdb8cc; --house-edge: #d5ab6933; --house-glass: #2a1d35f4;
+}
+
+/* The frame: gilt edge, a lit top, and an inset corner either side of the title. */
+#sheet .sheet-frame, .upgrade-menu, .stock-popover, .building-context, .guest-card {
+  border: 1px solid #c79c6580; background: var(--fc-frame);
+  box-shadow: 0 22px 70px #09040fa6, 0 2px 8px #09040f55, inset 0 1px #fff0cc3d, inset 0 0 0 4px #edc47a08;
+}
+#sheet .sheet-frame { padding: 0; border-radius: 22px; overflow: hidden; isolation: isolate; }
+#sheet .sheet-frame::before {
+  content: ""; position: absolute; inset: 7px; z-index: -1; pointer-events: none; opacity: .6; border-radius: 14px;
+  background: var(--fc-corner) 0 0/18px 1px, var(--fc-corner) 0 0/1px 18px, var(--fc-corner) 100% 0/18px 1px, var(--fc-corner) 100% 0/1px 18px;
+  background-repeat: no-repeat;
+}
+#sheet .sheet-head { position: relative; flex: none; min-height: 74px; padding: 14px 16px 13px 24px; border: 0; background: linear-gradient(180deg, #edc47a12, transparent); }
+#sheet .sheet-head::after { content: ""; position: absolute; left: 20px; right: 20px; bottom: 0; height: 1px; background: linear-gradient(90deg, transparent, #d7aa6e80 18%, #d7aa6e80 82%, transparent); }
+#sheet .sheet-head .eyebrow { margin: 0; font: 500 12px/1.3 var(--body); letter-spacing: .03em; text-transform: none; color: var(--brass); }
+#sheet .sheet-head h2 { margin: 2px 0 0; font: 600 26px/1.15 var(--display); letter-spacing: -.015em; color: var(--ink); text-wrap: balance; }
+#sheet .close { flex: 0 0 44px; width: 44px; height: 44px; min-height: 44px; border: 1px solid var(--fc-rule); border-radius: 50%; background: #180f2359; color: var(--gold); font: 400 24px/1 var(--body); transition: background .14s, border-color .14s, transform .14s; }
+#sheet .close:hover { background: #b78d5133; border-color: var(--gold); }
+#sheet .close:active { transform: scale(.94); }
+#sheet .sheet-body { padding: 16px 20px 30px; gap: 12px; scroll-padding-block: 70px 30px; scrollbar-color: #ac855b80 transparent; -webkit-mask: linear-gradient(#000 calc(100% - 26px), #0000) no-repeat; mask: linear-gradient(#000 calc(100% - 26px), #0000) no-repeat; }
+#sheet .sheet-body::after { content: none; }
+
+/* As tall as what it holds, up to the room there is, and hung from the top so its tabs stay put as pages change. */
+@media (min-width: 720px) and (min-height: 481px) {
+  body:not(.tv-mode) #sheet.centred { top: calc(var(--top) + 62px); bottom: auto; width: min(640px, calc(100% - 32px)); height: auto; max-height: calc(100dvh - var(--top) - var(--dock-h) - 76px); margin: 0 auto; }
+  body:not(.tv-mode) #sheet.centred:has(.segmented) .sheet-frame { min-height: min(560px, calc(100dvh - var(--top) - var(--dock-h) - 76px)); }
+  body:not(.tv-mode) #sheet.centred:is([data-section="wardrobe"], [data-section="carving-stand"], [data-section="cooking"]) { width: min(760px, calc(100% - 32px)); }
+}
+/* A phone gives a menu all it has between the coins and the dock. */
+@media (max-width: 719px) and (min-height: 481px) {
+  body:not(.tv-mode) #sheet.centred { left: 6px; right: 6px; bottom: calc(var(--dock-h) + 2px); max-height: calc(100dvh - var(--top) - var(--dock-h) - 60px); }
+  body:not(.tv-mode) #sheet.centred:has(.segmented) .sheet-frame { height: calc(100dvh - var(--top) - var(--dock-h) - 60px); }
+  #sheet .sheet-head { min-height: 66px; padding: 11px 11px 11px 18px; }
+  #sheet .sheet-head h2 { font-size: 23px; }
+  #sheet .sheet-body { padding: 12px 12px 28px; gap: 10px; }
+}
+
+/* Tabs: one row, the chosen one raised in gilt. A second row beneath is quieter, words over a line. */
+#sheet .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: 4px; padding: 4px; border: 1px solid var(--fc-line); border-radius: 15px; background: #150d1f73; }
+#sheet .segmented button { min-height: 44px; min-width: 0; padding: 6px 5px; border: 1px solid transparent; border-radius: 11px; background: none; box-shadow: none; color: var(--ink-soft); font: 500 13px/1.2 var(--body); white-space: normal; transition: background .14s, color .14s, border-color .14s; }
+#sheet .segmented button:hover { background: #ffffff0a; color: var(--ink); }
+#sheet .segmented button[aria-pressed="true"] { border-color: #e2b67566; background: linear-gradient(180deg, #a8784c73, #5b394a80); box-shadow: inset 0 1px #ffedc540, 0 2px 8px #0b061d59; color: #ffe6b8; }
+#sheet .sheet-body > .segmented:first-child::before, #sheet .sheet-body > .segmented:first-child::after { content: none; }
+#sheet .sheet-body > .segmented:first-child, #sheet .service-sheet > .service-nav:first-child { position: sticky; top: -1px; z-index: 5; background: #21152cf7; box-shadow: 0 -14px 0 2px #2d1e37, 0 10px 14px -8px #0d0814cc; }
+#sheet .build-sections + * .service-nav.segmented, #sheet .build-sections + .segmented, #sheet .sheet-body > .segmented ~ .segmented { position: static; gap: 0; padding: 0; border: 0; border-bottom: 1px solid var(--fc-line); border-radius: 0; background: none; box-shadow: none; }
+#sheet .build-sections + * .service-nav.segmented button, #sheet .build-sections + .segmented button, #sheet .sheet-body > .segmented ~ .segmented button { border: 0; border-radius: 8px 8px 0 0; background: none; box-shadow: none; }
+#sheet .build-sections + * .service-nav.segmented button[aria-pressed="true"], #sheet .build-sections + .segmented button[aria-pressed="true"], #sheet .sheet-body > .segmented ~ .segmented button[aria-pressed="true"] { background: linear-gradient(180deg, transparent, #edc47a17); box-shadow: inset 0 -2px var(--gold); color: var(--gold-bright); }
+#sheet .segmented.has-icons button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; font-size: 12px; }
+#sheet .segmented.has-icons .ico { --s: 26px; opacity: .8; }
+#sheet .segmented.has-icons button[aria-pressed="true"] .ico { opacity: 1; filter: drop-shadow(0 0 7px #ffb45e80); }
+@media (min-width: 560px) { #sheet .segmented.has-icons.is-short button { flex-direction: row; gap: 7px; min-height: 48px; font-size: 13px; } }
+
+/* Rows: every card is one quiet tile; the price alone is gold, so the eye finds what can be bought. */
+#sheet .card:not(.hero), #sheet .purchase-card, #sheet .purchase-card.purchase-available, #sheet .service-upgrade-block, #sheet .service-product, #sheet .plot-card, #sheet .estate-card {
+  border: 1px solid var(--fc-line); border-radius: 16px; background: var(--fc-tile); box-shadow: inset 0 1px #fff0cc0d;
+}
+#sheet .card:not(.hero) { padding: 12px 14px 12px 12px; gap: 13px; }
+#sheet .purchase-card.purchase-available { border-color: #e2b67547; background: radial-gradient(90% 140% at 100% 50%, #d9954a1c, transparent 70%), var(--fc-tile); }
+#sheet .card h3, #sheet .service-upgrade-block h3, #sheet .service-product h3 { font: 600 16px/1.3 var(--display); letter-spacing: 0; color: var(--ink); }
+#sheet .card p { font: 400 13px/1.5 var(--body); color: var(--ink-soft); }
+#sheet .card .small, #sheet .card .effect { font-size: 12px; }
+/* One heading face, and one voice for the small line above it: a sentence, never shouted. */
+#sheet .sheet-body :is(h3, h4) { font-family: var(--display); font-weight: 600; letter-spacing: 0; }
+#sheet .sheet-body :is(.eyebrow, [class$="-kicker"], .cook-label, .party-label) { margin: 0 0 1px; font: 500 12px/1.35 var(--body) !important; letter-spacing: .02em; text-transform: none; }
+#sheet .sheet-body :is(.eyebrow, [class$="-kicker"]) { color: var(--brass) !important; }
+#sheet .card.done { opacity: 1; background: none; }
+#sheet .estate-card { grid-template-columns: 74px minmax(0, 1fr) auto; gap: 14px; padding: 12px 14px 12px 8px; }
+#sheet .estate-card > :first-child { justify-self: center; max-width: 74px; }
+#sheet .estate-card :is(p, small) { color: var(--ink-soft); }
+#sheet .card.done .thumb { opacity: .75; }
+#sheet .card > .thumb:not(.tall) { border-radius: 13px; background: radial-gradient(circle at 50% 60%, #ffb45e24, transparent 70%); }
+#sheet .pips i { height: 5px; border-radius: 3px; background: #ffffff1c; }
+#sheet .pips i.on { background: linear-gradient(90deg, #c98a45, #ffdc98); box-shadow: 0 0 6px #ffb45e59; }
+#sheet .bar { height: 6px; border-radius: 3px; background: #150d1f99; box-shadow: inset 0 0 0 1px #ffffff0f; }
+#sheet .bar i { border-radius: 3px; background: linear-gradient(90deg, #c98a45, #ffdc98); }
+/* A block led by a face: the eyebrow over the name, both beside the picture. */
+#sheet .service-upgrade-block { padding: 16px; }
+#sheet .service-upgrade-block:has(> .eyebrow):has(> span:first-child) { grid-template-columns: 60px minmax(0, 1fr); gap: 0 14px; }
+#sheet .service-upgrade-block:has(> .eyebrow) > span:first-child { grid-row: 1 / 3; width: 60px !important; height: 60px !important; --thumb: 60px; }
+#sheet .service-upgrade-block:has(> .eyebrow) > .eyebrow { grid-column: 2; grid-row: 1; align-self: end; }
+#sheet .service-upgrade-block:has(> .eyebrow) > h3 { grid-column: 2; grid-row: 2; align-self: start; font-size: 20px; }
+#sheet .service-upgrade-block:has(> .eyebrow) > :nth-child(n+4) { grid-column: 1 / -1; margin-top: 12px; }
+
+/* Buttons: amber for the one thing to press, plum glass with a gilt line for the rest. */
+#sheet .button { min-height: 44px; padding: 8px 15px; border: 1px solid var(--fc-rule); border-radius: 12px; background: linear-gradient(180deg, #ffffff0f, #ffffff05); box-shadow: inset 0 1px #fff0cc14; color: var(--ink); font: 600 13px/1.25 var(--body); transition: filter .14s, transform .1s, border-color .14s; }
+#sheet .button:hover:not(:disabled) { border-color: var(--gold); }
+#sheet .button:active:not(:disabled) { transform: translateY(1px); }
+#sheet .button:is(.gold, .purchase-button) { border-color: #ffe6ba; background: linear-gradient(180deg, #ffe0a4, #efb668 55%, #d18f49); box-shadow: inset 0 1px #fff7e2b3, 0 4px 14px #0b061d66; color: #311c14; text-shadow: none; font-variant-numeric: tabular-nums; }
+#sheet .button:is(.gold, .purchase-button):hover:not(:disabled) { filter: brightness(1.07); }
+#sheet .button:is(.gold, .purchase-button) small { color: #58371f; }
+#sheet .card > .button { flex: 0 0 auto; min-width: 84px; }
+#sheet .button:disabled, #sheet .button:is(.gold, .purchase-button):disabled { opacity: 1; filter: none; border-color: transparent; background: #150d1f59; box-shadow: none; color: #b9a4b9; }
+#sheet .button:is(.gold, .purchase-button):disabled small { color: #a893a8; }
+#sheet .button.danger { border-color: #e07a5580; color: #ffc0a8; }
+#sheet .chip { border: 1px solid transparent; border-radius: 12px; background: #ffffff0a; color: var(--ink-soft); }
+#sheet .chip[aria-pressed="true"] { border-color: #e2b67580; background: #edc47a24; color: var(--gold-bright); }
+#sheet .section { margin: 8px 0 0; font: 600 17px/1.3 var(--display); color: var(--gold); }
+#sheet .section:first-child { margin-top: 0; }
+
+/* The side sheets, over the world they change: a little wider, so a room's words are not a column of crumbs. */
+@media (orientation: landscape) and (min-width: 900px) { body:not(.tv-mode) #sheet:is([data-section="home"], [data-section="shelf"], [data-section="estate"]):not(.centred):not(:has(.build-cat)) { width: 432px; } }
+
+/* Settings: rows on one tile, switches that look like switches. */
+#sheet .setting-group { border: 1px solid var(--fc-line); border-radius: 16px; background: var(--fc-tile); padding: 0 14px; }
+#sheet .setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 18px; min-height: 64px; padding: 11px 0; border: 0; border-bottom: 1px solid var(--fc-line); }
+#sheet .setting-group > .setting:last-child { border-bottom: 0; }
+#sheet .setting > span { font: 600 14px/1.35 var(--body); color: var(--ink); }
+#sheet .setting span small { margin-top: 3px; font: 400 12px/1.45 var(--body); color: var(--ink-soft); }
+#sheet .setting > :is(select, input) { justify-self: end; }
+#sheet .setting select { width: auto; min-width: 140px; max-width: 230px; min-height: 44px; padding: 0 34px 0 13px; border: 1px solid var(--fc-rule); border-radius: 12px; font: 500 13px var(--body); text-overflow: ellipsis; }
+#sheet .setting input[type="range"] { width: clamp(130px, 34vw, 210px); height: 44px; accent-color: var(--gold); }
+#sheet .setting .button { white-space: nowrap; }
+#sheet .setting .switch { position: relative; width: 62px; min-width: 62px; height: 44px; padding: 0; border: 0; background: none; box-shadow: none; font-size: 0; }
+#sheet .setting .switch::before { content: ""; position: absolute; inset: 6px 2px; border: 1px solid #d5ab6966; border-radius: 16px; background: #150d1fb3; box-shadow: inset 0 2px 5px #0006; transition: background .18s, border-color .18s; }
+#sheet .setting .switch::after { content: ""; position: absolute; left: 7px; top: 11px; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(180deg, #cdb8cc, #9b8499); box-shadow: 0 2px 5px #0008; transition: transform .18s cubic-bezier(.3, 1.3, .5, 1), background .18s; }
+#sheet .setting .switch[aria-pressed="true"]::before { border-color: #ffe6ba; background: linear-gradient(180deg, #d99a50, #f0bd70); }
+#sheet .setting .switch[aria-pressed="true"]::after { transform: translateX(26px); background: linear-gradient(180deg, #fffaf0, #ffe9c4); }
+@media (max-width: 430px) { #sheet .setting { gap: 6px 12px; } #sheet .setting select { min-width: 118px; max-width: 150px; } #sheet .setting input[type="range"] { width: 124px; } }
+
+#sheet .key-list { margin: 0; padding: 4px 14px; border: 1px solid var(--fc-line); border-radius: 16px; background: var(--fc-tile); }
+#sheet .key-list > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--fc-line); font: 400 13px/1.4 var(--body); }
+#sheet .key-list > div:last-child { border: 0; }
+#sheet .key-list dt { color: var(--ink-soft); } #sheet .key-list dd { margin: 0; text-align: right; font-weight: 600; color: var(--ink); }
+
+/* More: a hub of tiles instead of a list. */
+#sheet .more-summary { gap: 10px; padding: 0; border: 0; }
+#sheet .more-summary span { padding: 11px 14px; border: 1px solid var(--fc-line); border-radius: 14px; background: #150d1f59; font-size: 12px; }
+#sheet .more-summary b { display: block; margin: 0 0 1px; font: 600 21px/1.2 var(--display); color: var(--gold-bright); }
+#sheet .more-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#sheet .more-link { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 9px; min-height: 132px; padding: 14px; border: 1px solid var(--fc-line); border-radius: 17px; background: radial-gradient(80% 70% at 12% 0, #ffb45e1f, transparent 70%), var(--fc-tile); box-shadow: inset 0 1px #fff0cc14; text-align: left; transition: border-color .14s, transform .14s; }
+#sheet .more-link:hover { border-color: #e2b67599; transform: translateY(-1px); }
+#sheet .more-icon { width: 46px; height: 46px; display: grid; place-items: center; }
+#sheet .more-icon .premium-icon { width: 44px; height: 44px; flex-basis: 44px; filter: drop-shadow(0 4px 8px #0008); }
+#sheet .more-icon .cooking-art { transform: scale(1.35); }
+#sheet .more-link b { font: 600 16px/1.25 var(--display); color: var(--ink); }
+#sheet .more-link small { margin-top: 3px; font: 400 12px/1.4 var(--body); color: var(--ink-soft); }
+#sheet .more-chevron { display: none; }
+#sheet .more-link.has-news { border-color: #e2b67580; }
+#sheet .more-link.has-news small { color: var(--gold-bright); }
+@media (max-height: 480px) { #sheet .more-links { grid-template-columns: repeat(3, minmax(0, 1fr)); } #sheet .more-link { min-height: 96px; } }
+
+/* The HUD and dock, off the same bolt. Every dock picture is one size. */
+#hud, #dock { border-color: #c79c6566; background: linear-gradient(180deg, #382540f2, #21162cf7); box-shadow: 0 10px 30px #09040f80, inset 0 1px #fff0cc33; }
+#hud .hud-stat strong { color: var(--ink); }
+#hud .hud-balance strong { font: 600 18px/1.2 var(--display); color: var(--gold-bright); letter-spacing: 0; }
+#dock .tab { gap: 1px; color: var(--ink-soft); }
+#dock .tab > svg, #dock .tab .premium-icon, #dock .tab > :is([class*="art"], [class*="icon"]):not(.badge):not(.dock-glyph) { width: 26px; height: 26px; flex: 0 0 26px; }
+#dock .tab.active { background: linear-gradient(180deg, #a8784c59, #5b394a59); box-shadow: inset 0 1px #ffedc533, inset 0 0 0 1px #e2b67540; color: #ffe6b8; }
+
+/* What the farm can do now. Plant and Pick say how many in words anyone can read, even while they wait. */
+#actions .action:not(#boost) { min-height: 48px; padding: 0 15px 0 11px; border: 1px solid #c79c6580; border-radius: 15px; background: linear-gradient(180deg, #3a2742f7, #261a31f7); box-shadow: 0 6px 18px #09040f73, inset 0 1px #fff0cc2e; color: var(--ink); font: 600 14px var(--body); }
+#actions .action.gold:not(#boost) { border-color: #ffe6ba; background: linear-gradient(180deg, #ffe0a4, #efb668 55%, #d18f49); color: #311c14; }
+#actions .action.gold:not(#boost) b { color: #58371f; }
+#actions .action.idle { opacity: .82; filter: none; color: #b9a4b9; border-color: #c79c6533; background: #281b33d9; }
+
+/* The Manage directory. */
+.upgrade-menu { padding: 14px; border-radius: 22px; }
+.manage-menu-heading > b { font: 600 22px/1.2 var(--display); color: var(--ink); }
+.manage-menu-group > p { font: 600 13px/1.3 var(--display); color: var(--gold); }
+.upgrade-menu .manage-menu-group button { border: 1px solid transparent; }
+.upgrade-menu .manage-menu-group button:is(:hover, :focus-visible) { border-color: #e2b67559; background: #edc47a17; }
+.upgrade-menu b { font: 600 15px/1.3 var(--body); }
+
+/* On a television: closer rows, and TV mode's own frame size. */
+.tv-mode #sheet .sheet-head { min-height: 58px; padding-block: 8px; }
+.tv-mode #sheet .sheet-body { padding: 12px 20px 16px; gap: 9px; }
+.tv-mode #sheet .card:not(.hero) { padding-block: 8px; }
+.tv-mode #sheet .setting { min-height: 52px; padding-block: 6px; }
+.tv-mode #sheet .more-links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tv-mode #sheet .more-link { min-height: 104px; }
+.tv-mode #sheet .close { flex-basis: 60px; width: 60px; height: 60px; font-size: 36px; }
+.tv-mode :is(#hud, #dock) { background: #2a1d35fc; }
+@media (prefers-reduced-motion: reduce) { #sheet :is(.button, .close, .more-link, .switch, .segmented button), #sheet .switch::before, #sheet .switch::after { transition: none; } }

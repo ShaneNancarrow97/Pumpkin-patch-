@@ -1,0 +1,167 @@
+{
+ "costume-expansion/natalie-freddy.webp": {
+  "of": "687225b9584724c17330f5cc221a2784ca602dc6aa0313b01b38f608e5fd4597",
+  "bytes": 448812,
+  "light": 285068
+ },
+ "costume-expansion/natalie-tiffany.webp": {
+  "of": "af8bfa8468d4a4af7e3424c69be07d71ccdf97dd8b7e982d0d3ca39ed3873dc3",
+  "bytes": 604636,
+  "light": 389792
+ },
+ "costume-expansion/shane-chucky.webp": {
+  "of": "49b73383a05ea0f90862d4afe37206542a5bf88740d5c4427a655c5261bfa51c",
+  "bytes": 625470,
+  "light": 396994
+ },
+ "costume-expansion/shane-jason.webp": {
+  "of": "ea4b27f871b0fadb8851e380067f0ed1ed240a892bbd416d671c1b58975d0cb5",
+  "bytes": 499944,
+  "light": 309510
+ },
+ "hd-horror-visitors.png": {
+  "of": "907d314912cb32a949fed692f60e8a60e003273635b9273ff0c7da16ea00ff3d",
+  "bytes": 2056504,
+  "light": 1039878
+ },
+ "hd-natalie-empty-idle.webp": {
+  "of": "57c139643fa52fdfc160a36cfd7dbd1af7cb7d5a4b4f09c8bd28bb43b9e494b9",
+  "bytes": 612374,
+  "light": 386548
+ },
+ "hd-shane-empty-idle.webp": {
+  "of": "cddc935ad5c2001c0ee72709a2112d2bcf2ce967f5b788039900e084c876ab4c",
+  "bytes": 650012,
+  "light": 413612
+ },
+ "home-category-icons/home-categories.webp": {
+  "of": "c035905327dc8da4c62b5befc51e1fd51f7c0e2920920a4ec7f07631329c2e1d",
+  "bytes": 342446,
+  "light": 244052
+ },
+ "icons.png": {
+  "of": "0b8663ed5c781567b2b934e28b38265b2fc8525aed170b003b90f5dc58eca10d",
+  "bytes": 44380,
+  "light": 25524
+ },
+ "level-rewards/level-rewards.webp": {
+  "of": "96a5b42fc3cc98f2ce40a984a78060e8ef686f3a3e8aa0a2f3ecdfdeff211013",
+  "bytes": 192520,
+  "light": 144228
+ },
+ "maze-cast.png": {
+  "of": "591b75e42eb46e22e7e8e2199d06d0f541f955c40a2c98dad99f9b32eeb2b23b",
+  "bytes": 1796171,
+  "light": 890282
+ },
+ "maze-prefab-icons.png": {
+  "of": "dbc337b9f798cd1e2c377f6befe8ec2ac95e95685ea8b2f4b30d332a08a23c4f",
+  "bytes": 2784771,
+  "light": 1375674
+ },
+ "maze-ride-icons.png": {
+  "of": "4cd7ffea9395145822670c13e76ac7f73e51fa7857d8e848aa5bbc53ad2fa2d0",
+  "bytes": 121006,
+  "light": 66820
+ },
+ "menu-items/village-items.webp": {
+  "of": "5c8dfec734351e56f8575b36d92dc96480d0d9824daad3713c52d526d30d5b8c",
+  "bytes": 561952,
+  "light": 416732
+ },
+ "mothlight-expansion/icons.webp": {
+  "of": "b2b0400cdf8ed3e0e77155092855014dc3b7b06315835a004284776b5e65455b",
+  "bytes": 240382,
+  "light": 178484
+ },
+ "premium-furniture-thumbs/copper-range.png": {
+  "of": "f5a0f2c2b3a43fd5835c6f47aa5fc47fa8eb0bd3cc8ed8c1a640d3e8d0ad98c4",
+  "bytes": 43997,
+  "light": 19290
+ },
+ "premium-furniture-thumbs/copper-sink-island.png": {
+  "of": "954d68adad954c5fcd118aa44e6b28ec99ce1182504f0a400462975267c85d32",
+  "bytes": 36056,
+  "light": 14702
+ },
+ "premium-furniture-thumbs/moon-canopy-bed.png": {
+  "of": "604ebf9229f2fcd1dbbf0e88d253ec2e182a68672eadb14838180bb0c1166d35",
+  "bytes": 42650,
+  "light": 18480
+ },
+ "premium-furniture-thumbs/moon-vanity.png": {
+  "of": "57e6f1fe99d6102518e503417c4abd67641ffd76ba9716d83ac78e93905006be",
+  "bytes": 30666,
+  "light": 13896
+ },
+ "premium-furniture-thumbs/moon-wardrobe.png": {
+  "of": "c15a2e28d5bdca948c44f0acb35e23a66532021a8ce258c73d06ffeb090e7e75",
+  "bytes": 34357,
+  "light": 14612
+ },
+ "premium-furniture-thumbs/preserves-dresser.png": {
+  "of": "137c485cf26069e548018c6cc07f80151a2115b4ed113ed72f7e7ed4e6fbe7be",
+  "bytes": 39656,
+  "light": 16500
+ },
+ "premium-menu-icons.png": {
+  "of": "c2f8ba0a1c8a706a966cba9337bf5398cdc51f34872159ea666fc64b5285f680",
+  "bytes": 2202730,
+  "light": 1175332
+ },
+ "premium-wall-thumbs/copper-pan-rail.png": {
+  "of": "d2cd61cc85a72c6411a26cc0754311e4c6958d706ffa546f135c8b8b63cc004e",
+  "bytes": 26120,
+  "light": 11134
+ },
+ "premium-wall-thumbs/crescent-mirror.png": {
+  "of": "6c5339623cd71c8e331a959e9000b7d1086b2ec0c8802874b08911f042f2c9c9",
+  "bytes": 27439,
+  "light": 13380
+ },
+ "premium-wall-thumbs/gothic-spice-cabinet.png": {
+  "of": "9f7a956d309bf23d98c84c21ad670e556caea790eafdb461202a2622595420a5",
+  "bytes": 37563,
+  "light": 15154
+ },
+ "premium-wall-thumbs/haunted-manor-painting.png": {
+  "of": "340bca5bfbd3895151aa00f85a3cae6c035054bae6655e035edbf14d83c6b833",
+  "bytes": 26972,
+  "light": 10242
+ },
+ "premium-wall-thumbs/iron-utensil-rack.png": {
+  "of": "b2ec60c866c1475c974081a10d0a80f3fea52a3e8494f9465bfab34bf3ec8952",
+  "bytes": 23518,
+  "light": 9808
+ },
+ "premium-wall-thumbs/recipe-teapot-shelf.png": {
+  "of": "d89af27717b44513c1f2e3139ae01a5c58c90162caf5d2b92aecddc8442eec9b",
+  "bytes": 22146,
+  "light": 8756
+ },
+ "sandy/cocoa-menu-icons.webp": {
+  "of": "911b0b4de785d1376abfe21172f61d68fb3cc4cee1f1786af3bb28adc2427437",
+  "bytes": 1426934,
+  "light": 1045128
+ },
+ "sandy/sandy-base.webp": {
+  "of": "06b0e07eb3ff0b21a1c89234aa85059db38ec3234267d797597634c0f02b12b6",
+  "bytes": 990352,
+  "light": 674078
+ },
+ "sandy/sandy-blink.webp": {
+  "of": "e27015c33469b7826904abb7ce184724f7818a9d17e192cba97bd1f9c5844ae6",
+  "bytes": 878862,
+  "light": 570968
+ },
+ "sandy/sandy-serve.webp": {
+  "of": "2551cb685284f748fc54b2b995360033aa6fd9deb04fc212288dc73cb7f90183",
+  "bytes": 915346,
+  "light": 602024
+ },
+ "village-ui-icons/village-ui.webp": {
+  "of": "30a3161c98941584c485fded006d80a98722f20c86945045e9b67cba82277347",
+  "bytes": 185926,
+  "light": 133672
+ }
+}
