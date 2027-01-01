@@ -103,6 +103,8 @@ export function ridePictures(pack, { half = false } = {}) {
     // nothing real is rougher than .92, so white there means "nothing here": a hole in cloth, the space between hairs
     fragmentShader: "varying vec2 at; uniform sampler2D three; uniform float wide; void main() { float x = clamp(at.x, .5 / wide, 1. - .5 / wide) / 3., rough = texture2D(three, vec2(x + 2. / 3., at.y)).r; gl_FragColor = vec4(texture2D(three, vec2(x, at.y)).r, texture2D(three, vec2(x + 1. / 3., at.y)).r, min(rough, .92), 1. - step(.962, rough)); }" });
   const settle = (t, anisotropy) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = anisotropy; t.flipY = false; };
+  // Until the card has done what it was given (two seconds at the most: some never say so).
+  async function done(gl) { const sync = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (!sync) return; const from = performance.now(); while (gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED && !gl.isContextLost() && performance.now() - from < 2000) await new Promise((go) => setTimeout(go, 1)); gl.deleteSync(sync); }
   async function load(renderer, s) {
     const row = index[s.name], [c, n] = await Promise.all([decode(s.name, row.c), decode(s.name, row.n)]), aniso = Math.min(half ? 2 : 6, renderer.capabilities.getMaxAnisotropy()), size = half ? Math.max(256, row.size / 2) : row.size;
     if (closed) { c.close?.(); n.close?.(); return; }
@@ -113,7 +115,10 @@ export function ridePictures(pack, { half = false } = {}) {
     const target = new THREE.WebGLRenderTarget(size, size, { depthBuffer: false }); settle(target.texture, aniso);
     joiner.uniforms.three.value = wide; joiner.uniforms.wide.value = row.size; quad.material = joiner;
     const before = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = true; renderer.setRenderTarget(target); renderer.render(stage, eye); renderer.setRenderTarget(before); renderer.autoClear = auto;
-    wide.dispose(); n.close?.(); s.map.value = map; s.relief.value = target.texture; s.target = target; s.ready = true;
+    // Each of these grey pictures takes twelve megabytes on its way through the card, twice. With sixty of them left waiting
+    // at once the card runs out of room, says nothing, and every picture after that comes out black: so it is waited for.
+    await done(renderer.getContext()); wide.dispose(); n.close?.(); if (closed) { target.dispose(); return; }
+    s.map.value = map; s.relief.value = target.texture; s.target = target; s.ready = true;
   }
   return {
     surface, get waiting() { return waiting.length; },
