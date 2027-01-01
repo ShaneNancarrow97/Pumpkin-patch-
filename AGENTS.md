@@ -1,0 +1,39 @@
+# Pumpkin Patch: read this first
+
+**The game being worked on is in [`voxel/`](voxel/), on the branch `voxel-reference`.** `main` holds the recovered
+original game and has no `voxel/` folder. So name the branch whenever you fetch a file (`ref=voxel-reference`), or
+you get "not found".
+
+1. [`voxel/docs/handovers/77-what-codex-can-take-next.md`](voxel/docs/handovers/77-what-codex-can-take-next.md):
+   what has landed, which files Claude is working in, and the packages that are free to take.
+2. [`voxel/AGENTS.md`](voxel/AGENTS.md): commands, code map, conventions and known traps.
+
+## In short
+
+- **Start from the newest `voxel-reference`.** Older `contractor/*` branches hold older versions.
+  `contractor/hollow-hayride`, for one, has the hayride and the Hollow House as they were in October, before both
+  were rebuilt.
+- **One package, one branch:** `contractor/<topic>`, with a draft pull request into `voxel-reference` and the
+  package's number in its title. Don't push to `voxel-reference` itself.
+- **Before handing back,** in `voxel/`: `npm ci`, `npm test`, `npm run build`, `npm run smoke`. Don't skip or loosen
+  a test to get there.
+
+| Looking for | It's in |
+| --- | --- |
+| The haunted hayride, a first-person ride | `voxel/src/ride/`, opened by `voxel/src/ui/hayride-night.js` |
+| The Hollow House, being rebuilt the same way; not in the game yet | `voxel/src/hollow/` (its own page: `node build.mjs --hollow`) |
+| What both cost, when they run, how they are saved | `voxel/src/rules/hayride.js`, `voxel/src/rules/hollow-house.js`, `saveData` in `voxel/src/model.js` |
+| The older versions of both, still there as the fallback | `voxel/src/hayride-*.js`, `voxel/src/maze-*.js` |
+
+## If the repository is too big for your workspace
+
+It is 3.6 GB with its history. This gets a copy of about 535 MB that can build and test the game:
+
+```sh
+git clone --depth 1 --single-branch --branch voxel-reference --filter=blob:none --sparse https://github.com/ShaneNancarrow97/Pumpkin-patch-.git
+cd Pumpkin-patch-
+git sparse-checkout set --no-cone '/*' '!/assets/' '!/docs/' '!/android/' '!/voxel/docs/' '/voxel/docs/handovers/' '/voxel/docs/plans/life-play/walk-art/walk-metrics.json' '!/voxel/art-source/' '!/voxel/android/'
+cd voxel && npm ci && npm test
+```
+
+Fetch the other folders when you need them (`git sparse-checkout add`).
