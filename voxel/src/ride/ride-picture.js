@@ -174,7 +174,7 @@ export function createRidePicture(night) {
     render(renderer, wood, camera, { seconds = 0, width, height, to = null } = {}) {
       fit(width, height); torchMap(); fog.defines.STEPS = set.steps;
       const done = apart(renderer);
-      wood.updateMatrixWorld(); camera.updateMatrixWorld(); N.uEye.value.setFromMatrixPosition(camera.matrixWorld); N.uTime.value = seconds; frame = (frame + 1) % 64;
+      wood.updateMatrixWorld(); camera.updateMatrixWorld(); N.uEye.value.setFromMatrixPosition(camera.matrixWorld); N.uTime.value = seconds - night.lag; frame = (frame + 1) % 64;
       // 1. what the torch can see
       torchEye.position.copy(N.uTorchAt.value); target.copy(N.uTorchAt.value).add(N.uTorchAim.value); torchEye.up.set(0, 1, 0); if (Math.abs(N.uTorchAim.value.y) > .985) torchEye.up.set(1, 0, 0); torchEye.lookAt(target); torchEye.updateMatrixWorld(); N.uTorchMatrix.value.multiplyMatrices(torchEye.projectionMatrix, torchEye.matrixWorldInverse);
       const map = N.uTorchMap.value, map2 = N.uKeyMap.value; N.uTorchMap.value = N.uKeyMap.value = null;

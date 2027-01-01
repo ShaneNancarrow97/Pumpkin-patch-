@@ -3,6 +3,7 @@ import { createKit } from "../ride/ride-kit.js";
 import { posed, reaching, STAND } from "../ride/ride-puppet.js";
 import { HELD, HUNG, stroll } from "./hollow-company.js";
 import { createDouble, createLantern, FREE, LIT } from "./hollow-double.js";
+import { parade } from "./hollow-parade.js";
 import { found } from "./hollow-passage.js";
 
 // The passage, once more. This time the pictures hang on their heads, there is
@@ -46,11 +47,12 @@ function treads(stage, parent) {
 }
 
 export const PASSAGE_3 = {
-  with: [found], from: -.6, to: 99,
+  with: [found, parade], from: -.6, to: 99,
   play(s) {
     const { set, stage, gentle, mate } = s, yaw = set.frame.yaw, on = yaw + PI, L = LOOP, R = ROLL, other = stage.voice === "f" ? "mate-m" : "mate-f", lamps = set.lamps, door = set.door, place = (x, y, z) => s.at(x, y, z), within = (x, y, z) => set.group.localToWorld(V(x, y, z)), lampAt = (i) => lamps[i].at.clone().applyMatrix4(set.group.matrixWorld);
     // you two, as the house has you: in it, and not in the world. And you two, as it has had you before, or will
     const twos = (name) => [createDouble(stage, `${s.id}${name}`, { parent: set.group }), stage.models.has(other) ? createDouble(stage, `${s.id}${name} friend`, { who: other, torch: false, parent: set.group }) : null, createLantern(stage, `the other lantern${name}`, set.group)], [twin, pal, theirs] = twos(""), [later, friend, last] = twos(" again"), all = [twin, pal, later, friend].filter(Boolean);
+    const march = s.bought("spectral-parade") ? parade(s) : null;
     const prints = (stage.spare ??= new Map()).get("wet prints") ?? treads(stage, set.group); stage.spare.set("wet prints", prints);
     const eye = V(), p = V(), q = V(), g = V(), c = V(); let T_ = 0, angle = 0, spin = 0, tilt = 0, palm = [0, 1, 0];
     const his = (line) => `${line}-${stage.voice === "f" ? "m" : "f"}`, away = (list = [twin, pal], light = theirs) => { for (const o of list) if (o) { o.show(false); o.over = false; } light.show(false); };
@@ -189,7 +191,7 @@ export const PASSAGE_3 = {
     }
     // ---- the third time: from the far end. You are nearly out of it; and there is that latch again, a long way behind you
     function after(d, dt, t) {
-      if (s.first("come", true)) { mate?.go(null); stage.lean = null; } if (gentle) { s.walk(.9); s.dread(.2); return; }
+      if (s.first("come", true)) { mate?.go(null); stage.lean = null; } if (march?.(d, dt, t)) return; if (gentle) { s.walk(.9); s.dread(.2); return; }
       const B = BACK; s.first("somebody", d > B.hears && d < B.at + .35); const K = s.has("somebody") ? s.since("somebody") - 3.45 : -9, tag = now(K, "third "); s.halt("look back", B.at, () => K > B.off || K < -8); if (K < -8) return s.walk(.85);
       const back = smooth(-2.6, -1.5, K) * (1 - smooth(B.off, B.off + .8, K)), down = within(0, 1.5, -.9); s.dread(.35 + .5 * smooth(1, B.us, K)); s.hush(.6 * back);
       if (tag("lamps", -3.35)) { later.show(true); friend?.show(true); waiting(-9, later, friend, down); later.put(later.at.clone(), later.yaw, PRESSED); friend?.put(friend.at.clone(), friend.yaw, FLAT); lamps[0].now(.9, .5); lamps[1].now(.9, .9); mate?.startle(.3); } if (d < 10.4) { enter(K, dt, t, tag, { through: 1700, gain: 1.35 }); waiting(Math.min(K, 4), later, friend, twin.shown ? twin.face(g) : down); } else if (s.first("out of it", true)) { away(); away([later, friend], last); }

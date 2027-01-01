@@ -64,21 +64,23 @@ void main() { vec3 mid = mix(from, to, position.y * .5 + .5), way = to - from, s
 
 // Fire, on cards that turn to face you: from a candle's flame to a bonfire.
 export function createFlames(night, { count = 48 } = {}) {
-  const g = card(count, [["place", 4], ["way", 3]]), list = [];
-  const mesh = drawn(g, effect(night, "flames", /* glsl */`in vec4 place; in vec3 way; uniform vec3 uEye; out vec2 vAt; out vec2 vWay;
-void main() { vec3 to = uEye - place.xyz; to.y = 0.; to = normalize(to); vec3 side = vec3(to.z, 0., -to.x); vec3 at = place.xyz + side * position.x * way.x + vec3(0., (position.y * .5 + .5) * place.w, 0.) + to * .02; vAt = vec2(position.x, position.y * .5 + .5); vWay = way.yz; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.); }`,
-    /* glsl */`in vec2 vAt; in vec2 vWay; uniform highp sampler3D uNoise; uniform float uTime; layout(location = 0) out highp vec4 pc_out;
+  const g = card(count, [["place", 4], ["way", 3], ["kind", 2]]), list = [];
+  const mesh = drawn(g, effect(night, "flames", /* glsl */`in vec4 place; in vec3 way; in vec2 kind; uniform vec3 uEye; out vec2 vAt; out vec2 vWay; out vec2 vKind;
+void main() { vec3 to = uEye - place.xyz; to.y = 0.; to = normalize(to); vec3 side = vec3(to.z, 0., -to.x); vec3 at = place.xyz + side * position.x * way.x + vec3(0., (position.y * .5 + .5) * place.w, 0.) + to * .02; vAt = vec2(position.x, position.y * .5 + .5); vWay = way.yz; vKind = kind; gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.); }`,
+    /* glsl */`in vec2 vAt; in vec2 vWay; in vec2 vKind; uniform highp sampler3D uNoise; uniform float uTime; layout(location = 0) out highp vec4 pc_out;
 void main() {
-  float t = uTime * (vWay.y > 2. ? 1.6 : 1.), y = vAt.y; float a = texture(uNoise, vec3(vAt.x * .22 + vWay.x, y * .34 - t * .62, vWay.x * 3. + t * .05)).r, b = texture(uNoise, vec3(vAt.x * .55 + vWay.x * 2., y * .8 - t * 1.15, .3)).r;
+  float t = (uTime + vKind.y) * (vWay.y > 2. ? 1.6 : 1.), y = vAt.y; float a = texture(uNoise, vec3(vAt.x * .22 + vWay.x, y * .34 - t * .62, vWay.x * 3. + t * .05)).r, b = texture(uNoise, vec3(vAt.x * .55 + vWay.x * 2., y * .8 - t * 1.15, .3)).r;
   float x = vAt.x + (a - .5) * (.35 + 1.7 * y) * min(1., vWay.y * .5), w = .62 * pow(max(0., 1. - y), .62) * smoothstep(-.12, .2, y + .06); float body = smoothstep(w, w * .15, abs(x)); float heat = clamp(body * (1.25 - y * .95) * (.45 + 1.1 * smoothstep(.28, .72, a * .6 + b * .5 + (1. - y) * .3)) - .16, 0., 1.);
-  vec3 c = mix(vec3(1.4, .16, .01), vec3(4.2, 1.7, .28), smoothstep(.05, .5, heat)); c = mix(c, vec3(8., 5.2, 2.1), smoothstep(.5, 1., heat)); pc_out = vec4(c * heat * vWay.y * .5, 1.);
+  vec3 c = mix(vec3(1.4, .16, .01), vec3(4.2, 1.7, .28), smoothstep(.05, .5, heat)); c = mix(c, vec3(8., 5.2, 2.1), smoothstep(.5, 1., heat));
+  // (and one that gives no warmth)
+  vec3 cold = mix(vec3(.02, .09, 1.1), vec3(.16, 1.3, 3.4), smoothstep(.05, .5, heat)); cold = mix(cold, vec3(2.6, 5.4, 7.6), smoothstep(.5, 1., heat)); c = mix(c, cold, vKind.x); pc_out = vec4(c * heat * vWay.y * .5, 1.);
 }`), "flames");
   return {
     mesh,
-    // A fire at a place: change its `level` (0 out, 1 steady) as you please.
-    light(at, { high = 1, wide = high * .5, level = 1, group = null } = {}) { const f = { at, high, wide, level, seed: (list.length * .377) % 1, group }; list.push(f); return f; },
+    // A fire at a place: change its `level` (0 out, 1 steady) as you please. `cold` ones burn blue; `free` ones go on when the night's clock is held.
+    light(at, { high = 1, wide = high * .5, level = 1, group = null, cold = 0, free = false } = {}) { const f = { at, high, wide, level, seed: (list.length * .377) % 1, group, cold, free }; list.push(f); return f; },
     drop(f) { const i = list.indexOf(f); if (i >= 0) list.splice(i, 1); },
-    tick(eye) { let n = 0; const P = g.attributes.place.array, W = g.attributes.way.array, q = V(); for (const f of list) { if (f.level <= .01 || n >= count || (f.group && !f.group.visible)) continue; q.copy(f.at); if (f.group) q.applyMatrix4(f.group.matrixWorld); if (q.distanceToSquared(eye) > 1100) continue; P.set([q.x, q.y, q.z, f.high * (.55 + .45 * f.level)], n * 4); W.set([f.wide, f.seed, 2 * f.level], n * 3); n++; } g.instanceCount = n; mesh.visible = n > 0; if (n) g.attributes.place.needsUpdate = g.attributes.way.needsUpdate = true; },
+    tick(eye) { let n = 0; const P = g.attributes.place.array, W = g.attributes.way.array, K = g.attributes.kind.array, q = V(); for (const f of list) { if (f.level <= .01 || n >= count || (f.group && !f.group.visible)) continue; q.copy(f.at); if (f.group) q.applyMatrix4(f.group.matrixWorld); if (q.distanceToSquared(eye) > 1100) continue; P.set([q.x, q.y, q.z, f.high * (.55 + .45 * f.level)], n * 4); W.set([f.wide, f.seed, 2 * f.level], n * 3); K.set([f.cold, f.free ? night.lag : 0], n * 2); n++; } g.instanceCount = n; mesh.visible = n > 0; if (n) g.attributes.place.needsUpdate = g.attributes.way.needsUpdate = g.attributes.kind.needsUpdate = true; },
     dispose() { g.dispose(); mesh.material.dispose(); },
   };
 }

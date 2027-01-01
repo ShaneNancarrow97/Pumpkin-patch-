@@ -26,7 +26,7 @@ export const MIX = Object.freeze({
   // the Hollow House: its boards and doors, and who is behind them
   "step-boards": -13, "step-carpet": -15, "step-tiles": -13, "step-stone": -12, "step-water": -10, latch: -9, "door-creak": -9, "door-shut": -6, "door-slam": 5, knob: -7, pound: 2, blow: 4, groan: -11, bolt: -5, chair: -4, cloth: -12, picture: 1, tick: -13, chime: -5, "gas-out": -8, "tap-torch": -4,
   "servant-bell": -8, bells: -2, scrape: -9, "gap-breath": -13, crumbs: -12, plaster: 5, "wall-scream": 4, paper: -8, joints: -4, clack: -4, "wall-slap": 1, "caller-scream": 5, "desk-bell": -7, "hand-bell": -8, planchette: -9, rock: -10,
-  squeak: -8, jingle: -12, honk: -6, trunk: 3, crank: -9, "clown-scream": 5, knuckles: -3, clank: -3, bellow: 4, snuffle: -7, sparks: -6,
+  squeak: -8, jingle: -12, honk: -6, trunk: 3, crank: -9, "clown-scream": 5, knuckles: -3, clank: -3, bellow: 4, snuffle: -7, sparks: -6, drum: 3, "nail-paper": -11, sits: -8,
   // far off
   owl: -10, fox: -11, crows: -12, wolf: -12, bell: -9, "thunder-far": -9, "far-scream": -6, "crowd-gasp": -10,
   // you, and who drives you
@@ -85,7 +85,7 @@ export function createRideSound({ context, pack, out = null, seed = 1, volume = 
     warm, forget, has, get ready() { return loading.size === 0; }, get voices() { return voices.length; }, get playing() { return [...loops.keys()]; }, get missed() { return missed; },
     setVolume(v) { volume = clamp(v); set(master.gain, volume, .05); }, get volume() { return volume; },
     setGentle(on) { gentle = on; set(blow.gain, on ? dB(-10) : 1, .1); },
-    // One sound: `at`, `aboard` or `of` say where; without any of them it is yours, or in your head. `through` is what lies over the mouth it comes from: nothing above so many hertz gets out.
+    // One sound: `at`, `aboard` or `of` say where; without any of them it is yours, or in your head. `through` is what lies over the mouth it comes from: nothing above so many hertz gets out. `from`: not from its beginning, but so many seconds in.
     play(o, now = time) {
       const name = o.name, t = now + (o.wait ?? 0), e = o.take === undefined ? take(name) : takes.get(name)?.[o.take] ?? take(name); if (!e) { if (has(name)) { missed++; warm([name]); } return null; }
       const level = dB(MIX[name] ?? -6) * (o.gain ?? 1) * (o.force !== undefined ? .35 + .65 * o.force : 1); if (level < .003) return null;
@@ -95,7 +95,7 @@ export function createRideSound({ context, pack, out = null, seed = 1, volume = 
       if (ROUGH.has(name) && !gentle) { const shake = node("Gain", { gain: .8 }), lfo = node("Oscillator", { frequency: 58 + r() * 34 }), deep = node("Gain", { gain: .28 }); lfo.connect(deep).connect(shake.gain); lfo.start(t); lfo.stop(t + e.long / rate + .1); amp.connect(shake); from = shake; }
       if (o.through) { const cloth = node("BiquadFilter", { type: "lowpass", frequency: o.through, Q: .6 }); from.connect(cloth); from = cloth; }
       const inHead = o.own || name === "ringing", bus = inHead ? own : BLOWS.has(name) ? blow : world, somewhere = (o.at || o.aboard || o.of) && !inHead, room = somewhere ? space(o, t, bus, answer(8)) : null; if (room) from.connect(room.into); else { from.connect(bus); if (BLOWS.has(name)) { const echo = node("Gain", { gain: .1 }); from.connect(echo).connect(sends); } }
-      source.start(t, 0); const v = { ...o, name, level, source, amp, ...(room ?? {}), begin: t, end: t + e.long / rate }; voices.push(v); if (name === "ringing") ring(t); return v;
+      source.start(t, o.from ?? 0); const v = { ...o, name, level, source, amp, ...(room ?? {}), begin: t, end: t + (e.long - (o.from ?? 0)) / rate }; voices.push(v); if (name === "ringing") ring(t); return v;
     },
     // Cut something short: a tune that stops in the middle of a bar.
     cease(name, soon = .03, at = time) { for (const v of voices) if (v.name === name) { v.amp.gain.cancelScheduledValues(at); v.amp.gain.setTargetAtTime(0, at, soon / 3); v.source.stop(at + soon * 2 + .02); v.end = at + soon * 2; } },

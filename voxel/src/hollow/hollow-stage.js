@@ -76,7 +76,7 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
   // Which rooms there are to be seen: the one you are in, the one whose door is open before you, and the one behind you until its door has shut.
   function reveal() {
     const here = walk.in(api.along), i = places.indexOf(here), door = (p) => p && sets.get(p.id)?.door, lit = new Map(), on = (p, v) => { const s = p && shared.get(kin(p)); if (s && s.for === p.id) lit.set(s, Math.max(lit.get(s) ?? 0, v)); };
-    on(here, door(here) && api.along < here.at + 2 ? Math.max(smooth(.02, .8, door(here).open), smooth(0, .8, api.along - here.at)) : 1); const next = places[i + 1], d = door(next), back = door(here); if (d && d.open > .004) on(next, smooth(0, .7, d.open)); if (back && back.open > .004 && places[i - 1]) on(places[i - 1], smooth(0, .8, back.open));
+    on(here, door(here) && api.along < here.at + 2 ? Math.max(smooth(.02, .8, door(here).open), smooth(0, .8, api.along - here.at)) : 1); const next = places[i + 1], d = door(next), back = door(here); if (d && d.open > .004) on(next, smooth(0, .7, d.open)); if (back && back.open > .004 && !back.blank && places[i - 1]) on(places[i - 1], smooth(0, .8, back.open));
     for (const s of shared.values()) { const v = lit.get(s); s.group.visible = v !== undefined; s.group.userData.lit = v ?? 0; } for (const q of doors) { const near = Math.abs(q.at - api.along) < 16 && (q.id === here.id || q.id === next?.id); q.group.visible = near && !q.gone; }
   }
   // What a place is like, melted into the next at the door between them.
@@ -103,7 +103,7 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
     tick(dt, { along = api.along, look = { yaw: 0, pitch: -.05 }, dread = .2, jolt = null, offset = null, flash = 0, still = false } = {}) {
       // put down somewhere else: you did not walk there
       if (Math.abs(along - api.along) > 2.5) { api.along = along - api.speed * dt; api.seated = false; api.settle(along); }
-      api.time += dt; const { cues } = api, was = phase; api.speed = dt > 0 ? (along - api.along) / dt : 0; const going = api.going = api.speed + api.tread; api.tread = 0; const moving = clamp(Math.abs(going) / .8); bob += (moving - bob) * (1 - Math.exp(-dt * 6)); swayed += (moving - swayed) * (1 - Math.exp(-dt * 3)); phase += dt * going / (STRIDE * (1 + .35 * clamp(going - 1.2)));
+      api.time += dt; if (api.stopped) api.night.lag += dt; const { cues } = api, was = phase; api.speed = dt > 0 ? (along - api.along) / dt : 0; const going = api.going = api.speed + api.tread; api.tread = 0; const moving = clamp(Math.abs(going) / .8); bob += (moving - bob) * (1 - Math.exp(-dt * 6)); swayed += (moving - swayed) * (1 - Math.exp(-dt * 3)); phase += dt * going / (STRIDE * (1 + .35 * clamp(going - 1.2)));
       if (Math.floor(phase * 2) !== Math.floor(was * 2) && going > .12) api.say(`step-${TREAD[walk.in(along).floor] ?? walk.in(along).floor}`, { own: true, gain: .45 + .35 * clamp(going / 2), foot: ++foot });
       api.place(along); if (!api.seated) { api.seated = true; camera.position.copy(body.eye); api.seat.localToWorld(camera.position); } legs.begin(camera.position, camera.getWorldDirection(V()));
       api.way.pace = null; api.way.stand = null; api.way.quick = 1; api.ask = null; doorsTick(dt); { const d = nextDoor(); if (d && d.open < .58) api.way.stand = d.at - REACH; }
@@ -118,7 +118,7 @@ export function createHollowStage({ models, pictures, who = "natalie", seed = 5,
       run.players(dt); run.finish(dt);
     },
     // Come into a room as if you had walked there: every door behind you shut, every one before you too. You have been through all the rooms before it (`through`: whatever happens in there has happened), and through this one too if it is at its far door that you are put down.
-    settle(along) { if (over) turn(0); for (const d of doors) { const past = along > d.at + .3; d.phase = past ? "done" : "shut"; d.open = 0; d.t = 0; d.hands.lay(); } const here = walk.in(along); bring(here); const out = along > here.at + here.long - 1.6; api.through = here.at + (out ? .01 : 0); if (out) { const d = doors.find((q) => q.at > along); if (d) d.hold = false; } phase = 0; swayed = 0; api.lean = null; api.crouch = 0; api.cues?.company.settle?.(along); },
+    settle(along) { if (over) turn(0); api.stopped = false; for (const d of doors) { const past = along > d.at + .3; d.phase = past ? "done" : "shut"; d.open = 0; d.t = 0; d.hands.lay(); } const here = walk.in(along); bring(here); const out = along > here.at + here.long - 1.6; api.through = here.at + (out ? .01 : 0); if (out) { const d = doors.find((q) => q.at > along); if (d) d.hold = false; } phase = 0; swayed = 0; api.lean = null; api.crouch = 0; api.cues?.company.settle?.(along); },
     get stride() { return phase; }, tail: null, get echo() { return local("echo"); },
     // What there is to hear without anybody asking for it: the night outside, the stillness of the rooms, and now and then the house itself.
     around(ear, { now, dt, r, dread, quiet }) {

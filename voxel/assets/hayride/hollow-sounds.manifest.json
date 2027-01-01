@@ -864,6 +864,48 @@
    "asked": "Stiff bristle paintbrush dragging slow wet strokes of oil paint across stretched canvas, one stroke after another, very close, dry, silent room"
   },
   {
+   "sound": "drum",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One single slow strike on a large old marching bass drum muffled with black cloth, deep dull thump with a faint rattle of loose snares, in a long narrow wooden corridor, then silence"
+  },
+  {
+   "sound": "drum",
+   "take": 2,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One single slow strike on a large old marching bass drum muffled with black cloth, deep dull thump with a faint rattle of loose snares, in a long narrow wooden corridor, then silence"
+  },
+  {
+   "sound": "nail-paper",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One dry fingertip with a long nail dragged slowly along old textured wallpaper, close, quiet room, then it stops"
+  },
+  {
+   "sound": "nail-paper",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "One dry fingertip with a long nail dragged slowly along old textured wallpaper, close, quiet room, then it stops"
+  },
+  {
+   "sound": "sits",
+   "take": 1,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "An old wicker and wood armchair creaking slowly as somebody heavy sits down in it, settling, then complete silence, close, empty room, no voices"
+  },
+  {
+   "sound": "sits",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "An old wicker and wood armchair creaking slowly as somebody heavy sits down in it, settling, then complete silence, close, empty room, no voices"
+  },
+  {
    "sound": "room",
    "take": 0,
    "generation": null,
@@ -904,6 +946,13 @@
    "generation": null,
    "model": "eleven_text_to_sound_v3",
    "asked": "Many big spiders clambering over old furniture, hundreds of hard pointed legs ticking on wood, scratching wallpaper, a chair scraping, in a closed room, dry"
+  },
+  {
+   "sound": "shuffle",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "A slow funeral procession of a few people in old shoes and heavy long clothes shuffling past on thin carpet over old floorboards, cloth rustling, wood creaking, nobody speaks, no voices, no music, ind"
   },
   {
    "sound": "step-boards",

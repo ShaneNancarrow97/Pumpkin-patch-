@@ -19,6 +19,9 @@ up to `contractor/village-settings` is already in it, so please don't build on t
   bought (`src/ride/ride-bill.js`, `src/ui/hayride-night.js`). The old ride-along is still there as the fallback.
 - **The Hollow House is being rebuilt the same way** (`src/hollow/`). It is not in the game yet; it has a page of
   its own (`node build.mjs --hollow`).
+  On 1 January 2027 you can walk through all of it. Every place has its scares except the laboratory, the crypt and the
+  cobweb-canopy haunt; those are Claude's next. Newest: the spectral parade (`src/hollow/hollow-parade.js`).
+- **How to run Blender** for new models: see "Making 3D models" in the root `AGENTS.md`.
 - **The village** has new lamplight, roofs, ground and grass. Three builders are finished but **not wired in**:
   `src/village-acre.js`, `src/village-landmarks.js`, `src/village-caves.js`. That is package 1.
 

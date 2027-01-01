@@ -37,3 +37,28 @@ cd voxel && npm ci && npm test
 ```
 
 Fetch the other folders when you need them (`git sparse-checkout add`).
+
+## Making 3D models: Blender, without a window
+
+Blender comes as a Python library, `bpy`, and the models here are made with it by scripts. It needs Python 3.11 and
+about 1.1 GB. Install it in the environment's setup script, where there is internet:
+
+```sh
+python3.11 -m venv "$HOME/blender"
+"$HOME/blender/bin/pip" install bpy==5.0.1 numpy==1.26.4 scipy pillow scikit-image trimesh xatlas fast-simplification
+```
+
+To see that it works, from `voxel/`. It should give you the very file that the game has:
+
+```sh
+mkdir -p /tmp/out && "$HOME/blender/bin/python" tools/owners/export.py shane /tmp/out
+cmp /tmp/out/shane.bin assets/owners/shane.bin && echo identical
+```
+
+- **Learn from** `tools/owners/retopo.py` (a rough sculpt becomes a clean mesh), `tools/hayride/bake.py` (thins a model
+  and bakes its detail into textures) and `tools/owners/export.py` (packs a character for the game).
+- **Don't edit `tools/hayride/`:** Claude is working there. Its figures also need MakeHuman and Poly Haven files that
+  are not in the repository.
+- **For a new model,** write a script in `tools/<topic>/` that starts with
+  `bpy.ops.wm.read_factory_settings(use_empty=True)`. Render a preview with Cycles on the CPU and look at it before
+  you hand it over. Original or CC0 material only.

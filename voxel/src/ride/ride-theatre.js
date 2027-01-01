@@ -103,7 +103,7 @@ export function createTheatre({ models, pictures, who = "natalie", seed = 5, gen
       U.uAirColour.value.copy(air).multiplyScalar(api.mood.sky); U.uAir.value.x = airs.x * api.mood.fog; U.uAir.value.w = airs.w * api.mood.fog; U.uMoonColour.value.copy(moon).multiplyScalar(api.mood.moon); U.uSky.value.copy(sky).multiplyScalar(api.mood.sky); if (hit.keep > 0 && (hit.keep -= dt) <= 0) hit.fade(0, hit.tail); if (hit.follow && hit.level > .01) hit.at.copy(hit.follow());
     },
     // Everybody who is out there, and then whatever hangs on them.
-    players(dt) { const T = api.time; for (const a of actors.values()) if (a.mesh.visible) { if (a.name === "spider") a.tick(dt, T); else a.tick(dt, { still: a.still ?? false }); } api.cues?.after(dt, T); legs.end(); },
+    players(dt) { const T = api.time; for (const a of actors.values()) if (a.mesh.visible && !a.frozen) { if (a.name === "spider") a.tick(dt, T); else a.tick(dt, { still: a.still ?? false }); } api.cues?.after(dt, T); legs.end(); },
     finish(dt) {
       const T = api.time, eye = camera.position, aim = camera.getWorldDirection(V()); desk.tick(dt, T, eye); flames.tick(eye); sparks.tick(dt); smoke.tick(dt, eye, aim); lanterns.tick(T); motes.strength = 1; motes.roof = api.inside;
       for (const c of api.screens) c.tick(dt);

@@ -100,7 +100,7 @@ HOUSE = {
     "knuckles": "012", "clank": "120", "bellow": "210", "snuffle": "01", "sparks": "01", "rock": "012", "tap-torch": "12", "gas-out": "01", "picture": "01",
     "planchette": "01", "hand-bell": "10", "bolt": "0",
     "nail-drum": "01", "stretch": "01", "dragged": "1", "lamp-off": "01", "house-turns": "01", "lullaby": "0", "glass-sing": "01", "above": "01", "marble": "10", "fall": "01",
-    "splinter": "10", "door-ram": "01", "spin-silk": "01", "bristle": "0",
+    "splinter": "10", "door-ram": "01", "spin-silk": "01", "bristle": "0", "drum": "12", "nail-paper": "01", "sits": "10",
 }
 # A take that holds several steps, ticks or blows is cut up into them, so that the scene can time each: (take, the second it begins).
 APART = {
@@ -109,7 +109,7 @@ APART = {
     "step-water": ("step-water", [(0, .18), (1, .35), (2, .54)]), "tick": ("clock", [(0, .20), (0, 1.26), (0, 2.18), (0, 3.28)]), "blow": ("pound", [(1, 1.98)]),
     "nail": ("nail-tap", [(1, .47), (1, 1.18), (1, 1.87), (1, 2.78), (1, 3.50), (1, 4.34)]),
 }
-HOUSE_LOOPS = {"room": "0", "wet-breath": "0", "gramophone": "0", "rain-glass": "0", "velvet": "1", "many-legs": "0"}
+HOUSE_LOOPS = {"room": "0", "wet-breath": "0", "gramophone": "0", "rain-glass": "0", "velvet": "1", "many-legs": "0", "shuffle": "0"}
 HOUSE_SAID = {
     "say7": [("butler-who", 1), ("coat-stand", 1), ("stand-moved", 2), ("been-here", 1)],
     "say8": [("lights-gone", 1), ("hit-it", 2), ("only-a-toy", 1), ("a-dummy", 1), ("thats-us", 1)],
@@ -131,7 +131,7 @@ SHARP.update({"caller-scream": 13, "clown-scream": 12, "bellow": 16, "wall-screa
 RING.update({
     "scrape": 3.4, "paper": 3.6, "door-creak": 2.6, "step-boards": .46, "step-carpet": .5, "step-tiles": .55, "step-stone": .62, "step-water": .95, "tick": .3, "blow": .9,
     "joints": 5.2, "squeak": .95, "crank": 2.8, "bellow": 4.6, "clown-scream": 3.4, "snuffle": 4, "sparks": 5, "tap-torch": .6, "picture": 3, "clack": .5, "jingle": .8,
-    "nail": .55, "nail-drum": 5.2, "stretch": 9.6, "dragged": 9.4, "lamp-off": 2.6, "house-turns": 8, "lullaby": 14.6, "glass-sing": 6.4, "above": 13.4, "marble": 4.4, "fall": 1.5, "splinter": 2.1, "door-ram": 1.5, "spin-silk": 7, "bristle": 14.6,
+    "nail": .55, "nail-drum": 5.2, "stretch": 9.6, "dragged": 9.4, "lamp-off": 2.6, "house-turns": 8, "lullaby": 14.6, "glass-sing": 6.4, "above": 13.4, "marble": 4.4, "fall": 1.5, "splinter": 2.1, "door-ram": 1.5, "spin-silk": 7, "bristle": 14.6, "drum": 3, "nail-paper": 5.9, "sits": 5.2,
 })
 VOICES = {
     "butler": ("Silas", "ynn8KJEA6ppmo0QnMgHg"), "serve": ("Silas", "ynn8KJEA6ppmo0QnMgHg"), "clown": ("Clowny", "UafGxvF2q1XMC9Qy4tPR"),

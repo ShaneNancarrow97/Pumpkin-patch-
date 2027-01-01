@@ -32,7 +32,8 @@ export function createNight() {
     // the air: how thick it is, how fast it thins with height, where it starts to thin, and what of it is there even above the mist
     uAir: { value: new THREE.Vector4(.05, .6, .6, .014) }, uAirColour: v3(.03, .04, .062),
   };
-  return { uniforms };
+  // (`lag`: how long the clock that everything burns, drifts and wavers by has been held, all told)
+  return { uniforms, lag: 0 };
 }
 
 // ---- the parts of the shaders ----
