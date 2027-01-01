@@ -3,6 +3,7 @@ import { nightMaterial } from "../ride/ride-night.js";
 import { STOOPED, UPRIGHT, createCaller } from "./hollow-caller.js";
 import { glimmer } from "./hollow-fx.js";
 import { UPSTAIRS } from "./hollow-plan.js";
+import { spiders } from "./hollow-spiders.js";
 import { ROOM } from "./hollow-upstairs.js";
 
 // Upstairs: a marble, a window and a door.
@@ -31,7 +32,7 @@ export function marbleAt(u, out = V()) {
 }
 function marble(stage) {
   const g = new THREE.SphereGeometry(BALL, 28, 20), p = g.attributes.position, shade = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) { const x = p.getX(i) / BALL, y = p.getY(i) / BALL, z = p.getZ(i) / BALL, a = Math.sin(Math.atan2(z, x) * 2 + y * 3.4), c = smooth(.35, .75, a), e = smooth(.35, .75, -a); shade.set([.07 + .75 * c + .55 * e, .20 + .60 * c - .10 * e, .20 + .42 * c - .14 * e, 1], i * 4); } g.setAttribute("shade", new THREE.BufferAttribute(shade, 4));
-  const m = new THREE.Mesh(g, stage.wardrobe.own("marble", () => nightMaterial(stage.night, null, { name: "marble", shaded: true, rough: [0, .05], paint: "F0 = vec3(.09);" }))); m.name = "a marble"; m.visible = false; stage.wood.add(m); return m;
+  const m = new THREE.Mesh(g, stage.wardrobe.own("glass marble", () => nightMaterial(stage.night, null, { name: "marble", shaded: true, rough: [0, .05], paint: "F0 = vec3(.09);" }))); m.name = "a marble"; m.visible = false; stage.wood.add(m); return m;
 }
 
 export const STAIRS = {
@@ -165,7 +166,7 @@ export const waking = (s) => {
   const shows = (level, x = feet) => { slit.mesh.visible = floor.mesh.visible = level > .002; if (level <= .002) return; slit.level.value = 2.2 * level; floor.level.value = .42 * level; const dark = (u, q) => x.reduce((v, c) => v * smooth(.030 + .030 * q, .046 + .11 * q, Math.abs((u - .5) * 2 * wide * (1 + .25 * q) - c * (1 + .55 * q))), 1); slit.lay((u) => dark(u, 0)); floor.lay((u, v) => dark(u, v) * Math.exp(-3.1 * v) * smooth(0, .10, Math.min(u, 1 - u)) * (1 - v)); };
 
   return (d, dt, t) => {
-    const T = s.halt("wake", LIES, gentle ? 5.5 : L.go); if (T >= 90 || T < 0) { stage.lean = null; if (s.own) s.own.hidden = false; if (d > LIES + .3) shows(0); return T; } const say = (name, when, run) => { if (s.first(name, T >= when)) run(); };
+    const T = s.halt("wake", LIES, gentle ? 5.5 : L.go); if (T > (gentle ? 5.5 : L.go) + 1.4 || T < 0) { stage.lean = null; if (s.own) s.own.hidden = false; if (d > LIES + .3) shows(0); return T; } const say = (name, when, run) => { if (s.first(name, T >= when)) run(); };
     if (gentle) { say("there", 0, () => { mate?.show(true); mate?.stand(at(.95, 0, -1.25), look - .9, 9); stage.nerves.shut(.5); }); if (T < 4) s.look(T < 1.4 ? at(0, 1.3, 0) : mate?.face ?? at(1, 1.5, -1.2), .9, 1.4); say("that", 1.2, () => s.mine("that-room", .9)); say("what", 2.9, () => s.partner("what-room")); return T; }
     // on your face, on the carpet; and it is only the landing
     if (T < L.stands + .4) { const up = smooth(L.up, L.stands, T); lean.weight = 1 - up; lean.roll = .62 * (1 - smooth(L.up, L.up + 1.1, T)) + .03 * Math.sin(t * .9); lean.at.copy(lying); lean.at.y += .02 * Math.sin(t * 1.4) + .5 * smooth(L.up, L.up + .9, T); stage.lean = up < 1 ? lean : null; if (s.own) s.own.hidden = up < .9; } else { stage.lean = null; if (s.own) s.own.hidden = false; }
@@ -184,5 +185,5 @@ export const waking = (s) => {
 
 export const LANDING = {
   from: .5, to: 99,
-  play(s) { const wake = waking(s); return (d, dt, t) => { s.walk(.62); wake(d, dt, t); }; },
+  play(s) { const wake = waking(s), last = spiders(s); return (d, dt, t) => { s.walk(.62); wake(d, dt, t); last(d, dt, t); }; },
 };

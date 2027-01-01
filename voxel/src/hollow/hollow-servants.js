@@ -56,7 +56,7 @@ function brim(k, m, hole, mid, { n = 150, thick = .019, wide = .062, tone = 1, r
   k.sheet(m, n, 3, (u, v) => { const [x0, y0] = top(u, 0), z = thick * v, [x, y] = P(u, at(coat, u) + deep(u, z)); return [x, y, own(x0, y0) - .0052 - (thick - .0052) * v]; }, { tone: raw, per: 3, shade: (u, v) => { const [x, y] = top(u, 0); return (.80 - .34 * v) * (.84 + .34 * rough(u * 260, v * 7)) * shade(x, y); } });
 }
 // A lath, or a rail, that has been broken off: from `x0` to `x1`, and as far past it as its longest splinter. Wood breaks in bundles: most of them short, each a little longer or shorter than the next, with an end that slants; one or two of them pull out into a needle; and the grain has split a good way back. It is all one piece, so that the grain goes on into what sticks out.
-function snapped(k, m, x0, x1, y, z, { long = .040, high = .041, thick = .0065, tone = 1, dark = 1, out = 0, fresh = 1.2 } = {}) {
+export function snapped(k, m, x0, x1, y, z, { long = .040, high = .041, thick = .0065, tone = 1, dark = 1, out = 0, fresh = 1.2 } = {}) {
   const r = k.r, way = Math.sign(x1 - x0), u0 = r(), v0 = r(), P = [], N = [], U = [], F = [], S = [], cuts = [0]; while (cuts.at(-1) < .93) cuts.push(cuts.at(-1) + .035 + .17 * r() ** 1.5); cuts[cuts.length - 1] = 1;
   const face = (q, n, sh) => { const f = P.length; q.forEach((p, i) => { P.push(p); N.push(n); U.push([u0 + (p.y + p.z) * 2.6, v0 + p.x * 2.6]); S.push(sh[i]); }); const g = q[1].clone().sub(q[0]).cross(q[2].clone().sub(q[0])).dot(n) > 0; F.push(...(g ? [f, f + 1, f + 2, f, f + 2, f + 3] : [f, f + 2, f + 1, f, f + 3, f + 2])); };
   const n = cuts.length - 1, best = Math.floor(r() * n), second = r() < .6 ? Math.floor(r() * n) : -1; let l = long * .3 * r();

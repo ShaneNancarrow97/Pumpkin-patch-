@@ -7,6 +7,7 @@ import { picture } from "./hollow-pictures.js";
 import { WIDE, HIGH } from "./hollow-doors.js";
 import { UPSTAIRS } from "./hollow-plan.js";
 import { pool } from "./hollow-fx.js";
+import { NEST, nest } from "./hollow-nest.js";
 
 // Upstairs. There is a flight of stairs, a landing with three doors, and behind
 // the first of them a room with a window. The landing is the same one both
@@ -36,12 +37,13 @@ export function landing(shop) {
   for (const [w, x, y, a, b, long] of [[walls[1], 4.9, 1.95, .34, .44, .5], [walls[2], 3.3, 2.05, .40, .30, .6]]) up(() => along(k, ...w, () => peeling(k, x, y, a, b, { long })));
   // the door at the end: its frame, in a wall that something has been spinning against for a long time
   k.at({ y: U, z: END - F }, () => { lined(k, WIDE, HIGH); k.at({ z: F }, () => trimmed(k, WIDE, HIGH, { tone: .9 })); k.at({ turn: PI, z: -F }, () => trimmed(k, WIDE, HIGH, { tone: .7 })); });
-  for (const [a, b, c, s] of [[[-W, top - .02, END + .02], [-W + .78, top - .03, END + .02], [-W + .02, top - .75, END + .30], 1.3], [[W, top - .02, END + .02], [W - .6, top - .02, END + .02], [W - .02, top - .9, END + .22], 1.3], [[-WIDE / 2 - .04, U + HIGH + .08, END + .05], [.10, U + HIGH + .10, END + .05], [-WIDE / 2 - .02, U + 1.52, END + .05], 1.0], [[WIDE / 2 + .06, U + HIGH + .05, END + .05], [.20, U + HIGH + .10, END + .05], [WIDE / 2 + .04, U + 1.75, END + .05], .9], [[W, U + .9, END + .03], [W - .42, U + .05, END + .10], [W - .03, U + .05, END + .5], .8], [[-S, top - .1, HEAD + .1], [-S + .5, top - .1, HEAD + .1], [-S, top - .8, HEAD + .5], 1]]) cobweb(k, a, b, c, { size: s });
+  for (const [a, b, c, s] of [[[-W, top - .02, END + .02], [-W + .78, top - .03, END + .02], [-W + .02, top - .75, END + .30], 1.3], [[W, top - .02, END + .02], [W - .6, top - .02, END + .02], [W - .02, top - .9, END + .22], 1.3], [[-WIDE / 2 - .04, U + HIGH + .08, END + .05], [-.02, U + HIGH + .10, END + .05], [-WIDE / 2 - .02, U + 1.72, END + .05], .8], [[WIDE / 2 + .06, U + HIGH + .05, END + .05], [.20, U + HIGH + .10, END + .05], [WIDE / 2 + .04, U + 1.75, END + .05], .9], [[W, U + .9, END + .03], [W - .42, U + .05, END + .10], [W - .03, U + .05, END + .5], .8], [[-S, top - .1, HEAD + .1], [-S + .5, top - .1, HEAD + .1], [-S, top - .8, HEAD + .5], 1]]) cobweb(k, a, b, c, { size: s });
   shop.group.add(k.build(shop.of, { name: "landing" }));
   // and where the stairs were, the second time
   const blind = grouped(shop, "no stairs", 741, (g) => g.at({ y: U }, () => along(g, C, D, (long) => papered(g, long, { high: H, rail: 2.24, seed: 39, wet: .9, woodTone: .92 })))), last = picture(shop, { name: "frame-a", wall: [C, D], x: W, y: U + 1.60, size: 1.05, roll: -.02, show: "away" });
-  const hands = {
-    lamps, frames, blind, last, boxes: [[-S, S, 0, top, HEAD, -F], [-W, W, U, top, END, HEAD]], back: [1, .74, .58], U,
+  // what is behind the door at the end: only the light of a torch has to know how far it goes, and only while that door is open
+  const beyond = nest(shop, U, END - F), way = [-WIDE / 2, WIDE / 2, U, U + HIGH, END, END], hands = {
+    lamps, frames, blind, last, nest: beyond, boxes: [[-S, S, 0, top, HEAD, -F], [-W, W, U, top, END, HEAD], way, [-NEST.half, NEST.half, U, U + NEST.high, END - F - NEST.deep, END - 2 * F]], back: [1, .74, .58], U, through(open) { way[4] = open ? END - 2 * F : END; },
     dress(visit) { blind.visible = last.g.visible = visit > 1; frames[0].show(visit > 1 ? "scratched" : "lodger"); frames[1].show(visit > 1 ? "lawn2" : "lawn3"); },
   }; hands.dress(shop.visit ?? 1); return hands;
 }
