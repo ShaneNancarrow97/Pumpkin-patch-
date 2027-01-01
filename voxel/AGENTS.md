@@ -1,6 +1,8 @@
 # Pumpkin Patch Voxel: context for coding agents
 
-**Latest (Claude, handover 76):** [`docs/handovers/76-village-settings-and-a-lighter-mothlight.md`](docs/handovers/76-village-settings-and-a-lighter-mothlight.md): Settings in the village on four tabs (graphics with the renderer selector and quick setup, game, sound, controls), Automatic resolution (`dynamic-resolution.js`, now the default render detail), shadow detail and atmosphere choices, the Motion preference, and a 64% lighter first arrival. Its preferences table says what QA harnesses must set to keep a fixed resolution.
+**Codex, start here (handover 77):** [`docs/handovers/77-what-codex-can-take-next.md`](docs/handovers/77-what-codex-can-take-next.md): what has landed since 76, which files Claude is working in (`src/hollow`, `src/ride`, `assets/hayride`, `tools/hayride`, `build.mjs`), and eight packages to take, in order. Branch from the newest `voxel-reference`, one `contractor/<topic>` per package.
+
+**Claude, handover 76:** [`docs/handovers/76-village-settings-and-a-lighter-mothlight.md`](docs/handovers/76-village-settings-and-a-lighter-mothlight.md): Settings in the village on four tabs (graphics with the renderer selector and quick setup, game, sound, controls), Automatic resolution (`dynamic-resolution.js`, now the default render detail), shadow detail and atmosphere choices, the Motion preference, and a 64% lighter first arrival. Its preferences table says what QA harnesses must set to keep a fixed resolution.
 
 **Earlier village graphics settings:** [`docs/contractor-patches/village-settings/README.md`](docs/contractor-patches/village-settings/README.md) covers live renderer selection, village-only post/shadow choices, fog-backed render distance, grass budgets and the settings drawer. Read its dependency matrix before changing async cancellation, local preferences, farm/village isolation, map capture or control focus. Save version remains 20; exact-build verification and release receipts are recorded in that handover.
 
@@ -90,6 +92,8 @@ Run these from `voxel/` unless noted. You need Node 20 or newer.
 | `npm run build` | Writes `dist/pumpkin-patch-voxel.html` |
 | `node build.mjs --village` | Writes `dist/mothlight-village.html`, the Mothlight explorer: fly round the village, jump to each district, or walk it at true size (handover 73) |
 | `node build.mjs --out <file>` | Builds to another path. Use this when several agents or terminals build at once, since `dist/` is shared |
+| `node build.mjs --hayride`, `node build.mjs --hollow` | The haunted hayride, and the Hollow House, each on a page of its own |
+| `node tools/qa-village-cost.mjs [--rows 12]` | What six places in the village draw, against their budget. Needs a build; same `CHROMIUM_PATH` as the smoke test |
 | `npm run smoke` | Plays the built file in headless Chromium at desktop and phone sizes and fails on any page error. Set `CHROMIUM_PATH` to a Chromium binary, or run `npx playwright install chromium` once. `--shots <dir>` saves screenshots |
 | `node tools/ride-camera.mjs [0-2] [--rows]` | Runs a whole hayride ride-along in Node and reports how far off the middle of the view each scene, its sprite and the Hollow Man are as they play. Run it after changing the ride's director, a scene's place or the breakdown |
 | `node tools/perf.mjs [file.html]` | Plays a busy late-game farm and reports what it draws (lights, shadow passes, draw calls, triangles), its frame times, and every shader compile or large picture upload mid-play with where it came from. Same `CHROMIUM_PATH` as the smoke test. Build with `--readable` for function names |
@@ -101,6 +105,9 @@ CI (`.github/workflows/ci.yml`, job `voxel`) runs `npm ci`, `npm test`, `npm run
 
 | Path | What it holds |
 | --- | --- |
+| `src/ride/`, `assets/hayride/`, `tools/hayride/` | The first-person haunted hayride: its own night world, hands, creatures, sound and cards. `ride-bill.js` turns the farm's purchases into a programme; `src/ui/hayride-night.js` opens it from the farm. Claude is working here (handover 77) |
+| `src/hollow/` | The Hollow House as a first-person walk on the same engine: plan, rooms, doors, companion, one file per scare. Not in the game yet; `node build.mjs --hollow` writes its own page. Claude is working here (handover 77) |
+| `src/owners/`, `assets/owners/`, `tools/owners/` | Shane and Natalie as 3D models: skeletons, walk, hair and cloth, and the scripts that bake them |
 | `src/model.js` | Builds the state (`freshState`), loads saves (`restoreState`, with migrations from version 1), strips what isn't saved (`saveData`), and runs one step of the rules (`update(s, dt)` returns events). Re-exports everything in `rules/` |
 | `src/rules/farm.js` | Plots, the four varieties, upgrades, tapping, harvest streaks, helping hands |
 | `src/rules/stock.js` | Stock counts, basket holds, and baskets (`chooseBasket` via `quoteBasket`: favourites first, then anything cheaper; a dear favourite doesn't end the visit), and which pumpkins are fresh (`s.fresh` batches) |
