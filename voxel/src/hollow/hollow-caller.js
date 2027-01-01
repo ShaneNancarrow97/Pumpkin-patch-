@@ -34,9 +34,9 @@ export function createCaller(stage, key = "caller") {
   const a = stage.actor("caller", key), tint = a.mesh.material.uniforms.uTint.value, at = V(), way = V(), right = V(), last = V(), p = V(), q = V(), e = new THREE.Euler(), turn = new THREE.Quaternion(), m = new THREE.Matrix4();
   // the hat is on its head, or on its own way down
   const hat = new THREE.Group(), worn = new THREE.Matrix4().makeRotationX(-.10).setPosition(0, 2.664, .046); hat.add(bowler(stage)); hat.name = "its hat"; hat.matrixAutoUpdate = false; stage.wood.add(hat); hat.visible = false; let drop = null;
-  // two brass studs, and what they catch
-  const glint = stage.wardrobe.glow(`eyes caller ${key}`, { still: true, soft: 3.0 }), g = new THREE.SphereGeometry(.0062, 12, 8), n = g.attributes.position.count, shade = new Float32Array(n * 4); for (let i = 0; i < n; i++) shade.set([1.5, .86, .26, 1], i * 4); g.setAttribute("shade", new THREE.BufferAttribute(shade, 4)); g.scale(1, 1, .5); glint.level.value = 0;
-  for (const [bone, , o] of a.info.bones) if (/^eye_[lr]$/.test(bone)) { const eye = new THREE.Mesh(g, glint); eye.frustumCulled = false; eye.userData.casts = false; stage.wood.add(eye); a.carry(eye, bone, new THREE.Matrix4().makeTranslation(o[0], o[1], o[2] + .0165)); }
+  // two brass tacks at the bottom of their sockets, and what they catch
+  const glint = stage.wardrobe.glow(`eyes caller ${key}`, { still: true, soft: 3.0 }), g = new THREE.SphereGeometry(.0034, 12, 8), n = g.attributes.position.count, shade = new Float32Array(n * 4); for (let i = 0; i < n; i++) shade.set([1.5, .86, .26, 1], i * 4); g.setAttribute("shade", new THREE.BufferAttribute(shade, 4)); g.scale(1, 1, .5); glint.level.value = 0;
+  for (const [bone, , o] of a.info.bones) if (/^eye_[lr]$/.test(bone)) { const eye = new THREE.Mesh(g, glint); eye.frustumCulled = false; eye.userData.casts = false; stage.wood.add(eye); a.carry(eye, bone, new THREE.Matrix4().makeTranslation(o[0] + Math.sign(o[0]) * .0025, o[1], o[2] - .0062)); }
   a.look.eyes = 1; a.twitch = 0; a.show(false);
   const hands = { armL: { side: -1, at: null, from: V(), t: 1, high: .5, /* how it holds what is not a wall */ rest: null }, armR: { side: 1, at: null, from: V(), t: 1, high: .5, rest: null } };
 
