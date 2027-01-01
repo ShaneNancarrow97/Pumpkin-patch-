@@ -857,6 +857,13 @@
    "asked": "Giant spider winding sticky silk round and round a body, wet threads pulled and stretched in a quick steady rhythm, close, dry room"
   },
   {
+   "sound": "bristle",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_text_to_sound_v3",
+   "asked": "Stiff bristle paintbrush dragging slow wet strokes of oil paint across stretched canvas, one stroke after another, very close, dry, silent room"
+  },
+  {
    "sound": "room",
    "take": 0,
    "generation": null,
@@ -2637,6 +2644,344 @@
    ]
   },
   {
+   "sound": "still-sitting-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [slowly] [horrified] You're still sitting there. [long pause] [whispers] S. [long pause] [whispers] T. [long pause] [whispers] A. [long pause] [whispers] Y. [long pause] [whispers] [scared]",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.15,
+    1.96
+   ]
+  },
+  {
+   "sound": "letter-s-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [slowly] [horrified] You're still sitting there. [long pause] [whispers] S. [long pause] [whispers] T. [long pause] [whispers] A. [long pause] [whispers] Y. [long pause] [whispers] [scared]",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.83,
+    3.46
+   ]
+  },
+  {
+   "sound": "letter-t-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [slowly] [horrified] You're still sitting there. [long pause] [whispers] S. [long pause] [whispers] T. [long pause] [whispers] A. [long pause] [whispers] Y. [long pause] [whispers] [scared]",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    4.45,
+    4.89
+   ]
+  },
+  {
+   "sound": "letter-a-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [slowly] [horrified] You're still sitting there. [long pause] [whispers] S. [long pause] [whispers] T. [long pause] [whispers] A. [long pause] [whispers] Y. [long pause] [whispers] [scared]",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    5.86,
+    6.29
+   ]
+  },
+  {
+   "sound": "letter-y-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [slowly] [horrified] You're still sitting there. [long pause] [whispers] S. [long pause] [whispers] T. [long pause] [whispers] A. [long pause] [whispers] Y. [long pause] [whispers] [scared]",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    7.22,
+    7.75
+   ]
+  },
+  {
+   "sound": "letters-stay-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [slowly] [horrified] You're still sitting there. [long pause] [whispers] S. [long pause] [whispers] T. [long pause] [whispers] A. [long pause] [whispers] Y. [long pause] [whispers] [scared]",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    8.3,
+    9.0
+   ]
+  },
+  {
+   "sound": "still-sitting-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [slowly] [horrified] You're still sitting there. [long pause] [whispers] S. [long pause] [whispers] T. [long pause] [whispers] A. [long pause] [whispers] Y. [long pause] [whispers] [scared]",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.25,
+    2.06
+   ]
+  },
+  {
+   "sound": "letter-s-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [slowly] [horrified] You're still sitting there. [long pause] [whispers] S. [long pause] [whispers] T. [long pause] [whispers] A. [long pause] [whispers] Y. [long pause] [whispers] [scared]",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    3.02,
+    3.62
+   ]
+  },
+  {
+   "sound": "letter-t-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [slowly] [horrified] You're still sitting there. [long pause] [whispers] S. [long pause] [whispers] T. [long pause] [whispers] A. [long pause] [whispers] Y. [long pause] [whispers] [scared]",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    4.63,
+    5.13
+   ]
+  },
+  {
+   "sound": "letter-a-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [slowly] [horrified] You're still sitting there. [long pause] [whispers] S. [long pause] [whispers] T. [long pause] [whispers] A. [long pause] [whispers] Y. [long pause] [whispers] [scared]",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    6.13,
+    6.63
+   ]
+  },
+  {
+   "sound": "letter-y-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [slowly] [horrified] You're still sitting there. [long pause] [whispers] S. [long pause] [whispers] T. [long pause] [whispers] A. [long pause] [whispers] Y. [long pause] [whispers] [scared]",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    7.55,
+    8.1
+   ]
+  },
+  {
+   "sound": "letters-stay-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [slowly] [horrified] You're still sitting there. [long pause] [whispers] S. [long pause] [whispers] T. [long pause] [whispers] A. [long pause] [whispers] Y. [long pause] [whispers] [scared]",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    8.94,
+    9.64
+   ]
+  },
+  {
+   "sound": "on-ceiling-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [horrified] We're on the ceiling. [long pause] [whispers] [nervous] Is anybody there? [long pause] [whispers] [horrified] It's breathing. [long pause] [whispers] [scared] It's not on the ta",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.24,
+    1.74
+   ]
+  },
+  {
+   "sound": "anybody-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [horrified] We're on the ceiling. [long pause] [whispers] [nervous] Is anybody there? [long pause] [whispers] [horrified] It's breathing. [long pause] [whispers] [scared] It's not on the ta",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    2.48,
+    3.85
+   ]
+  },
+  {
+   "sound": "breathing-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [horrified] We're on the ceiling. [long pause] [whispers] [nervous] Is anybody there? [long pause] [whispers] [horrified] It's breathing. [long pause] [whispers] [scared] It's not on the ta",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    4.84,
+    6.05
+   ]
+  },
+  {
+   "sound": "off-table-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [horrified] We're on the ceiling. [long pause] [whispers] [nervous] Is anybody there? [long pause] [whispers] [horrified] It's breathing. [long pause] [whispers] [scared] It's not on the ta",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    6.92,
+    8.7
+   ]
+  },
+  {
+   "sound": "help-us-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [horrified] We're on the ceiling. [long pause] [whispers] [nervous] Is anybody there? [long pause] [whispers] [horrified] It's breathing. [long pause] [whispers] [scared] It's not on the ta",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    9.7,
+    12.23
+   ]
+  },
+  {
+   "sound": "on-ceiling-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [horrified] We're on the ceiling. [long pause] [whispers] [nervous] Is anybody there? [long pause] [whispers] [horrified] It's breathing. [long pause] [whispers] [scared] It's not on the ta",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.18,
+    1.78
+   ]
+  },
+  {
+   "sound": "anybody-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [horrified] We're on the ceiling. [long pause] [whispers] [nervous] Is anybody there? [long pause] [whispers] [horrified] It's breathing. [long pause] [whispers] [scared] It's not on the ta",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    2.89,
+    3.92
+   ]
+  },
+  {
+   "sound": "breathing-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [horrified] We're on the ceiling. [long pause] [whispers] [nervous] Is anybody there? [long pause] [whispers] [horrified] It's breathing. [long pause] [whispers] [scared] It's not on the ta",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    5.12,
+    6.25
+   ]
+  },
+  {
+   "sound": "off-table-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [horrified] We're on the ceiling. [long pause] [whispers] [nervous] Is anybody there? [long pause] [whispers] [horrified] It's breathing. [long pause] [whispers] [scared] It's not on the ta",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    7.46,
+    9.04
+   ]
+  },
+  {
+   "sound": "help-us-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [horrified] We're on the ceiling. [long pause] [whispers] [nervous] Is anybody there? [long pause] [whispers] [horrified] It's breathing. [long pause] [whispers] [scared] It's not on the ta",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    10.18,
+    11.56
+   ]
+  },
+  {
+   "sound": "with-you-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[calling from far away] [scared] I'm over here! [short pause] Who's that with you? [long pause] [screaming, terrified] Let go of it! Let go! Let go!",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.18,
+    2.96
+   ]
+  },
+  {
+   "sound": "let-go-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[calling from far away] [scared] I'm over here! [short pause] Who's that with you? [long pause] [screaming, terrified] Let go of it! Let go! Let go!",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    4.06,
+    7.09
+   ]
+  },
+  {
+   "sound": "with-you-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[calling from far away] [scared] I'm over here! [short pause] Who's that with you? [long pause] [screaming, terrified] Let go of it! Let go! Let go!",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.17,
+    2.93
+   ]
+  },
+  {
+   "sound": "let-go-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[calling from far away] [scared] I'm over here! [short pause] Who's that with you? [long pause] [screaming, terrified] Let go of it! Let go! Let go!",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    4.24,
+    7.18
+   ]
+  },
+  {
    "sound": "butler-expecting",
    "take": 0,
    "generation": null,
@@ -2738,6 +3083,45 @@
    "cut": [
     7.6,
     8.91
+   ]
+  },
+  {
+   "sound": "butler-portrait",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[formal] [very quiet, close to the ear] Hold still. [short pause] Your portrait is nearly finished. [long pause] [formal] Do take a seat. [long pause] [formal] [quiet] You are staying, of course.",
+   "voice": "Silas",
+   "voice_id": "ynn8KJEA6ppmo0QnMgHg",
+   "cut": [
+    0.14,
+    3.58
+   ]
+  },
+  {
+   "sound": "butler-seat",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[formal] [very quiet, close to the ear] Hold still. [short pause] Your portrait is nearly finished. [long pause] [formal] Do take a seat. [long pause] [formal] [quiet] You are staying, of course.",
+   "voice": "Silas",
+   "voice_id": "ynn8KJEA6ppmo0QnMgHg",
+   "cut": [
+    4.63,
+    5.58
+   ]
+  },
+  {
+   "sound": "butler-staying",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[formal] [very quiet, close to the ear] Hold still. [short pause] Your portrait is nearly finished. [long pause] [formal] Do take a seat. [long pause] [formal] [quiet] You are staying, of course.",
+   "voice": "Silas",
+   "voice_id": "ynn8KJEA6ppmo0QnMgHg",
+   "cut": [
+    6.76,
+    8.38
    ]
   },
   {
