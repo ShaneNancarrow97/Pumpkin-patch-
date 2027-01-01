@@ -23,6 +23,6 @@ export const placesFor = (bill) => ORDER.filter(([, tier]) => tier <= bill.tier)
 // Where you can come in, in the order you come to them, and what the farm has to have for it: so many rooms open. `from` is how far short of the door you are.
 export const CHAPTERS = Object.freeze([
   ["porch", "The front steps", 0], ["foyer", "The front hall"], ["passage-1", "The long passage"], ["servants", "The gap in the wall"], ["cellar", "The cobweb cellar"], ["passage-2", "The passage, again"], ["parlour", "The séance parlour"],
-  ["landing-1", "Up the back stairs"], ["bedroom", "The room with the window"], ["landing-2", "The door at the end", .95], ["passage-3", "The passage, once more"], ["laboratory", "The storm laboratory"], ["passage-4", "The dying torch"], ["passage-5", "The coat stand"], ["crypt", "The velvet crypt"], ["garden", "The way out"],
-].map(([id, title, from = -1.5]) => Object.freeze({ id, title, from, tier: ORDER.find(([o]) => o === id)[1] })));
+  ["landing-1", "Up the back stairs"], ["bedroom", "The room with the window"], ["landing-2", "The door at the end", .95], ["passage-3", "The passage, once more"], ["laboratory", "The storm laboratory"], ["passage-4", "The last of the light"], ["passage-5", "The coat stand"], ["crypt", "The velvet crypt"], ["garden", "The way out"],
+].map(([id, title, from = -.9]) => Object.freeze({ id, title, from, tier: ORDER.find(([o]) => o === id)[1] })));
 export const programme = (bill = EVERYTHING) => CHAPTERS.map(({ id, title, tier }) => ({ id, title, there: tier <= bill.tier, bought: tier <= bill.tier }));

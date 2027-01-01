@@ -81,10 +81,11 @@ export function createRidePlayer({ canvas, packs, touch = false, show = HAYRIDE,
     if (!context) { const Context = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!Context) return null; context = new Context({ latencyHint: "interactive" }); try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* only some have one */ } }
     if (!sound) sound = createRideSound({ context, pack: packs.sounds, volume, gentle, indoors: show.indoors, seed: 1 + Math.floor(Math.random() * 900) }); sound.setGentle(gentle); return sound;
   }
-  const needs = (id) => [...soundsOf(packs.sounds, ...[show.scenes[id], show.also[id]].filter(Boolean).map((c) => c.play)), ...(id === show.first && show.openingHeard && !stage?.used ? soundsOf(packs.sounds, show.openingHeard) : [])]; let fetched = ""; const always = typeof show.always === "function" ? show.always(packs.sounds) : show.always;
+  // (a scene says what other functions it is made of in `with`: their sounds are its own)
+  const needs = (id) => [...soundsOf(packs.sounds, ...[show.scenes[id], show.also[id]].filter(Boolean).flatMap((c) => [c.play, ...(c.with ?? [])])), ...(id === show.first && show.openingHeard && !stage?.used ? soundsOf(packs.sounds, show.openingHeard) : [])]; let fetched = ""; const always = typeof show.always === "function" ? show.always(packs.sounds) : show.always;
   // The scene you are in and the next one are kept unpacked; what is behind you is let go.
   function fetchSounds(id) { if (!sound || fetched === id) return; fetched = id; const all = stage.places, at = all.findIndex((p) => p.id === id), want = new Set([...always, ...needs(id), ...needs(all[(at + 1) % all.length].id)]); sound.forget(Object.keys(packs.sounds.index).filter((n) => !want.has(n))); return sound.warm(want); }
-  const whichScene = () => { let id = show.first; for (const p of stage.places) if (drive.along - show.seat - p.at > -show.near) id = p.id; return id; };
+  const whichScene = (near = show.near) => { let id = show.first; for (const p of stage.places) if (drive.along - show.seat - p.at > -near) id = p.id; return id; };
 
   // ---- the ride itself ------------------------------------------------------------------------------
   function put(chapter) {
@@ -114,7 +115,7 @@ export function createRidePlayer({ canvas, packs, touch = false, show = HAYRIDE,
     if (chosen !== "auto") { step = chosen; scale = 1; stage.picture.choose(step); return; } step = touch ? "middle" : "high"; scale = 1; best = 1; stage.picture.choose(step); time(1); let ms = time(3);
     for (const next of touch ? ["low"] : ["middle", "low"]) { if (ms < 15) break; step = next; stage.picture.choose(step); time(1); ms = time(3); } while (ms > 17 && scale > .5) { scale *= .84; ms = time(2); } best = Math.max(scale, .5);
   }
-  function loop(now) { if (!running) return; frame = requestAnimationFrame(loop); const ms = Math.min(400, now - last); last = now; if (ms <= 0) return; const dt = Math.min(.18, ms / 1000), n = Math.max(1, Math.ceil(dt / .05)); for (let i = 0; i < n; i++) advance(dt / n); draw(); pace(ms); if ((shown & 31) === 0) fetchSounds(whichScene())?.catch(() => {}); }
+  function loop(now) { if (!running) return; frame = requestAnimationFrame(loop); const ms = Math.min(400, now - last); last = now; if (ms <= 0) return; const dt = Math.min(.18, ms / 1000), n = Math.max(1, Math.ceil(dt / .05)); for (let i = 0; i < n; i++) advance(dt / n); draw(); pace(ms); if ((shown & 31) === 0) fetchSounds(whichScene(show.hears))?.catch(() => {}); }
 
   const api = {
     renderer, get stage() { return stage; }, get drive() { return drive; }, get sound() { return sound; }, get context() { return context; }, get running() { return running; }, get ended() { return ended; }, get quality() { return { step, scale: +scale.toFixed(2), ms: +mean.toFixed(1), size: [canvas.width, canvas.height] }; },

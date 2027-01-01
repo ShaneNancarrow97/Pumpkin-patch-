@@ -184,6 +184,6 @@ export const waking = (s) => {
 };
 
 export const LANDING = {
-  from: .5, to: 99,
+  with: [waking, spiders], from: .5, to: 99,
   play(s) { const wake = waking(s), last = spiders(s); return (d, dt, t) => { s.walk(.62); wake(d, dt, t); last(d, dt, t); }; },
 };

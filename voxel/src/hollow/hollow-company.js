@@ -117,7 +117,7 @@ const SPOKEN = { "worst-of-it": [2.5, .45], "my-leg": [3.0, 1], "hold-me": [3.3,
 export function createHouseCompany(stage) {
   const other = stage.voice === "f" ? "mate-m" : "mate-f", mate = stage.models.has(other) ? createWalker(stage, other) : null, own = createOwnLegs(stage), you = V(); mate?.show(true);
   // From where they are taken from you to where you have them back (hollow-alone.js): somebody who begins in between begins alone.
-  const alone = () => { const at = (id) => stage.places.find((p) => p.id === id), a = at("passage-4"), b = at("passage-5"); return a && b && !stage.gentle ? [a.at + TAKES + 1.2, b.at + b.long - .3] : null; };
+  const alone = () => { const at = (id) => stage.places.find((p) => p.id === id), a = at("passage-4"), b = at("passage-5"); return a && b && !stage.gentle ? [a.at + TAKES + 1.2, b.at + b.long - 1.6] : null; };
   return {
     mate, own, driver: null, hat: null, mouth: V(), gone: true, away() {}, round() {},
     speak(line, wait = 0) { if (mate?.away) return; const at = mate ? mate.face : stage.camera.position.clone(); at.of = mate?.a; stage.say(`${line}-${stage.voice === "f" ? "m" : "f"}`, { at, wait, partner: true }); const [long, loud] = SPOKEN[line] ?? [/scream|gasp|relief|whimper|yelp/.test(line) ? .7 : 1.4, 1]; mate?.say(stage.time + wait, long, loud); },

@@ -25,7 +25,7 @@ export const SLAM = Object.freeze({ at: 3.95, shut: .55, knock: 2.5, pound: 5.1,
 export const WAVE = Object.freeze({ at: 5.95, ajar: .3, hand: 1.2, wave: 2.0, away: 3.5, shut: 3.9, go: 4.7 });
 
 export const PASSAGE_1 = {
-  from: -.6, to: 99,
+  with: [found, guessWho], from: -.6, to: 99,
   play(s) {
     const { set, stage, gentle } = s, yaw = set.frame.yaw, she = createLodger(stage, s.id), [, shut, ajar] = set.dummies, guess = guessWho(s), mate = s.mate, door = s.at(-.95, 1.2, -5.1), other = s.at(.95, 1.25, -7.42), eye = V(), p = V(), lamps = set.lamps; let steps = 0;
     const glove = s.arm({ parent: set.group, side: 1, build: "m", skin: "glove", sleeve: "linen", tone: [1.35, .82, .20], band: [1.9, 1.75, 1.45], shoulder: V(1.35, 1.0, -7.62) }); glove.wild = .2; glove.stiff = 2.2;

@@ -21,7 +21,7 @@ const NEARLY = Object.freeze({ ...LET_DOWN, spine: [.10, 0, .04], head: [.30, 0,
 const HIPS = 1.614, ROOST = [0, 2.60, -HALT + .47], above = (u) => ({ hips: [0, 0, 0, 0, 0, 0], spine: [lerp(.16, .05, u), 0, 0], legL: [.36, lerp(1.19, 1.27, u), lerp(-.27, -.02, u), .3, .5, 1.25], legR: [.30, lerp(1.13, 1.25, u), lerp(-.27, -.02, u), .3, .4, 1.15] });
 
 export const TORCH = {
-  from: -.6, to: 14.4,
+  with: [taken, called], from: -.6, to: 14.4,
   play(s) {
     const { set, stage, gentle } = s, it = createCaller(stage, s.id), { a } = it, mate = s.mate, next = stage.doors.find((q) => q.at > set.along + 1), yaw = set.frame.yaw, back = yaw + PI, you = s.at(0, 1.58, -HALT), eye = V(), p = V(), target = V(), hits = [];
     let n = 0, on = false, since = 0, due = null, taps = 0, over = null, begun = null, fell = null, looked = 0;
