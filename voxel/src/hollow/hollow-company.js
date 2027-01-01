@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { gait, posed, reaching, STAND } from "../ride/ride-puppet.js";
 import { belowTheWaist } from "../ride/ride-taken.js";
+import { TAKES } from "./hollow-alone.js";
 
 // Who goes through the house with you. They walk at your shoulder with the
 // lantern, drop behind you for a door or a stair, catch you up again, look at
@@ -36,7 +37,7 @@ export function stroll(phase, { stride = 1.2, sway = .022, swing = .16, hunch = 
 
 export function createWalker(stage, name, key = "mate") {
   const a = stage.actor(name, key), { walk, desk, flames, wood, wardrobe, models } = stage, gaze = V(), want = V(), p = V(), q = V(), pos = V(), was = V(), vel = V(), hand = V(), grip = V();
-  const me = { a, along: 0, side: SLOT.side, slot: SLOT, post: null, free: 0, pace: 0, phase: 0, yaw: 0, mood: null, until: 0, fear: 0, jump: 0, near: 0, nearTo: 0, look: null, talk: null, hold: null, scan: 0, over: 0, lit: 1, level: 1, set: null, swap: 0, swapTo: 0, wrong: null, still: null, hidden: false, /* not by their own feet: what they stand on is taking them somewhere */ carried: false };
+  const me = { a, along: 0, side: SLOT.side, slot: SLOT, post: null, free: 0, pace: 0, phase: 0, yaw: 0, mood: null, until: 0, fear: 0, jump: 0, near: 0, nearTo: 0, look: null, talk: null, hold: null, scan: 0, over: 0, lit: 1, level: 1, set: null, swap: 0, swapTo: 0, wrong: null, still: null, hidden: false, /* not by their own feet: what they stand on is taking them somewhere */ carried: false, /* not by themselves at all: (dt, t) => what has hold of them does all of it */ puppet: null, /* somewhere else in the house */ away: false };
   a.look.at = gaze; a.look.head = .8; a.look.reach = 1.35; a.twitch = 0;
   // the lantern: it hangs from the fist, and swings
   const lantern = models.has("lantern") ? new THREE.Mesh(models.geometry("lantern", "near"), wardrobe.scan("lantern")) : new THREE.Group(); lantern.frustumCulled = false; lantern.name = "their lantern"; wood.add(lantern); const swing = V(), wasHand = V(), v = V();
@@ -50,7 +51,7 @@ export function createWalker(stage, name, key = "mate") {
     if (me.slot.file !== false) { ahead = lerp(ahead, Math.min(ahead, FILE.ahead), k); side = lerp(side, FILE.side * Math.sign(-side || 1), k); }
     if (me.near > .01) { ahead = lerp(ahead, -.12, me.near); side = lerp(side, .40 * Math.sign(side || -1), me.near); }
     let to = you + ahead; const by = me.along - you, wide = Math.abs(me.side) > .47; if (me.near < .01) { if (by > -.62 && by < .62) side = .56 * Math.sign(me.side || -1); else if (!wide && by <= -.62 && to > you - .62) { to = you - .64; side = .56 * Math.sign(side || -1); } else if (!wide && by >= .62 && to < you + .62) { to = you + .64; side = .56 * Math.sign(side || -1); } }
-    const next = stage.doors.find((d) => d.at > me.along + .02 && d.phase !== "done" && d.open < .62); if (next) to = Math.min(to, next.at - .55); return { to, side };
+    const next = stage.doors.find((d) => d.at > me.along + .02 && d.phase !== "done" && d.open < .62); const shut = !!next && to > next.at - .55; if (shut) to = next.at - .55; return { to, side, shut };
   }
   Object.defineProperties(me, Object.getOwnPropertyDescriptors({
     get face() { return a.spot("head", V()).addScaledVector(a.facing("head", V()), .08); }, get shown() { return a.mesh.visible; }, get at() { return pos; }, lantern, lamp,
@@ -60,14 +61,17 @@ export function createWalker(stage, name, key = "mate") {
     // (from a post they go on from where they stand, not from where they left the way)
     go(slot = null) { if (me.post) { let least = 9; for (let x = -3; x <= 3; x += .05) { const o = walk.on(stage.along + x, 0), q = Math.hypot(o.x - pos.x, o.z - pos.z); if (q < least) { least = q; me.along = stage.along + x; } } } me.slot = slot ? { ...SLOT, ...slot } : SLOT; me.post = null; }, stand(at, yaw = null, pace = 1.1) { me.post = { at: at.clone(), yaw, pace }; me.from = me.back = null; me.free = 0; },
     // Up against you, with a hand on your arm.
-    clutch(v) { me.nearTo = v; }, light(level, seconds = 0) { me.level = level; if (!seconds) me.lit = level; else me.fade = seconds; }, putDown(at) { me.set = at ? at.clone() : null; },
+    clutch(v) { me.nearTo = v; }, light(level, seconds = 0) { me.level = level; if (!seconds) me.lit = level; else me.fade = seconds; }, /* (`lean`: an Euler, for when it was not put but dropped) */ putDown(at, lean = null) { me.set = at ? at.clone() : null; me.lies = lean; },
+    // Taken from you, and given back: nothing of them is to be seen or heard until they stand here, facing so.
+    lose() { me.away = true; me.puppet = null; me.still = null; me.hold = null; me.set = null; me.show(false); }, found(at, yaw) { me.away = false; me.puppet = null; me.still = null; me.set = null; me.show(true); me.settle(stage.along); me.post = { at: at.clone(), yaw, pace: 1.1 }; me.from = at.clone(); me.free = 1; pos.copy(at); was.copy(at); me.yaw = yaw; gaze.copy(at).add(V(Math.sin(yaw) * 3, 1.5, Math.cos(yaw) * 3)); },
     startle(power, at) { me.jump = Math.max(me.jump, power); me.shock = stage.time; if (at) me.look = { at: at.clone(), to: stage.time + .5 }; swing.x += (Math.sin(stage.time * 91) > 0 ? 1 : -1) * 1.6 * power; if (power > .7) { me.grab = stage.time + .45; } },
     // Straight there: when you are put down somewhere, and not walked.
     settle(along) { me.along = along + SLOT.ahead; me.side = me.slot.side; me.post = null; me.free = 0; me.pace = 0; me.near = me.nearTo = 0; const { to, side } = slotted(); me.along = to; me.side = side; floorAt(to, side, pos); was.copy(pos); vel.set(0, 0, 0); const o = walk.on(to); me.yaw = Math.atan2(o.dx, o.dz); gaze.copy(pos).add(V(o.dx * 6, 1.5, o.dz * 6)); swing.set(0, 0, 0); wasHand.set(0, 0, 0); a.set(STAND); a.settle(); },
     tick(dt, t, { dread = .3, you } = {}) {
-      if (!a.mesh.visible && !me.hidden) a.show(true); const T = stage.time; me.near += (me.nearTo - me.near) * (1 - Math.exp(-dt * 3.2));
+      if (!a.mesh.visible && !me.hidden) a.show(true); if (me.puppet) { me.puppet(dt, t); pos.copy(a.root.position); was.copy(pos); vel.set(0, 0, 0); return; } const T = stage.time; me.near += (me.nearTo - me.near) * (1 - Math.exp(-dt * 3.2));
       // --- the feet
-      const { to, side } = slotted(), short = to - me.along, fast = Math.max(1.55, stage.speed + 1.0); me.pace += clamp(clamp(stage.speed * (Math.abs(short) < 2 ? 1 : 0) + short * 2.1, -.7, fast) - me.pace, -6 * dt, 5 * dt); me.along += me.pace * dt; me.side += clamp((side - me.side) * 2.4, -.75, .75) * dt; floorAt(me.along, me.side, p);
+      // (up against a door that is shut nobody keeps step with you: they wait)
+      const { to, side, shut } = slotted(), short = to - me.along, fast = Math.max(1.55, stage.speed + 1.0); me.pace += clamp(clamp(stage.speed * (Math.abs(short) < 2 && !shut ? 1 : 0) + short * 2.1, -.7, fast) - me.pace, -6 * dt, 5 * dt); me.along += me.pace * dt; me.side += clamp((side - me.side) * 2.4, -.75, .75) * dt; floorAt(me.along, me.side, p);
       const post = me.post; if (post) { me.from ??= pos.clone(); const long = Math.max(.05, me.from.distanceTo(post.at)); me.free = Math.min(1, me.free + dt * post.pace / long); const e = smooth(0, 1, me.free); q.lerpVectors(me.from, post.at, e); if (me.free >= 1) me.along = clamp(me.along, stage.along - 1.2, stage.along + 1.2); } else if (me.free > 0) { me.back ??= pos.clone(); me.free = Math.max(0, me.free - dt * 1.2 / Math.max(.3, me.back.distanceTo(p))); q.lerpVectors(p, me.back, smooth(0, 1, me.free)); if (!me.free) me.back = me.from = null; } else { q.copy(p); me.from = me.back = null; } if (post) me.back = null; else me.from = null; pos.copy(q);
       if (dt > 0) { v.copy(pos).sub(was).divideScalar(dt); if (me.carried || v.length() > 6) v.set(0, 0, 0); v.y = 0; vel.lerp(v, 1 - Math.exp(-dt * 9)); was.copy(pos); } const go = vel.length(), run = smooth(.03, .16, go), stride = lerp(.52, 1.42, clamp(go / 1.6)), way = Math.sign(vel.x * Math.sin(me.yaw) + vel.z * Math.cos(me.yaw)) || 1; me.phase += way * dt * go / stride;
       const yours = stage.seat.rotation.y + Math.PI, face = post?.yaw ?? null, turn = go > .3 && way > 0 ? Math.atan2(vel.x, vel.z) : face !== null && me.free > .7 ? face : go > .3 ? me.yaw : yours, off = round(turn - me.yaw); me.over += (off * 5 - me.over) * (1 - Math.exp(-dt * 7)); me.yaw += clamp(me.over, -3.4, 3.4) * dt; if (run < .5 && Math.abs(me.over) > .5) me.phase += dt * .55;
@@ -86,7 +90,7 @@ export function createWalker(stage, name, key = "mate") {
     // Once everybody has moved: the lantern, from whichever hand has it.
     after(dt, t) {
       me.lit += clamp(me.level - me.lit, -dt / (me.fade || .3), dt / (me.fade || .3)); const on = a.mesh.visible || !!me.set; lantern.visible = on; const near = me.side < 0 ? "r" : "l", other = near === "r" ? "l" : "r";
-      if (me.set) { lantern.position.copy(me.set); lantern.rotation.set(0, .4, 0); hand.copy(me.set).y += .4; wasHand.set(0, 0, 0); }
+      if (me.set) { lantern.position.copy(me.set); if (me.lies) lantern.rotation.copy(me.lies); else lantern.rotation.set(0, .4, 0); hand.copy(me.set).y += .4; wasHand.set(0, 0, 0); }
       else if (a.at[`middle_01_${near}`] !== undefined && a.mesh.visible) { a.spot(`middle_01_${near}`, hand).lerp(a.spot(`hand_${near}`, q), .25); a.spot(`middle_01_${other}`, grip).lerp(a.spot(`hand_${other}`, q), .25); hand.lerp(grip, smooth(0, 1, me.swap)); hand.y -= .015; if (wasHand.lengthSq() && dt > 0 && !me.carried) { v.copy(hand).sub(wasHand).divideScalar(Math.max(dt, .008)).clampLength(0, 3); swing.addScaledVector(v, -dt * 6.5); } const n = Math.max(1, Math.ceil(dt / .02)), h = dt / n; for (let i = 0; i < n; i++) { v.copy(swing).multiplyScalar(-26 * h); me.vs ??= V(); me.vs.add(v).multiplyScalar(Math.exp(-h * 1.5)); swing.addScaledVector(me.vs, h); } swing.clampLength(0, .6); wasHand.copy(hand); lantern.rotation.set(clamp(swing.z, -.6, .6), me.yaw, clamp(-swing.x, -.6, .6)); lantern.position.copy(V(0, -.40, 0).applyEuler(lantern.rotation)).add(hand); }
       lantern.updateMatrixWorld(true); q.set(0, .10, 0); lantern.localToWorld(q); flame.at.copy(q); flame.level = on ? me.lit : 0; lamp.at.copy(q).y += .05; lamp.level = on ? .62 * me.lit : 0;
     },
@@ -109,13 +113,15 @@ export function createOwnLegs(stage) {
 }
 
 // How long a line takes them, and how wide they open their mouth for it: most of it is said under the breath.
-const SPOKEN = { "lost-it": [1.2, .5], "breath-back": [2.3, .5], "a-branch": [1.1, .45], "come-on": [1.8, 1], "what-room": [2.1, .5], "you-fell": [1.6, .5], "foot-caught": [1.9, .5], "try-that": [1.0, .45], "still-moving": [1.5, .35], "dont-move": [.7, .3], "behind-us": [1.3, .35], "the-mirror": [1.0, .35], "dont-look-up": [.8, .3], hide: [1.4, .4], "lost-you": [1.3, .6], "shut-it": [1.9, 1], "where-are-you": [.9, .7], hear: [1.1, .4], "been-here": [1.5, .45], "thats-us": [.9, .3], "over-here": [1.1, .7], "butler-who": [1.2, .45], "coat-stand": [1.4, .45], "only-a-toy": [1.2, .45], "a-dummy": [1.5, .4], "stand-moved": [1.5, .45], "lights-gone": [1.2, .6], "whos-that": [1.0, .5] };
+const SPOKEN = { "worst-of-it": [2.5, .45], "my-leg": [3.0, 1], "hold-me": [3.3, 1], "got-you": [.9, 1], "lost-it": [1.2, .5], "breath-back": [2.3, .5], "a-branch": [1.1, .45], "come-on": [1.8, 1], "what-room": [2.1, .5], "you-fell": [1.6, .5], "foot-caught": [1.9, .5], "try-that": [1.0, .45], "still-moving": [1.5, .35], "dont-move": [.7, .3], "behind-us": [1.3, .35], "the-mirror": [1.0, .35], "dont-look-up": [.8, .3], hide: [1.4, .4], "lost-you": [1.3, .6], "shut-it": [1.9, 1], "where-are-you": [.9, .7], hear: [1.1, .4], "been-here": [1.5, .45], "thats-us": [.9, .3], "over-here": [1.1, .7], "butler-who": [1.2, .45], "coat-stand": [1.4, .45], "only-a-toy": [1.2, .45], "a-dummy": [1.5, .4], "stand-moved": [1.5, .45], "lights-gone": [1.2, .6], "whos-that": [1.0, .5] };
 export function createHouseCompany(stage) {
   const other = stage.voice === "f" ? "mate-m" : "mate-f", mate = stage.models.has(other) ? createWalker(stage, other) : null, own = createOwnLegs(stage), you = V(); mate?.show(true);
+  // From where they are taken from you to where you have them back (hollow-alone.js): somebody who begins in between begins alone.
+  const alone = () => { const at = (id) => stage.places.find((p) => p.id === id), a = at("passage-4"), b = at("passage-5"); return a && b && !stage.gentle ? [a.at + TAKES + 1.2, b.at + b.long - .3] : null; };
   return {
     mate, own, driver: null, hat: null, mouth: V(), gone: true, away() {}, round() {},
-    speak(line, wait = 0) { const at = mate ? mate.face : stage.camera.position.clone(); at.of = mate?.a; stage.say(`${line}-${stage.voice === "f" ? "m" : "f"}`, { at, wait, partner: true }); const [long, loud] = SPOKEN[line] ?? [/scream|gasp|relief|whimper|yelp/.test(line) ? .7 : 1.4, 1]; mate?.say(stage.time + wait, long, loud); },
-    startled(power, at) { mate?.startle(power, at); }, settle(along) { mate?.settle(along); },
+    speak(line, wait = 0) { if (mate?.away) return; const at = mate ? mate.face : stage.camera.position.clone(); at.of = mate?.a; stage.say(`${line}-${stage.voice === "f" ? "m" : "f"}`, { at, wait, partner: true }); const [long, loud] = SPOKEN[line] ?? [/scream|gasp|relief|whimper|yelp/.test(line) ? .7 : 1.4, 1]; mate?.say(stage.time + wait, long, loud); },
+    startled(power, at) { mate?.startle(power, at); }, settle(along) { if (!mate) return; const gone = alone(); if (gone && along > gone[0] && along < gone[1]) mate.lose(); else if (mate.away || mate.puppet) { mate.away = false; mate.puppet = mate.set = mate.still = null; mate.show(true); } mate.settle(along); },
     tick(dt, t, dread = .3) { you.copy(stage.camera.position); mate?.tick(dt, t, { dread, you }); own?.tick(); stage.tail = mate && !mate.hidden && !mate.post ? mate.along : null; }, after(dt, t) { mate?.after(dt, t); }, dispose() {},
   };
 }

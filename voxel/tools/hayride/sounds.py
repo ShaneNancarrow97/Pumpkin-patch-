@@ -119,6 +119,7 @@ HOUSE_SAID = {
     "say11": [("you-fell", 2), ("foot-caught", 2), ("try-that", 1), ("still-moving", 1), ("dont-move", 1)],
     "say12": [("behind-us", 1), ("the-mirror", 1), ("dont-look-up", 1), ("hide", 2), ("lost-you", 1)],
     "cry6": [("shut-it", 2), ("no-no", 2), ("where-are-you", 1)],
+    "cry7": [("worst-of-it", 1), ("my-leg", 1), ("hold-me", 1), ("only-me", 1)],
     "butler": [("butler-expecting", 1), ("butler-way", 1), ("butler-step", 1), ("butler-again", 1)],
     "clown": [("clown-guess", 2), ("clown-peek", 1)],
 }

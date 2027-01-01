@@ -38,7 +38,7 @@ export function createCaller(stage, key = "caller") {
   const glint = stage.wardrobe.glow(`eyes caller ${key}`, { still: true, soft: 3.0 }), g = new THREE.SphereGeometry(.0062, 12, 8), n = g.attributes.position.count, shade = new Float32Array(n * 4); for (let i = 0; i < n; i++) shade.set([1.5, .86, .26, 1], i * 4); g.setAttribute("shade", new THREE.BufferAttribute(shade, 4)); g.scale(1, 1, .5); glint.level.value = 0;
   for (const [bone, , o] of a.info.bones) if (/^eye_[lr]$/.test(bone)) { const eye = new THREE.Mesh(g, glint); eye.frustumCulled = false; eye.userData.casts = false; stage.wood.add(eye); a.carry(eye, bone, new THREE.Matrix4().makeTranslation(o[0], o[1], o[2] + .0165)); }
   a.look.eyes = 1; a.twitch = 0; a.show(false);
-  const hands = { armL: { side: -1, at: null, from: V(), t: 1, high: .5 }, armR: { side: 1, at: null, from: V(), t: 1, high: .5 } };
+  const hands = { armL: { side: -1, at: null, from: V(), t: 1, high: .5, /* how it holds what is not a wall */ rest: null }, armR: { side: 1, at: null, from: V(), t: 1, high: .5, rest: null } };
 
   // Put a hand exactly there, and not by its spring: it is holding on. An arm is measured from where its shoulder was a moment ago.
   function pin(arm, place, rest) { const o = reaching(a, arm, p.copy(place).sub(at).add(last)); a.to({ [arm]: [...o, ...rest] }, 9, 1, [arm]); for (let i = 0; i < 3; i++) a.add(arm, i, o[i] - a.get(arm, i)); }
@@ -78,7 +78,7 @@ export function createCaller(stage, key = "caller") {
     letGo() { me.pace = 0; for (const h of Object.values(hands)) h.at = null; a.wind.set(0, 0, 0); a.look.tilt = 0; },
     tick() {
       a.root.position.copy(at); a.root.rotation.set(me.tip, me.yaw, 0, "YXZ"); a.root.scale.setScalar(me.size); tint.setScalar(me.tone); a.root.updateWorldMatrix(true, false);
-      for (const [arm, h] of Object.entries(hands)) if (h.at) pin(arm, h.at, h.t >= 1 ? [.35, -1.15, 0, .2, .10, 1.1, .2] : [.2, -.2, 0, 0, .45, .5, .3]); last.copy(at);
+      for (const [arm, h] of Object.entries(hands)) if (h.at) pin(arm, h.at, h.rest ?? (h.t >= 1 ? [.35, -1.15, 0, .2, .10, 1.1, .2] : [.2, -.2, 0, 0, .45, .5, .3])); last.copy(at);
     },
     // Once it has moved: the hat, and the light in its eyes.
     after() {

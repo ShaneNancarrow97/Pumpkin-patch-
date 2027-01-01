@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { AS_A_STAND, FOLDED, LET_DOWN, createCaller } from "./hollow-caller.js";
+import { called, taken } from "./hollow-alone.js";
 
 // The dying torch. The lamps go out behind you, one after another and nearer
 // each time; then the lantern; then the torch. It comes on again for as long as
@@ -7,7 +8,8 @@ import { AS_A_STAND, FOLDED, LET_DOWN, createCaller } from "./hollow-caller.js";
 // the passage that only ever moves while you cannot see it.
 //
 // You do the hitting. If you do not, your hand will: nobody stands in the dark
-// for ever.
+// for ever. By then there is nobody beside you to tell you to; what happens in
+// this passage before that is in hollow-alone.js.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t, PI = Math.PI;
 // Where you stop, and where it stands until then. Then, in seconds from there: when each lamp goes, when the lantern does, and when your torch does.
 export const HALT = 8.45, PLACE = Object.freeze([.66, -6.05]), LAMPS = Object.freeze([[1, .7], [3, 1.9], [2, 2.7], [4, 3.4]]), LANTERN = 4.2, DIES = 6.3;
@@ -24,7 +26,7 @@ export const TORCH = {
     const { set, stage, gentle } = s, it = createCaller(stage, s.id), { a } = it, mate = s.mate, next = stage.doors.find((q) => q.at > set.along + 1), yaw = set.frame.yaw, back = yaw + PI, you = s.at(0, 1.58, -HALT), eye = V(), p = V(), target = V(), hits = [];
     let n = 0, on = false, since = 0, due = null, taps = 0, over = null, begun = null, fell = null, looked = 0;
     const burns = (l, v, seconds) => set.lamps[l].now(v, seconds), put = (x, z, turn, pose, size) => { if (!it.shown) it.show(true); it.put(s.at(x, 0, z), turn, pose, size); };
-    for (const l of set.lamps) l.now(.72); put(...PLACE, yaw - .30); it.tone = .5; s.undo(() => { it.show(false); it.hatOn(); stage.lean = null; stage.power.torch = 1; stage.mood.sky = 1; for (const l of set.lamps) l.now(1); });
+    for (const l of set.lamps) l.now(.72); const stands = () => { put(...PLACE, yaw - .30); it.tip = it.glint = 0; it.tone = .5; }; stands(); const before = taken(s, it), behind = called(s, it, stands); s.undo(() => { it.show(false); it.hatOn(); stage.lean = null; stage.power.torch = 1; stage.mood.sky = 1; for (const l of set.lamps) l.now(1); });
     s.late(() => it.after());
 
     // --- what it does while it is dark
@@ -43,6 +45,7 @@ export const TORCH = {
     const hit = (t) => { const P = stage.body.acts.get("slap"); if (P) hits.push(P.t + STRIKE - .01); due = t + STRIKE; };
 
     return (d, dt, t) => {
+      if (before(d, dt, t) || behind(d, dt, t)) return; const alone = !!mate?.away;
       const T = s.halt("dark", HALT, () => over !== null && t - over > (gentle ? 2.2 : 3.0)), past = T > 900, now = (name, when) => s.first(name, T >= when && T < when + 1.2); if (past) { it.show(false); return; }
       const tapped = s.taps - taps; taps = s.taps; eye.copy(stage.camera.position);
 
@@ -59,13 +62,13 @@ export const TORCH = {
       s.dread(T < LANTERN ? .5 : over === null ? .72 + .2 * (n / 6) : lerp(.75, .5, smooth(over, over + 3, t))); s.hush(T < 3.4 ? .4 : over === null ? .92 : .6);
       if (now("behind", .55)) mate?.stand(s.at(-.44, 0, -HALT - .72), back, .9); if (T > LANTERN) mate?.feel("hiding", .5);
       for (const [l, when] of LAMPS) if (now(`lamp ${l}`, when)) { burns(l, gentle && l > 2 ? .16 : gentle ? .05 : 0, .22); s.say("gas-out", { at: set.lamps[l].at.clone().applyMatrix4(set.group.matrixWorld), gain: 1.1 + .25 * (when / 3.4) }); }
-      if (now("lantern", LANTERN)) { mate?.light(0, .14); s.say("puff", { at: mate?.face ?? you }); } if (now("gone", LANTERN + .45)) s.partner("lights-gone");
+      if (now("lantern", LANTERN)) { if (alone) s.say("clack", { at: s.at(PLACE[0], 1.3, PLACE[1]), gain: .8 }); else { mate?.light(0, .14); s.say("puff", { at: mate?.face ?? you }); } } if (now("gone", LANTERN + .45)) { if (alone) s.mine("whimper", .7); else s.partner("lights-gone"); }
 
       // --- the torch
       const lit = T < DIES; stage.mood.sky = gentle ? 1 : lerp(1, .10, smooth(3.4, 4.4, T) * (1 - (over === null ? 0 : smooth(over, over + 2, t)))); let level = 1;
       if (lit) { if (now("buzz", DIES - 1.35)) s.say("buzz", { own: true, gain: .9 }); const q = DIES - T; level = q > 1.3 ? 1 : q > 1.16 ? .35 : q > .74 ? .9 : q > .62 ? .22 : q > .34 ? .7 : .7 * smooth(0, .34, q) + .06; if (now("get ready", DIES - .5)) s.act("slap", { hits, long: 99, tilt: .1, sound: "tap-torch" }); }
       else if (over === null) {
-        if (begun === null) { begun = since = t; s.say("click", { own: true }); move(); s.partner("hit-it", .75); } s.ask("tap"); const L = LIGHTS[n], q = t - since;
+        if (begun === null) { begun = since = t; s.say("click", { own: true }); move(); s.partner("hit-it", .75); } if (alone && s.first("come on", t - begun > .75)) s.mine("come-on", .8); s.ask("tap"); const L = LIGHTS[n], q = t - since;
         if (!on) {
           level = 0; if (due === null && n < 6 && q > LEAST && (tapped > 0 || q > L.wait + (n ? 0 : .5))) hit(t);
           if (n === 6) { fell ??= t; const quick = [.62, .80, .97, 1.13, 1.30, 1.47]; const k = quick.findIndex((w, i) => q > w && !s.has(`quick ${i}`)); if (k >= 0) { s.first(`quick ${k}`); const P = stage.body.acts.get("slap"); if (P) hits.push(P.t); if (k === 3) level = .12; } if (q > 1.66 || (q > 1.0 && tapped > 1)) { over = t; s.say("click", { own: true, gain: 1.3 }); } }
@@ -95,7 +98,7 @@ export const TORCH = {
 
       // --- it
       if (gentle) { a.look.at = eye; a.look.head = 0; if (it.shown) a.to({ head: [1.25 - .55 * (n > 3 ? .5 + .5 * Math.sin(t * 3.2) : 0), 0, 0] }, 3, .9); } else if (n === 3 || n === 4) { a.look.at = eye; a.look.square = 0; it.glint = n === 4 ? 1 : 0; }
-      if (!gentle && n === 6 && it.shown) { it.show(false); it.tip = 0; it.glint = 0; steps([[.12, .9, 2.7, -7.2, "wall-slap", .9, .95], [.34, -.9, 2.7, -5.4, "wall-slap", .7, .95], [.60, .9, 2.7, -3.4, "wall-slap", .5, .95], [.95, 0, 1.5, -.3, "door-slam", .5, .9]]); s.partner("whimper", .5); it.hatAt(s.at(-.12, .002, -7.75), .7); }
+      if (!gentle && n === 6 && it.shown) { it.show(false); it.tip = 0; it.glint = 0; steps([[.12, .9, 2.7, -7.2, "wall-slap", .9, .95], [.34, -.9, 2.7, -5.4, "wall-slap", .7, .95], [.60, .9, 2.7, -3.4, "wall-slap", .5, .95], [.95, 0, 1.5, -.3, "door-slam", .5, .9]]); if (alone) s.mine("whimper", .8); else s.partner("whimper", .5); it.hatAt(s.at(-.12, .002, -7.75), .7); }
       if (over !== null && !gentle && s.first("its hat", true)) { it.hatAt(s.at(-.12, .002, -7.75), .7, true); }
       it.tick(); if (!gentle && on && n === 5 && q > DROP + .06) { const u = smooth(DROP + .06, DROP + .17, q), to = eye.clone().add(p.set(0, .015, .315).applyAxisAngle(V(0, 1, 0), yaw)); it.faceTo(it.face(V()).lerp(to, u)); }
 

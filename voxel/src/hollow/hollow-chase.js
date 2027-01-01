@@ -7,9 +7,15 @@ import { AS_A_STAND, FOLDED, LET_DOWN, STOOPED, createCaller } from "./hollow-ca
 // shut behind you is thrown open; what comes through it has to bend double to
 // do it, and then it stands up. You run. And at the end of the passage there is
 // a door that will not open, and behind you, suddenly, not a sound.
+//
+// You are by yourself (hollow-alone.js). You call; and somebody answers, in the
+// right voice, from the wrong side. Who opens the door for you in the end is
+// the one you called for.
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, lerp = (a, b, t) => a + (b - a) * t, PI = Math.PI;
-// How far in you are when the door goes. Then, in seconds from there: when it is through, when it is up, and when you run. And in seconds from the door that is locked: when it goes quiet, when you look, when its hand comes, its face, when it comes for you, and when the door gives.
-export const BANG = 2.95, IN = .55, UP = 1.05, RUN = 1.75, SHUT = Object.freeze({ quiet: 1.5, look: 2.0, hand: 2.7, face: 4.2, now: 6.1, black: 6.95, open: 7.5 });
+// How far in you are when you are answered, and when the door goes. Then, in seconds from there: when it is through, when it is up, and when you run. And in seconds from the door that is locked: when it goes quiet, when you look, when its hand comes, its face, when it comes for you, and when the door gives.
+export const ANSWER = 2.35, BANG = 2.95, IN = .55, UP = 1.05, RUN = 1.75, SHUT = Object.freeze({ quiet: 1.5, look: 2.0, hand: 2.7, face: 4.2, now: 6.1, black: 6.95, open: 7.5 });
+// And outside, if it is they who have found you: from where you stop, what they say; and then somebody knocks, on the inside of that door.
+export const FOUND = Object.freeze({ says: .55, knocks: 2.5, go: 4.9 });
 // Bent double, to get under the lintel.
 const DOUBLE = Object.freeze({ hips: [0, -.62, -.25, .30, 0, 0], spine: [1.12, 0, 0], head: [-.9, 0, 0], jaw: [.2], armL: [.42, -.30, .74, .3, .2, 0, 0, .25, .8, .3], armR: [.36, -.42, .70, .3, .2, 0, 0, .3, .8, .3], legL: [.04, 0, .30, 0, .2, .2], legR: [.06, 0, -.26, 0, .3, .2] });
 
@@ -17,7 +23,7 @@ export const CHASE = {
   from: -.6, to: 16,
   play(s) {
     const { set, stage, gentle } = s, it = createCaller(stage, s.id), { a } = it, mate = s.mate, yaw = set.frame.yaw, back = yaw + PI, door = set.door, next = stage.doors.find((q) => q.at > set.along + 1), locked = next.at - set.along - .56, eye = V(), p = V(), target = V(), lit = set.lamps.map(() => true), zs = [-1.82, -1.85, -6.85, -5.2, -8.72];
-    let z = 0, stuck = null, tries = 0, slaps = 0, peeks = 0; const put = (x, zz, turn, pose, size) => { if (!it.shown) it.show(true); it.put(s.at(x, 0, zz), turn, pose, size); }, here = () => set.group.worldToLocal(p.copy(it.at)).clone();
+    const alone = () => !!mate?.away, other = stage.voice === "f" ? "m" : "f"; let found = false, d0 = 0, z = 0, stuck = null, tries = 0, slaps = 0, peeks = 0; const put = (x, zz, turn, pose, size) => { if (!it.shown) it.show(true); it.put(s.at(x, 0, zz), turn, pose, size); }, here = () => set.group.worldToLocal(p.copy(it.at)).clone();
     for (const l of set.lamps) l.now(1.15); it.tone = .62; it.show(false); if (!gentle) next.hold = true; s.undo(() => { it.show(false); it.hatOn(); next.hold = false; stage.power.torch = 1; for (const l of set.lamps) l.now(1); }); s.late(() => it.after());
     it.onSlap = (at, side) => { slaps++; s.say("wall-slap", { at: at.clone(), gain: .8, rate: 1 + .06 * side }); };
     const bursts = (i) => { lit[i] = false; set.lamps[i].now(0, .06); const at = set.lamps[i].at.clone().applyMatrix4(set.group.matrixWorld); s.say("glass", { at, gain: .7, rate: 1.05 + .05 * i }); stage.sparks?.burst(at, { count: 26, speed: 2.4, wild: 1, life: .8 }); };
@@ -34,7 +40,7 @@ export const CHASE = {
       eye.copy(stage.camera.position); if (gentle) { politely(d, dt, t); return; } const B = s.since("bang"), past = !s.has("bang") && d > BANG + 1.5; if (past) { next.hold = false; it.show(false); return; }
 
       // --- it is all over, by the look of it
-      if (B < 0) { s.dread(.22); s.walk(.92); if (s.first("over", d > 1.0)) { s.mine("relief", .7); s.partner("is-it-over", .9); } if (d > 2.2) s.hush(.7); if (s.first("bang", d > BANG)) { door.force(1, 9); s.say("door-slam", { at: door.knob, gain: 1.5 }); s.say("hit", { own: true, gain: .6 }); s.fright(.8, { at: door.knob, left: false }); s.out(set.lamps.map((l) => l.lamp), .22); put(0, .62, back, DOUBLE, 1); mate?.startle(1, door.knob); mate?.gape(1.2); mate?.go({ ahead: 1.75, side: -.46, file: false }); } return; }
+      if (B < 0) { s.dread(.22); s.walk(.92); if (alone()) { if (s.first("over", d > .55)) s.mine("where-are-you", .8); if (s.first("here", d > ANSWER)) s.say(`over-here-${other}`, { at: door.knob, gain: .8, through: 1100 }); if (d > ANSWER - .1) { s.walk(.27, 2); s.dread(.55); if (s.since("here") > .55) s.look(p.copy(door.knob).setY(door.knob.y + .45), .97, 1.9, .6); } } else if (s.first("over", d > 1.0)) { s.mine("relief", .7); s.partner("is-it-over", .9); } if (d > 2.2) s.hush(.7); if (s.first("bang", d > BANG)) { door.force(1, 9); s.say("door-slam", { at: door.knob, gain: 1.5 }); s.say("hit", { own: true, gain: .6 }); s.fright(.8, { at: door.knob, left: false }); s.out(set.lamps.map((l) => l.lamp), .22); put(0, .62, back, DOUBLE, 1); mate?.startle(1, door.knob); mate?.gape(1.2); mate?.go({ ahead: 1.75, side: -.46, file: false }); } return; }
 
       // --- the door behind you
       const D = stuck === null ? -1 : t - stuck; s.dread(D < 0 ? .95 : D < SHUT.quiet ? .9 : D < SHUT.now ? .8 : 1); a.look.at = eye;
@@ -59,7 +65,7 @@ export const CHASE = {
 
       // --- the door that will not open
       const at = next.knob, now = (name, when) => s.first(name, D >= when && D < when + 1.2); if (now("hands", .05)) { s.act("reach", { to: () => stage.seat.worldToLocal(at.clone()), far: .82, long: 2.0, shut: () => true }); mate?.stand(s.at(-2.70, 0, -9.42), yaw + PI / 2 + PI, 2.2); }
-      if (D < SHUT.quiet + .5 && t > tries) { tries = t + (D < SHUT.quiet ? .24 + .12 * Math.abs(Math.sin(t * 7)) : .8); next.latch = 1.6; s.say(D < SHUT.quiet ? "knob" : "latch", { at, gain: D < SHUT.quiet ? 1 : .5 }); } if (now("locked", .35)) s.partner("locked"); if (D < SHUT.look) s.look(D < .9 ? at : p.copy(at).setY(at.y + .5), .9, 1.8); if (now("pound", .62)) s.say("pound", { at, gain: .8 });
+      if (D < SHUT.quiet + .5 && t > tries) { tries = t + (D < SHUT.quiet ? .24 + .12 * Math.abs(Math.sin(t * 7)) : .8); next.latch = 1.6; s.say(D < SHUT.quiet ? "knob" : "latch", { at, gain: D < SHUT.quiet ? 1 : .5 }); } if (now("locked", .35)) { if (alone()) s.mine("locked", 1); else s.partner("locked"); } if (D < SHUT.look) s.look(D < .9 ? at : p.copy(at).setY(at.y + .5), .9, 1.8); if (now("pound", .62)) s.say("pound", { at, gain: .8 });
       // not a sound
       if (now("quiet", SHUT.quiet)) { bursts(4); s.cease("pound", .2); it.show(false); } if (D > SHUT.quiet + .1 && D < SHUT.now) { s.hush(.97); s.hold(.4); } if (now("breath", SHUT.quiet + .35)) mate?.feel("hiding", 5);
       if (D > SHUT.look && D < SHUT.now) s.look(D < SHUT.face - .2 ? target.copy(s.at(-1.02, D < SHUT.hand ? 1.45 : 1.85, -9.05)) : it.face(target), .97, D < SHUT.hand ? .9 : 1.3, .55); if (D > SHUT.hand && D < SHUT.now) { s.zoom(26 * smooth(SHUT.hand - .3, SHUT.now - .6, D)); s.stare(.3); }
@@ -78,8 +84,10 @@ export const CHASE = {
         }
         // black. And then the door has been open all the time
         if (s.first("black", true)) { it.show(false); s.torch(0, .85); s.say("grab", { own: true }); mate?.light(0, .08); } if (D < SHUT.open) s.look(at, .95, 3.4, .5);
-        if (s.first("gives", D > SHUT.open - .25)) { next.hold = false; next.push(6); s.say("bolt", { at }); s.partner("go", .15); mate?.light(1, .5); mate?.go({ ahead: 1.2 }); } if (D > SHUT.open - .2 && d < locked + 3.2) s.run(2.7, 3);
-        const beyond = d - locked - .56; if (s.first("shut it", beyond > .95)) next.slam(7); if (s.first("slammed", beyond > 1.2)) s.say("door-slam", { at, gain: 1.2 }); if (s.first("knocks", beyond > 1.9)) { s.say("pound", { at, gain: 1.2 }); next.latch = 2; mate?.go(null); } if (s.pulse("knocks", 0, 2.4)) next.latch = Math.max(next.latch, Math.sin(t * 11) > .6 ? 1.4 : 0); if (beyond > .9 && beyond < 2.6) s.look(at, .8, 2); if (s.on("knocks", 2.6)) s.mine("relief", .9);
+        // (and it is not you who has opened it: they have been looking for you as well)
+        if (alone() && s.first("found", D > SHUT.open - .35)) { const o = stage.walk.on(next.at + 1.10, -.30); found = true; mate.found(V(o.x, o.y, o.z), Math.atan2(-o.dx, -o.dz)); mate.light(1.5); }
+        if (s.first("gives", D > SHUT.open - .25)) { next.hold = false; next.push(6); s.say("bolt", { at }); if (found) { const hand = () => V(-.06, -.16, -.62).applyQuaternion(stage.camera.quaternion).add(stage.camera.position); s.partner("got-you", .12); mate.take(hand, 1.5); s.act("reach", { to: () => stage.seat.worldToLocal(hand()), far: .60, long: .9, shut: () => d0 > locked - .1 }); } else { s.partner("go", .15); mate?.light(1, .5); mate?.go({ ahead: 1.2 }); } } d0 = d; if (D > SHUT.open - .2 && d < locked + 3.2) s.run(2.7, 3);
+        const beyond = d - locked - .56, H = found ? s.halt("found", locked + .56 + 1.65, FOUND.go) : -1; if (found) { stage.power.torch = 1 - .62 * smooth(SHUT.open, SHUT.open + .5, D) * smooth(FOUND.knocks + .5, FOUND.knocks, H); if (D > SHUT.open && H < FOUND.knocks) { s.look(mate.face, .97, 3, .7); s.hold(H > .2 ? .3 : 0); s.zoom(8 * smooth(0, .8, H)); } if (s.first("with them", beyond > -.25)) { const o = stage.walk.on(next.at + 2.85, -.20); mate.stand(V(o.x, o.y, o.z), Math.atan2(-o.dx, -o.dz), 2.3); mate.light(1.1, 1); } if (s.first("lost", H > FOUND.says)) s.partner("lost-you"); } if (s.first("shut it", beyond > .95)) next.slam(7); if (s.first("slammed", beyond > 1.2)) s.say("door-slam", { at, gain: 1.2 }); if (s.first("knocks", found ? H > FOUND.knocks : beyond > 1.9)) { if (found) mate.startle(.6, at); s.say("pound", { at, gain: 1.2 }); next.latch = 2; mate?.go(null); } if (s.pulse("knocks", 0, 2.4)) next.latch = Math.max(next.latch, Math.sin(t * 11) > .6 ? 1.4 : 0); if (found ? H > FOUND.knocks : beyond > .9 && beyond < 2.6) s.look(at, .8, 2); if (s.on("knocks", 2.6)) s.mine("relief", .9);
       }
     };
   },

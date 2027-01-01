@@ -2533,6 +2533,110 @@
    ]
   },
   {
+   "sound": "worst-of-it-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [relieved, out of breath] Okay. I think that's the worst of it. [long pause] [screaming, terrified, voice breaking] It's got my leg! Pull! Pull me! [long pause] [sobbing, desperate, screami",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    0.08,
+    2.67
+   ]
+  },
+  {
+   "sound": "my-leg-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [relieved, out of breath] Okay. I think that's the worst of it. [long pause] [screaming, terrified, voice breaking] It's got my leg! Pull! Pull me! [long pause] [sobbing, desperate, screami",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    3.73,
+    6.71
+   ]
+  },
+  {
+   "sound": "hold-me-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [relieved, out of breath] Okay. I think that's the worst of it. [long pause] [screaming, terrified, voice breaking] It's got my leg! Pull! Pull me! [long pause] [sobbing, desperate, screami",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    7.62,
+    10.85
+   ]
+  },
+  {
+   "sound": "only-me-f",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [relieved, out of breath] Okay. I think that's the worst of it. [long pause] [screaming, terrified, voice breaking] It's got my leg! Pull! Pull me! [long pause] [sobbing, desperate, screami",
+   "voice": "Alice",
+   "voice_id": "Xb7hH8MSUJpSbSDYk0k2",
+   "cut": [
+    11.75,
+    15.48
+   ]
+  },
+  {
+   "sound": "worst-of-it-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [relieved, out of breath] Okay. I think that's the worst of it. [long pause] [screaming, terrified, voice breaking] It's got my leg! Pull! Pull me! [long pause] [sobbing, desperate, screami",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    0.2,
+    2.77
+   ]
+  },
+  {
+   "sound": "my-leg-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [relieved, out of breath] Okay. I think that's the worst of it. [long pause] [screaming, terrified, voice breaking] It's got my leg! Pull! Pull me! [long pause] [sobbing, desperate, screami",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    3.93,
+    6.79
+   ]
+  },
+  {
+   "sound": "hold-me-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [relieved, out of breath] Okay. I think that's the worst of it. [long pause] [screaming, terrified, voice breaking] It's got my leg! Pull! Pull me! [long pause] [sobbing, desperate, screami",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    7.65,
+    10.98
+   ]
+  },
+  {
+   "sound": "only-me-m",
+   "take": 0,
+   "generation": null,
+   "model": "eleven_v4",
+   "asked": "[whispers] [relieved, out of breath] Okay. I think that's the worst of it. [long pause] [screaming, terrified, voice breaking] It's got my leg! Pull! Pull me! [long pause] [sobbing, desperate, screami",
+   "voice": "Daniel",
+   "voice_id": "onwK4e9ZLuTAKqWW03F9",
+   "cut": [
+    11.81,
+    15.58
+   ]
+  },
+  {
    "sound": "butler-expecting",
    "take": 0,
    "generation": null,
