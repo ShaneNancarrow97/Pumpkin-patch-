@@ -18,7 +18,7 @@ test("the whole house is walked to the gate: everything is heard when it should 
   assert.deepEqual([...seen], stage.places.map((p) => p.id), "every room, in its order");
   assert.deepEqual([...unknown], [], "sounds that do not exist"); assert.deepEqual([...late], [], "sounds that are not unpacked yet when they are wanted");
   assert.deepEqual([...inWood], [], "doors your friend has stood in"); assert.equal(broken, null);
-  assert.deepEqual([...away], ["passage-4", "passage-5"], "where you are alone"); assert.equal(mate.away, false);
+  assert.deepEqual([...away], ["passage-4", "passage-5", "crypt"], "where you are alone (in the crypt once its lights are out: that was not your friend)"); assert.equal(mate.away, false);
   // whatever a scene has taken from you, it has given back
   assert.ok(darkest < .1); assert.equal(stage.power.torch, 1); assert.ok(!stage.lean || !stage.lean.weight);
 });

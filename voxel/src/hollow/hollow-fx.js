@@ -33,31 +33,42 @@ export function glimmer(nu, nv, at, { colour = [1, .60, .28], name = "a little l
 }
 
 // Cloth that is not still: a sheet of nu by nv whose shape is given anew whenever it changes. `lay(shape)` takes (u, v) → [x, y, z]; `shade(u, v)` says how dark it is in its folds.
-export function cloth(material, nu, nv, { tone = [1, 1, 1], shade = null, per = .5, wide = 1, long = 1, name = "cloth" } = {}) {
-  const n = (nu + 1) * (nv + 1), P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), C = new Float32Array(n * 4), F = new Uint16Array(nu * nv * 6), g = new THREE.BufferGeometry(); let f = 0;
-  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const o = j * (nu + 1) + i, d = shade ? shade(i / nu, j / nv) : 1; U[o * 2] = i / nu * wide * per; U[o * 2 + 1] = j / nv * long * per; C.set([tone[0] * d, tone[1] * d, tone[2] * d, d], o * 4); if (i < nu && j < nv) { const a = o, b = o + nu + 1; F.set([a, b, a + 1, a + 1, b, b + 1], f); f += 6; } }
+export function cloth(material, nu, nv, { tone = [1, 1, 1], shade = null, per = .5, wide = 1, long = 1, name = "cloth", /* how far across and down the threads lie, from 0 to 1, for a cloth that is finer in one place than in another */ across = null, down = null } = {}) {
+  const n = (nu + 1) * (nv + 1), P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), C = new Float32Array(n * 4), F = new Uint16Array(nu * nv * 6), g = new THREE.BufferGeometry(), X = Array.from({ length: nu + 1 }, (_, i) => across ? across(i / nu) : i / nu), Y = Array.from({ length: nv + 1 }, (_, j) => down ? down(j / nv) : j / nv); let f = 0;
+  for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const o = j * (nu + 1) + i, d = shade ? shade(X[i], Y[j]) : 1; U[o * 2] = X[i] * wide * per; U[o * 2 + 1] = Y[j] * long * per; C.set([tone[0] * d, tone[1] * d, tone[2] * d, d], o * 4); if (i < nu && j < nv) { const a = o, b = o + nu + 1; F.set([a, b, a + 1, a + 1, b, b + 1], f); f += 6; } }
   g.setAttribute("position", new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute("normal", new THREE.BufferAttribute(N, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute("uv", new THREE.BufferAttribute(U, 2)); g.setAttribute("shade", new THREE.BufferAttribute(C, 4)); g.setIndex(new THREE.BufferAttribute(F, 1));
   const mesh = new THREE.Mesh(g, material); mesh.name = name; mesh.frustumCulled = false; const at = (i, j) => (j * (nu + 1) + i) * 3;
   return { mesh, positions: P, lay(shape) {
-    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = shape(i / nu, j / nv), o = at(i, j); P[o] = p[0]; P[o + 1] = p[1]; P[o + 2] = p[2]; }
-    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const a = at(Math.max(0, i - 1), j), b = at(Math.min(nu, i + 1), j), c = at(i, Math.max(0, j - 1)), d = at(i, Math.min(nv, j + 1)), ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[c], vy = P[d + 1] - P[c + 1], vz = P[d + 2] - P[c + 2]; let x = vy * uz - vz * uy, y = vz * ux - vx * uz, z = vx * uy - vy * ux; const l = Math.hypot(x, y, z) || 1, o = at(i, j); N[o] = x / l; N[o + 1] = y / l; N[o + 2] = z / l; }
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = shape(X[i], Y[j]), o = at(i, j); P[o] = p[0]; P[o + 1] = p[1]; P[o + 2] = p[2]; }
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const a = at(Math.max(0, i - 1), j), b = at(Math.min(nu, i + 1), j), c = at(i, Math.max(0, j - 1)), d = at(i, Math.min(nv, j + 1)), ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[c], vy = P[d + 1] - P[c + 1], vz = P[d + 2] - P[c + 2]; let x = vy * uz - vz * uy, y = vz * ux - vx * uz, z = vx * uy - vy * ux; const l = Math.sqrt(x * x + y * y + z * z) || 1, o = at(i, j); N[o] = x / l; N[o + 1] = y / l; N[o + 2] = z / l; }
     g.attributes.position.needsUpdate = true; g.attributes.normal.needsUpdate = true; return this;
   } };
 }
+// Threads drawn together round `mid`, over `half` of the cloth either way, so many times as close as elsewhere: goes in `across` or `down`.
+export function finer(mid, half, times = 4) { const thick = (x) => 1 + (times - 1) * Math.exp(-(((x - mid) / half) ** 4)), S = [0]; for (let i = 0; i < 400; i++) S.push(S[i] + thick((i + .5) / 400)); return (t) => { const to = t * S[400]; let a = 0, b = 400; while (b - a > 1) { const m = (a + b) >> 1; if (S[m] <= to) a = m; else b = m; } return (a + (to - S[a]) / (S[b] - S[a])) / 400; }; }
 
 // What somebody is like through a sheet. Their shape as seen from the front is taken down once, a grid of how far each place stands out; and then cloth is drawn tight over it, which
-// touches only where it must and goes straight from there to the next. `box` [x0, x1, y0, y1] is what is taken of them, `base` how far back the sheet hangs, and `frame` turns them first.
-// `high(x, y)` tells how far the sheet is pushed out, x and y from the middle of the box; `open` lets the cloth be sucked into a mouth.
-export function relief(geometry, { box, base = 0, frame = null, cells = 52, margin = .7, slack = 1 } = {}) {
+// touches only where it must and goes straight from there to the next. `box` [x0, x1, y0, y1] is what is taken of them, `base` how far back the sheet hangs, `frame` turns them first,
+// and `posed(i, v)` says where a point of theirs is, if they are not just standing there (false leaves it out). `hug` is how far the cloth is sucked in where there is nothing under it: an eye, an open mouth.
+// `high(x, y)` tells how far the sheet is pushed out, x and y from the middle of the box.
+export function relief(geometry, { box, base = 0, frame = null, posed = null, cells = 52, margin = .7, slack = 1, hug = 0 } = {}) {
   const [x0, x1, y0, y1] = box, wide = (x1 - x0) * (1 + margin * 2), tall = (y1 - y0) * (1 + margin * 2), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, step = Math.max(wide, tall) / cells, nx = Math.ceil(wide / step) + 1, ny = Math.ceil(tall / step) + 1, P = geometry.attributes.position, I = geometry.index, H = new Float32Array(nx * ny), v = new THREE.Vector3(), Q = new Float32Array(P.count * 3);
-  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); if (frame) v.applyMatrix4(frame); Q[i * 3] = v.x; Q[i * 3 + 1] = v.y; Q[i * 3 + 2] = v.z - base; }
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); if (posed?.(i, v) === false) v.x = 1e6; else if (frame) v.applyMatrix4(frame); Q[i * 3] = v.x; Q[i * 3 + 1] = v.y; Q[i * 3 + 2] = v.z - base; }
   for (let t = 0; t < I.count; t += 3) {
     const a = I.getX(t) * 3, b = I.getX(t + 1) * 3, c = I.getX(t + 2) * 3; if (Math.min(Q[a], Q[b], Q[c]) < x0 || Math.max(Q[a], Q[b], Q[c]) > x1 || Math.min(Q[a + 1], Q[b + 1], Q[c + 1]) < y0 || Math.max(Q[a + 1], Q[b + 1], Q[c + 1]) > y1) continue;
     const X = (k) => (Q[k] - cx) / step + (nx - 1) / 2, Y = (k) => (Q[k + 1] - cy) / step + (ny - 1) / 2, ax = X(a), ay = Y(a), bx = X(b), by = Y(b), ux = X(c), uy = Y(c), area = (bx - ax) * (uy - ay) - (by - ay) * (ux - ax);
     for (const k of [a, b, c]) { const i = Math.round(X(k)), j = Math.round(Y(k)); H[j * nx + i] = Math.max(H[j * nx + i], Q[k + 2]); } if (Math.abs(area) < 1e-6) continue;
     for (let j = Math.ceil(Math.min(ay, by, uy)); j <= Math.max(ay, by, uy); j++) for (let i = Math.ceil(Math.min(ax, bx, ux)); i <= Math.max(ax, bx, ux); i++) { const p = ((bx - i) * (uy - j) - (by - j) * (ux - i)) / area, q = ((ux - i) * (ay - j) - (uy - j) * (ax - i)) / area, r = 1 - p - q; if (p < -.001 || q < -.001 || r < -.001) continue; H[j * nx + i] = Math.max(H[j * nx + i], p * Q[a + 2] + q * Q[b + 2] + r * Q[c + 2]); }
   }
+  return drawn(H, { nx, ny, step, wide, tall, slack, hug });
+}
+// The same of something that is not a model but only a shape: `high(x, y)` is how far it stands out.
+export function pressed(high, { wide, tall, cells = 40, slack = 1, hug = 0 }) { const step = Math.max(wide, tall) / cells, nx = Math.ceil(wide / step) + 1, ny = Math.ceil(tall / step) + 1, H = new Float32Array(nx * ny); for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) H[j * nx + i] = Math.max(0, high((i - (nx - 1) / 2) * step, (j - (ny - 1) / 2) * step)); return drawn(H, { nx, ny, step, wide, tall, slack, hug }); }
+function drawn(H, { nx, ny, step, wide, tall, slack, hug }) {
   // drawn tight: nowhere lower than what is under it, and everywhere else half way between its neighbours
-  const G = H.slice(); for (let n = 0; n < 220; n++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = j * nx + i, flat = (G[o - 1] + G[o + 1] + G[o - nx] + G[o + nx]) / 4; G[o] = Math.max(H[o] * slack, G[o] + 1.5 * (flat - G[o])); }
+  const G = H.slice(), soften = (A, times) => { let a = A.slice(), b = a.slice(); for (let n = 0; n < times; n++) { for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = j * nx + i; b[o] = (a[o] * 4 + (a[o - 1] + a[o + 1] + a[o - nx] + a[o + nx]) * 2 + a[o - nx - 1] + a[o - nx + 1] + a[o + nx - 1] + a[o + nx + 1]) / 16; } [a, b] = [b, a]; } return a; };
+  for (let n = 0; n < 220; n++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const o = j * nx + i, flat = (G[o - 1] + G[o + 1] + G[o - nx] + G[o + nx]) / 4; G[o] = Math.max(H[o] * slack, G[o] + 1.5 * (flat - G[o])); }
+  // (what is under it, smoothed without what is beside them; and only where it is not far under: the cloth does not follow the side of a head round to the ear)
+  if (hug) { const M = H.map((v) => v > 0 ? 1 : 0), m = soften(M, 2), near = soften(H, 2).map((v, o) => v / Math.max(m[o], 1e-4)), inside = soften(M, 4), D = G.map((g, o) => { const k = Math.max(0, Math.min(1, (inside[o] - .55) / .4)), deep = Math.max(0, g - near[o]); return hug * k * deep * Math.exp(-((deep / .034) ** 4)); }), S = soften(D, 1); for (let o = 0; o < G.length; o++) G[o] -= S[o]; G.set(soften(G, 1)); }
   return { nx, ny, step, grid: G, wide, tall, high(x, y) { const a = x / step + (nx - 1) / 2, b = y / step + (ny - 1) / 2; if (a < 0 || b < 0 || a >= nx - 1 || b >= ny - 1) return 0; const i = Math.floor(a), j = Math.floor(b), p = a - i, q = b - j, o = j * nx + i; return (G[o] * (1 - p) + G[o + 1] * p) * (1 - q) + (G[o + nx] * (1 - p) + G[o + nx + 1] * p) * q; } };
 }

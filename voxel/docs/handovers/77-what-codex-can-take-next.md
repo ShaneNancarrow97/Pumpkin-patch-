@@ -22,6 +22,18 @@ branch yet. So before anything else:
 Claude then tries him with the walk, the hair and the cloth, and brings him in. If his skeleton or his bones' names have
 changed, say so: `assets/owners/moves.bin` holds the movements for the bones he has now.
 
+**What a good character model does.** The owners sent a professional one to learn from. Borrow the methods only: none
+of its mesh or pictures may come into the repository.
+
+- **Triangles go where the outline is.** Of 37,000, the body has 17,000 (edges about 1.5 cm) and the head 4,400 (under
+  1 cm, closest round the eyes and the mouth). Buckles, laces and seams are in the normal map; only what breaks the
+  outline is mesh.
+- **Hair is solid clumps,** each with one ridge and a sharp end, not flat cards. The grooves are painted.
+- **The picture is sharpest on the face:** about 47 pixels a centimetre there, 26 to 29 on hair, 12 to 14 on the body.
+- **Shadow is painted into the colour.** Every strap and hem has a thin dark line next to a lighter, worn edge. Folds
+  are large and few. The eye has a dark lash line, a big clear iris and one point of light.
+- **Bones:** two twist bones in each upper arm, forearm, thigh and calf, and a short chain for everything that hangs.
+
 ## 1. What has landed since 76
 
 - **The farm** has a new layout, lantern light, wet stone, wind and water, and a lighter, cel-shaded finish
@@ -34,8 +46,9 @@ changed, say so: `assets/owners/moves.bin` holds the movements for the bones he 
   bought (`src/ride/ride-bill.js`, `src/ui/hayride-night.js`). The old ride-along is still there as the fallback.
 - **The Hollow House is being rebuilt the same way** (`src/hollow/`). It is not in the game yet; it has a page of
   its own (`node build.mjs --hollow`).
-  On 1 January 2027 you can walk through all of it. Every place has its scares except the crypt and the cobweb-canopy
-  haunt; those are Claude's next. Newest: the storm laboratory (`src/hollow/hollow-laboratory.js`).
+  On 1 January 2027 you can walk through all of it. Every place has its scares; the cobweb-canopy haunt, a
+  bathroom upstairs and a layer of small scares are Claude's next. Newest: the velvet crypt and its finale
+  (`src/hollow/hollow-crypt.js`).
 - **The haunted house's figures are packed.** `node tools/models/unpack.mjs OUT house` takes them out as `.glb`; see
   "Looking at the haunted house's figures" in the root `AGENTS.md`. ([What they look like](77-house-figures.jpg))
 - **How to run Blender** for new models: see "Making 3D models" in the root `AGENTS.md`.

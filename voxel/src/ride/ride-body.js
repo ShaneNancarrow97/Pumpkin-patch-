@@ -11,7 +11,7 @@ const wave = (t, s) => Math.sin(t * 1 + s) * .5 + Math.sin(t * 2.3 + s * 1.7) * 
 const mixGrip = (a, b, t) => a.map((f, i) => f.map((v, k) => v + (b[i][k] - v) * t));
 export const EYE = Object.freeze({ x: SEAT.x, y: SEAT.eye, z: SEAT.z - .1 });
 // How long each act lasts, in seconds, for the hands it uses.
-export const ACTS = Object.freeze({ startle: 1.5, cover: 2.6, ward: 1.7, brush: 1.5, slap: 1.5, shake: 1.7, clutch: 3.5, pulled: 1.6, wipe: 1.5, hush: 2.4, see: 2.6, reach: 2, press: 3, peer: 3, shove: 1.3 });
+export const ACTS = Object.freeze({ startle: 1.5, cover: 2.6, ward: 1.7, brush: 1.5, slap: 1.5, shake: 1.7, clutch: 3.5, pulled: 1.6, wipe: 1.5, hush: 2.4, see: 2.6, reach: 2, press: 3, peer: 3, shove: 1.3, held: 2 });
 
 export function createBody({ models, materialOf, skin, torchMaterial, who = "natalie" }) {
   const hands = createHands({ models, materialOf, skin, who }), { left, right } = hands, torch = new THREE.Mesh(models.geometry("torch", "near"), torchMaterial), turn = new THREE.Quaternion(), head = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, "YXZ");
@@ -58,6 +58,8 @@ export function createBody({ models, materialOf, skin, torchMaterial, who = "nat
       const O = acts.get("reach"); if (O) { const c = envelope(O.t, .22, ACTS.reach * (O.long ?? 1) - .6, .3), to = typeof O.to === "function" ? O.to() : O.to, w = V().copy(to).sub(eye), far = Math.min(O.far ?? .62, w.length()); w.normalize(); blend(L, { at: V().copy(eye).addScaledVector(w, far - .1).add(V(0, -.05, 0)), along: w, across: O.across ? way(...O.across) : way(.75, .6, .1), grip: O.grip ?? (O.shut?.() ? GRIPS.fist : GRIPS.splay) }, c); stiffL = 6; ringL = .6; }
       // laid flat against something, or its fingers over the edge of it: `to` is where the wrist is, `out` the way out of the wall, `along` the way the fingers point
       const D = acts.get("press"); if (D) { const c = envelope(D.t, .4, ACTS.press * (D.long ?? 1) - .95, .55), a = V(...(D.along ?? [.55, .8, -.1])).normalize(), out = V(...(D.out ?? [0, 0, 1])); blend(L, { at: V().copy(typeof D.to === "function" ? D.to() : D.to), along: a, across: a.clone().cross(out).normalize(), grip: D.over ? GRIPS.edge : GRIPS.flat }, c); stiffL = 4; ringL = .8; }
+      // in somebody else's: `as()` says where the wrist is, which way it lies and how it is shut, all in the wagon's space
+      const N = acts.get("held"); if (N) { const up = N.up ?? .4; blend(L, N.as(), envelope(N.t, up, ACTS.held * (N.long ?? 1) - up - .3, .3)); stiffL = 7; ringL = .9; }
       const K = acts.get("clutch"); if (K) { const c = envelope(K.t, .35, ACTS.clutch * (K.long ?? 1) - 1.4, .9); blend(L, { at: seen(-.05, -.165, -.25), along: way(.88, .42, -.2), across: way(-.4, .9, .1), grip: GRIPS.clutch }, c); }
       const H = acts.get("hush"); if (H) { const c = envelope(H.t, .3, 1.5, .5); blend(L, { at: seen(-.085, -.125, -.135), along: way(.86, .42, -.22), across: way(-.25, .75, .62), grip: GRIPS.flat }, c); }
       // held up before your face, its back to you: a place in the wagon, not one that moves with the head, or the head would follow it for ever
